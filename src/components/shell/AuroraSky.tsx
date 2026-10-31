@@ -13,12 +13,16 @@ export function AuroraSky() {
   return (
     <div className="aar-sky" aria-hidden="true">
       <div className="aar-sky__wash" />
+      <div className="aar-sky__haze" />
       <div className="aar-sky__blob aar-sky__blob--cyan" />
       <div className="aar-sky__blob aar-sky__blob--amber" />
       <div className="aar-sky__blob aar-sky__blob--deep" />
+      <div className="aar-sky__halo" />
       <div className="aar-sky__planet" />
+      <div className="aar-sky__rim" />
       <div className="aar-sky__arc-soft" />
       <div className="aar-sky__arc" />
+      <div className="aar-sky__bloom" />
       <div className="aar-sky__grain" />
     </div>
   );

@@ -90,6 +90,7 @@ function FlowChip({
 export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void }) {
   const { t } = useTranslation();
   const devices = useRouterStore((s) => s.devices);
+  const defaultDeviceId = useRouterStore((s) => s.defaultDeviceId);
   const sessions = useRouterStore((s) => s.sessions);
   const routedPids = useRouterStore((s) => s.routedPids);
   const soundingExes = useRouterStore((s) => s.soundingExes);
@@ -98,19 +99,28 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
   const stopAllRoutes = useRouterStore((s) => s.stopAllRoutes);
   const selectProcess = useRouterStore((s) => s.selectProcess);
 
-  /* The program the card speaks about: the first live route that still has a
-     process behind it. A route whose process is gone has nothing to show and
-     nothing to open, so it is skipped rather than drawn as a dead chip. */
+  /* The program the card speaks about. A live route first; without one, the
+     program that is sounding right now — because the card's question ("where
+     is this going?") has an answer even when the answer is Windows' default,
+     and an empty card answers nothing. `viaDefault` marks that state so the
+     destination chip says so instead of implying a route exists. */
   const active = useMemo(() => {
     for (const [rawPid, ids] of Object.entries(routedPids)) {
       if (ids.length === 0) continue;
       const pid = Number(rawPid);
       const session = sessions.find((s) => s.pid === pid);
       if (session === undefined) continue;
-      return { session, deviceIds: ids };
+      return { session, deviceIds: ids, viaDefault: false };
     }
-    return null;
-  }, [routedPids, sessions]);
+    const sounding = sessions.find((s) => soundingExes[s.exe_name.toLowerCase()] === true);
+    const session = sounding ?? sessions[0];
+    if (session === undefined) return null;
+    return {
+      session,
+      deviceIds: defaultDeviceId === null ? [] : [defaultDeviceId],
+      viaDefault: true,
+    };
+  }, [routedPids, sessions, soundingExes, defaultDeviceId]);
 
   const routedCount = useMemo(
     () => Object.values(routedPids).filter((ids) => ids.length > 0).length,
@@ -195,7 +205,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
           </span>
         </div>
 
-        {active === null ? (
+        {active === null || active.deviceIds.length === 0 ? (
           <div className="flex min-h-[128px] flex-col justify-center gap-1.5">
             <p className="text-[13.5px] text-text-secondary">{t('shell.home.empty')}</p>
             <button
@@ -245,12 +255,40 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
 
             <FlowChip
               label={deviceName(first)}
-              sub={extra > 0 ? t('shell.home.mirrors', { n: extra }) : t('shell.home.primary')}
+              sub={
+                active.viaDefault
+                  ? t('shell.home.viaWindows')
+                  : extra > 0
+                    ? t('shell.home.mirrors', { n: extra })
+                    : t('shell.home.primary')
+              }
               icon="device"
               onClick={openActive}
             />
 
             <span className="flex-1" />
+            {/* The spectrum is scenery with a source: heights come from the same
+                pseudo-random walk every render, so it never twitches, and it
+                says "sound lives here" the way the reference shot does. */}
+            <span
+              aria-hidden="true"
+              className="mr-4 hidden h-16 items-end gap-[3px] opacity-60 sm:flex"
+            >
+              {Array.from({ length: 26 }, (_, i) => {
+                const h =
+                  6 + Math.abs(Math.sin(i * 0.9 + 1.3)) * 30 + Math.abs(Math.sin(i * 2.3)) * 12;
+                return (
+                  <i
+                    key={i}
+                    style={{
+                      height: h.toFixed(1),
+                      opacity: (0.35 + Math.abs(Math.sin(i * 1.7)) * 0.6).toFixed(2),
+                    }}
+                    className="w-[3px] rounded-[2px] bg-[linear-gradient(180deg,rgba(150,240,227,0.9),rgba(150,240,227,0.1))]"
+                  />
+                );
+              })}
+            </span>
             <button
               type="button"
               onClick={openActive}
@@ -286,9 +324,10 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
             strokeWidth="1.2"
             className="text-text-secondary"
           >
-            <rect x="2.2" y="3.6" width="4.6" height="4.6" rx="1.2" />
-            <rect x="2.2" y="9.8" width="4.6" height="3.6" rx="1.2" />
-            <rect x="9.2" y="3.6" width="4.6" height="6.6" rx="1.2" />
+            <rect x="2.4" y="2.4" width="4.8" height="4.8" rx="1.5" />
+            <rect x="8.8" y="2.4" width="4.8" height="4.8" rx="1.5" />
+            <rect x="2.4" y="8.8" width="4.8" height="4.8" rx="1.5" />
+            <rect x="8.8" y="8.8" width="4.8" height="4.8" rx="1.5" opacity="0.45" />
           </svg>
           <span className="absolute bottom-4 left-5">
             <span className="block text-[15px] font-medium text-text-primary">

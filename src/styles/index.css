@@ -482,20 +482,129 @@ input[type='number']::-webkit-inner-spin-button {
   inset: 0;
   background:
     radial-gradient(
-      54% 46% at 86% -8%,
-      rgba(216, 242, 238, 0.4) 0%,
-      rgba(120, 168, 172, 0.14) 46%,
-      transparent 76%
+      64% 52% at 88% -6%,
+      rgba(214, 240, 240, 0.34) 0%,
+      rgba(130, 175, 180, 0.14) 44%,
+      transparent 74%
     ),
     radial-gradient(
-      90% 76% at 64% 4%,
-      rgba(38, 72, 78, 0.5) 0%,
-      rgba(16, 33, 37, 0.26) 46%,
+      96% 80% at 66% 2%,
+      rgba(48, 88, 94, 0.55) 0%,
+      rgba(18, 38, 42, 0.3) 46%,
       transparent 78%
     ),
     radial-gradient(58% 48% at 2% 106%, rgba(22, 56, 62, 0.4) 0%, transparent 70%),
-    radial-gradient(56% 46% at 52% 44%, rgba(64, 118, 122, 0.16) 0%, transparent 72%),
     linear-gradient(180deg, #081216 0%, #050d11 44%, #02070a 100%);
+}
+.aar-sky__haze {
+  position: absolute;
+  left: -6%;
+  top: 8%;
+  width: 86%;
+  height: 104%;
+  background:
+    radial-gradient(50% 40% at 42% 42%, rgba(126, 186, 188, 0.09) 0%, transparent 70%),
+    radial-gradient(40% 34% at 20% 72%, rgba(96, 158, 162, 0.06) 0%, transparent 72%);
+  filter: blur(20px);
+}
+/* The planet: one huge disc whose rim crosses half the window. Geometry is
+   deliberate — centre (1290, -340), radius 710 — so the arc enters the top
+   edge just left of its middle and leaves through the right edge under the
+   window controls, the way the reference composition does. */
+.aar-sky__planet,
+.aar-sky__rim,
+.aar-sky__arc,
+.aar-sky__arc-soft {
+  position: absolute;
+  width: 1420px;
+  height: 1420px;
+  right: -560px;
+  top: -1050px;
+  border-radius: 50%;
+}
+.aar-sky__planet {
+  background: radial-gradient(
+    circle at 30% 78%,
+    #122326 0%,
+    #0b181b 30%,
+    #071013 58%,
+    #030a0c 85%,
+    #020708 100%
+  );
+  box-shadow: 0 0 120px rgba(3, 8, 10, 0.8);
+}
+/* The rim is a BAND, not a line: a wide luminous ring with a soft outer falloff
+   and a brighter crest. Uniform around the circle — the crop does the
+   composition, and the haze above carries the variation. */
+.aar-sky__rim {
+  background: radial-gradient(
+    circle closest-side,
+    transparent 88%,
+    rgba(196, 240, 240, 0.09) 91%,
+    rgba(206, 246, 244, 0.4) 96.2%,
+    rgba(206, 246, 244, 0.14) 98.2%,
+    transparent 100%
+  );
+  filter: blur(11px);
+}
+.aar-sky__arc-soft {
+  background: radial-gradient(
+    circle closest-side,
+    transparent 94.5%,
+    rgba(214, 250, 246, 0.42) 97.2%,
+    rgba(214, 250, 246, 0) 99.2%
+  );
+  filter: blur(16px);
+}
+.aar-sky__arc {
+  background: radial-gradient(
+    circle closest-side,
+    transparent 97.6%,
+    rgba(226, 252, 248, 0.72) 98.9%,
+    rgba(226, 252, 248, 0.12) 99.5%,
+    transparent 100%
+  );
+  filter: blur(1px);
+}
+/* The halo: the light the rim throws into the room. Sits over the visible
+   arc's midpoint, wide enough that the right half of the window is not black. */
+.aar-sky__halo {
+  position: absolute;
+  width: 1360px;
+  height: 1180px;
+  right: -320px;
+  top: -420px;
+  background: radial-gradient(
+    closest-side,
+    rgba(178, 230, 230, 0.3) 0%,
+    rgba(134, 200, 205, 0.15) 42%,
+    rgba(90, 160, 168, 0.06) 62%,
+    transparent 78%
+  );
+  filter: blur(30px);
+}
+.aar-sky__bloom {
+  position: absolute;
+  width: 700px;
+  height: 700px;
+  right: 150px;
+  top: -190px;
+  background: radial-gradient(
+    closest-side,
+    rgba(214, 246, 242, 0.42),
+    rgba(120, 190, 192, 0.12) 50%,
+    transparent 74%
+  );
+  filter: blur(56px);
+  transform: rotate(-14deg);
+}
+.aar-sky__grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.28;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 0.5px, transparent 0.5px);
+  background-size: 3px 3px;
+  mix-blend-mode: overlay;
 }
 .aar-sky__blob {
   position: absolute;

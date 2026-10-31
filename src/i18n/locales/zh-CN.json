@@ -31,7 +31,8 @@
       "stopAll": "停止全部路由",
       "footer": "进程回环 · {{n}} 个端点",
       "signal": "信号路径",
-      "signalSub": "把你正在听的声音走一遍。"
+      "signalSub": "把你正在听的声音走一遍。",
+      "viaWindows": "经 Windows 播放"
     }
   },
   "rail": {
