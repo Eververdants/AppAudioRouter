@@ -32,7 +32,9 @@
       "footer": "进程回环 · {{n}} 个端点",
       "signal": "信号路径",
       "signalSub": "把你正在听的声音走一遍。",
-      "viaWindows": "经 Windows 播放"
+      "viaWindows": "经 Windows 播放",
+      "noProgram": "没有程序在响",
+      "windowsOutput": "系统默认输出"
     }
   },
   "rail": {

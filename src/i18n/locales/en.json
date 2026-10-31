@@ -32,7 +32,9 @@
       "footer": "Process loopback · {{n}} endpoints",
       "signal": "Signal",
       "signalSub": "Walk the path of the sound you are hearing.",
-      "viaWindows": "via Windows"
+      "viaWindows": "via Windows",
+      "noProgram": "No program",
+      "windowsOutput": "Windows output"
     }
   },
   "rail": {

@@ -89,20 +89,34 @@ export function Sidebar({
       aria-label={t('productName')}
       className="relative z-10 flex w-[196px] flex-none flex-col border-r border-white/[0.055] bg-[linear-gradient(180deg,rgba(4,9,11,0.55),rgba(3,7,9,0.78))] px-3 pb-4 pt-5 backdrop-blur-xl"
     >
-      {/* The mark. It owns the top of the column the way the wordmark owns the
-          top of the home page: one glyph, one glow, no label. */}
+      {/* The mark. A rounded frame holding one waveform — the same glyph the
+          reference keeps — lit from inside by a mint bloom behind it. */}
       <div
         data-tauri-drag-region
-        className="relative mb-9 ml-2.5 mt-1 grid h-11 w-11 place-items-center"
+        className="relative mb-9 ml-2.5 mt-1 grid h-12 w-12 place-items-center"
       >
         <span
           aria-hidden="true"
-          className="absolute inset-[-14px] rounded-full bg-[radial-gradient(closest-side,rgba(150,240,227,0.28),transparent_72%)] blur-[10px]"
+          className="absolute inset-[-12px] rounded-[18px] bg-[radial-gradient(closest-side,rgba(150,240,227,0.22),transparent_74%)] blur-[12px]"
         />
-        <svg width="26" height="30" viewBox="0 0 26 30" fill="none" aria-hidden="true">
-          <g stroke="var(--accent)" strokeWidth="1.7" strokeLinecap="round">
-            <path d="M13 3.5v4.2M13 22.3v4.2M6.6 8.4v13.2M19.4 8.4v13.2M2.6 12.2v5.6M23.4 12.2v5.6" />
-          </g>
+        <svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true">
+          <rect
+            x="2.2"
+            y="2.2"
+            width="25.6"
+            height="25.6"
+            rx="8.5"
+            stroke="rgba(150,240,227,0.4)"
+            strokeWidth="1.2"
+          />
+          <path
+            d="M6.4 15c2.1 0 2.4-4.6 4.5-4.6s2.4 6.4 4.3 6.4 2.2-8.4 4.2-8.4S21.5 15 23.6 15"
+            stroke="var(--accent)"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ filter: 'drop-shadow(0 0 6px rgba(150,240,227,0.55))' }}
+          />
         </svg>
       </div>
 

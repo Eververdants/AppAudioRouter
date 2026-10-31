@@ -541,7 +541,7 @@ input[type='number']::-webkit-inner-spin-button {
     circle closest-side,
     transparent 88%,
     rgba(196, 240, 240, 0.09) 91%,
-    rgba(206, 246, 244, 0.4) 96.2%,
+    rgba(206, 246, 244, 0.48) 96.2%,
     rgba(206, 246, 244, 0.14) 98.2%,
     transparent 100%
   );
@@ -551,7 +551,7 @@ input[type='number']::-webkit-inner-spin-button {
   background: radial-gradient(
     circle closest-side,
     transparent 94.5%,
-    rgba(214, 250, 246, 0.42) 97.2%,
+    rgba(214, 250, 246, 0.5) 97.2%,
     rgba(214, 250, 246, 0) 99.2%
   );
   filter: blur(16px);
@@ -576,7 +576,7 @@ input[type='number']::-webkit-inner-spin-button {
   top: -420px;
   background: radial-gradient(
     closest-side,
-    rgba(178, 230, 230, 0.3) 0%,
+    rgba(178, 230, 230, 0.34) 0%,
     rgba(134, 200, 205, 0.15) 42%,
     rgba(90, 160, 168, 0.06) 62%,
     transparent 78%
@@ -591,8 +591,8 @@ input[type='number']::-webkit-inner-spin-button {
   top: -190px;
   background: radial-gradient(
     closest-side,
-    rgba(214, 246, 242, 0.42),
-    rgba(120, 190, 192, 0.12) 50%,
+    rgba(214, 246, 242, 0.52),
+    rgba(120, 190, 192, 0.14) 50%,
     transparent 74%
   );
   filter: blur(56px);
