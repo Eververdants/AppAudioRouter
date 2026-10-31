@@ -25,7 +25,10 @@
           /* storage may be unavailable; fall through to the system preference */
         }
         if (theme !== 'light' && theme !== 'dark') {
-          theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          // This build is dark-first: the window has a horizon, and there is no
+          // light version of it. The light palette stays reachable for anyone
+          // who chose it on purpose.
+          theme = 'dark';
         }
         root.classList.toggle('dark', theme === 'dark');
         root.dataset.theme = theme;
@@ -48,8 +51,8 @@
         --text-primary: #18181b;
       }
       .dark {
-        --bg-primary: #0b0e14;
-        --text-primary: #fafafa;
+        --bg-primary: #050b0e;
+        --text-primary: #eaf3f3;
       }
       html,
       body,

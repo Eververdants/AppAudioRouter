@@ -78,6 +78,10 @@ const config: Config = {
           'sans-serif',
         ],
         mono: ['JetBrains Mono', 'Fira Code', 'Consolas', 'monospace'],
+        /* The product's own voice: one didone, used for page titles and the
+           home wordmark and nowhere else. If it ships in body copy the
+           window starts to read like a magazine. */
+        display: ['Bodoni Moda', 'Didot', 'Georgia', 'serif'],
       },
       /* One scale, four steps, and nothing readable below it. The interface
          used to run on thirteen arbitrary sizes from 8 to 19px — 9.5px for a

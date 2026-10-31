@@ -2,6 +2,24 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Bundled faces. The window is offline by definition, so the display face and
+   the text face travel with the binary instead of asking a CDN at first paint.
+   Both are the latin subsets; CJK still falls back to the system stack. */
+@font-face {
+  font-family: 'Bodoni Moda';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('../assets/fonts/bodoni-moda.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 300 650;
+  font-display: swap;
+  src: url('../assets/fonts/inter-var.woff2') format('woff2');
+}
+
 /* Theme tokens */
 /* NOTE: --bg-primary / --text-primary are also written inline in index.html so
    the first paint already carries the right colours. Keep both copies in sync
@@ -9,14 +27,14 @@
 :root {
   /* The window's own plane: what everything floats over. Cool and a step below
      every surface that sits on it, so a solid panel reads as raised. */
-  --bg-primary: #eef0f3;
-  --bg-tertiary: #e8e8ec;
-  --text-primary: #18181b;
-  --text-secondary: #3f3f46;
+  --bg-primary: #f4f1ea;
+  --bg-tertiary: #ebe6dc;
+  --text-primary: #16181a;
+  --text-secondary: #3a4142;
   /* Every figure a person reads sits on white, on the sunken panel or on the
      window's own plane. #71717a cleared the first and missed the other two
      (4.35 and 4.23 against AA's 4.5); #63636b clears all three at 11px. */
-  --text-muted: #63636b;
+  --text-muted: #5f6a6b;
   /* The readable accent. #0891b2 was a graphics colour — 3.68:1 as text on
      white, and the same as white text on top of it — so anything with words in
      it (the undo button, the wizard's primary button, the apply capsule, the
@@ -28,11 +46,11 @@
   --success: #047857;
   --error: #dc2626;
 
-  --surface: #ffffff;
-  --surface-sunken: #f2f3f5;
-  --surface-raised: #ffffff;
+  --surface: #fbf9f4;
+  --surface-sunken: #eeeae1;
+  --surface-raised: #fdfbf7;
   --surface-hover: rgba(24, 24, 27, 0.035);
-  --hairline-strong: #d4d4da;
+  --hairline-strong: #d6cfc0;
   /* Text on top of the accent fill. */
   --accent-ink: #ffffff;
 
@@ -47,7 +65,7 @@
      sentence in the dock, not to the ring. */
   --type-primary: #0e7490;
   --type-mirror: #0f766e;
-  --type-idle: #94a3b8;
+  --type-idle: #93a3a8;
   /* A program's input as a route target: amber, so "sound flowing into another
      program" reads as its own kind of wire at a glance. */
   --type-feed: #b45309;
@@ -59,13 +77,13 @@
      channels in sync with the hex/rgba values above. */
   --accent-rgb: 14 116 144;
   --error-rgb: 220 38 38;
-  --bg-tertiary-rgb: 232 232 236;
-  --text-muted-rgb: 99 99 107;
-  --hairline-rgb: 230 230 234;
-  --surface-rgb: 255 255 255;
+  --bg-tertiary-rgb: 235 230 220;
+  --text-muted-rgb: 95 106 107;
+  --hairline-rgb: 226 220 208;
+  --surface-rgb: 251 249 244;
   --type-primary-rgb: 14 116 144;
   --type-mirror-rgb: 15 118 110;
-  --type-idle-rgb: 148 163 184;
+  --type-idle-rgb: 147 163 168;
   --type-feed-rgb: 180 83 9;
 
   /* Geometry mirror — the only non-colour token here, and it is here because
@@ -79,47 +97,43 @@
 }
 
 .dark {
-  /* The plane again, cold and a step below every surface that sits on it. */
-  --bg-primary: #0b0e14;
-  --bg-tertiary: #27272a;
-  --text-primary: #fafafa;
-  --text-secondary: #d4d4d8;
-  --text-muted: #a1a1aa;
-  --accent: #22d3ee;
-  --accent-hover: #06b6d4;
-  --accent-muted: rgba(34, 211, 238, 0.14);
-  --success: #34d399;
-  --error: #f87171;
+  /* The horizon: one plane a step below every surface, cold and slightly
+     green, because a mint accent over a neutral grey reads as a web app. */
+  --bg-primary: #050b0e;
+  --bg-tertiary: #0b1519;
+  --text-primary: #eaf3f3;
+  --text-secondary: #b3c4c6;
+  --text-muted: #7f9396;
+  --accent: #96f0e3;
+  --accent-hover: #b6f7ee;
+  --accent-muted: rgba(150, 240, 227, 0.14);
+  --success: #6ee7b7;
+  --error: #f2777a;
 
-  --surface: #12151a;
-  --surface-sunken: #0e1114;
-  --surface-raised: #161c24;
-  --surface-hover: rgba(255, 255, 255, 0.035);
-  --hairline-strong: #2e3742;
-  --accent-ink: #05222b;
+  --surface: #0a1317;
+  --surface-sunken: #070f12;
+  --surface-raised: #0d191e;
+  --surface-hover: rgba(255, 255, 255, 0.05);
+  --hairline-strong: #22343a;
+  --accent-ink: #06231f;
 
-  /* The same three roles, lifted for a dark stage. Teal has to stay light
-     enough to read against a dark disc, which is why it sits at the
-     400-level step rather than the 600/700-level ones used on paper — and why
-     mirror sits beside primary rather than two steps below it: they are the two
-     halves of one fact, and two tints of one hue say that a copy is the same
-     kind of thing as what it copies. */
-  --type-primary: #22d3ee;
-  --type-mirror: #14b8a6;
-  --type-idle: #64748b;
-  /* The same amber, lifted for a dark well. */
-  --type-feed: #fbbf24;
+  /* One hue family for the roles: the seat is the accent, a mirror is the same
+     mint one step down, and an input is the only amber in the window. */
+  --type-primary: #96f0e3;
+  --type-mirror: #5fd6c6;
+  --type-idle: #5c7175;
+  --type-feed: #e3c07a;
 
-  --accent-rgb: 34 211 238;
-  --error-rgb: 248 113 113;
-  --bg-tertiary-rgb: 39 39 42;
-  --text-muted-rgb: 161 161 170;
-  --hairline-rgb: 35 39 46;
-  --surface-rgb: 18 21 26;
-  --type-primary-rgb: 34 211 238;
-  --type-mirror-rgb: 20 184 166;
-  --type-idle-rgb: 100 116 139;
-  --type-feed-rgb: 251 191 36;
+  --accent-rgb: 150 240 227;
+  --error-rgb: 242 119 122;
+  --bg-tertiary-rgb: 11 21 25;
+  --text-muted-rgb: 127 147 150;
+  --hairline-rgb: 34 52 58;
+  --surface-rgb: 10 19 23;
+  --type-primary-rgb: 150 240 227;
+  --type-mirror-rgb: 95 214 198;
+  --type-idle-rgb: 92 113 117;
+  --type-feed-rgb: 227 192 122;
 }
 
 * {
@@ -445,4 +459,196 @@ input[type='number']::-webkit-inner-spin-button {
   .con-ring-live::before {
     animation: none;
   }
+}
+
+/* ── The horizon ────────────────────────────────────────────────────────────
+   One planet, painted once, never animated. It sits behind every surface and
+   gives the glass something to refract: without a light source the panels are
+   just dark rectangles. Only in the dark theme — the light palette is paper,
+   and paper does not have a sky. */
+.aar-sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  display: none;
+}
+.dark .aar-sky {
+  display: block;
+}
+.aar-sky__wash {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      54% 46% at 86% -8%,
+      rgba(216, 242, 238, 0.4) 0%,
+      rgba(120, 168, 172, 0.14) 46%,
+      transparent 76%
+    ),
+    radial-gradient(
+      90% 76% at 64% 4%,
+      rgba(38, 72, 78, 0.5) 0%,
+      rgba(16, 33, 37, 0.26) 46%,
+      transparent 78%
+    ),
+    radial-gradient(58% 48% at 2% 106%, rgba(22, 56, 62, 0.4) 0%, transparent 70%),
+    radial-gradient(56% 46% at 52% 44%, rgba(64, 118, 122, 0.16) 0%, transparent 72%),
+    linear-gradient(180deg, #081216 0%, #050d11 44%, #02070a 100%);
+}
+.aar-sky__planet,
+.aar-sky__arc,
+.aar-sky__arc-soft {
+  position: absolute;
+  width: 1266px;
+  height: 1266px;
+  right: -753px;
+  top: -933px;
+  border-radius: 50%;
+}
+.aar-sky__planet {
+  background: radial-gradient(
+    circle at 22% 82%,
+    #3a5f5e 0%,
+    #102224 22%,
+    #081215 52%,
+    #040d10 80%,
+    #020a0c 100%
+  );
+  opacity: 0.55;
+}
+.aar-sky__arc-soft {
+  background: conic-gradient(
+    from 118deg,
+    rgba(212, 252, 246, 0) 0deg,
+    rgba(212, 252, 246, 0.34) 80deg,
+    rgba(212, 252, 246, 0) 140deg,
+    rgba(212, 252, 246, 0) 360deg
+  );
+  -webkit-mask: radial-gradient(
+    circle closest-side,
+    transparent calc(100% - 16px),
+    #000 calc(100% - 2px),
+    #000 100%
+  );
+  mask: radial-gradient(
+    circle closest-side,
+    transparent calc(100% - 16px),
+    #000 calc(100% - 2px),
+    #000 100%
+  );
+  filter: blur(26px);
+}
+.aar-sky__arc {
+  background: conic-gradient(
+    from 118deg,
+    rgba(212, 252, 246, 0) 0deg,
+    rgba(212, 252, 246, 0.3) 58deg,
+    rgba(212, 252, 246, 0.5) 82deg,
+    rgba(212, 252, 246, 0.14) 106deg,
+    rgba(212, 252, 246, 0) 140deg,
+    rgba(212, 252, 246, 0) 360deg
+  );
+  -webkit-mask: radial-gradient(
+    circle closest-side,
+    transparent calc(100% - 3px),
+    #000 calc(100% - 2px),
+    #000 100%
+  );
+  mask: radial-gradient(
+    circle closest-side,
+    transparent calc(100% - 3px),
+    #000 calc(100% - 2px),
+    #000 100%
+  );
+  filter: blur(3.2px);
+  opacity: 0.8;
+}
+.aar-sky__grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.28;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 0.5px, transparent 0.5px);
+  background-size: 3px 3px;
+  mix-blend-mode: overlay;
+}
+
+/* ── Glass ──────────────────────────────────────────────────────────────────
+   One recipe, three layers: a top-lit gradient, a 1px inner edge that catches
+   the horizon, and a shadow deep enough to lift the slab off the plane. */
+.aar-glass {
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.095);
+  border-radius: 18px;
+  background: linear-gradient(
+    168deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(255, 255, 255, 0.026) 48%,
+    rgba(255, 255, 255, 0.014) 100%
+  );
+  box-shadow:
+    0 30px 70px -34px rgba(0, 0, 0, 0.95),
+    0 1px 0 rgba(255, 255, 255, 0.07) inset;
+  backdrop-filter: blur(26px) saturate(118%);
+}
+.dark .aar-glass {
+  color: var(--text-primary);
+}
+.aar-glass::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  border-radius: 1px 1px 0 0;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.3) 0%,
+    rgba(255, 255, 255, 0.1) 38%,
+    rgba(255, 255, 255, 0.03) 100%
+  );
+  opacity: 0.5;
+  pointer-events: none;
+}
+:root:not(.dark) .aar-glass {
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(20, 20, 24, 0.06);
+}
+
+/* ── Legacy surfaces, on glass ──────────────────────────────────────────────
+   Every panel written before the redesign paints itself with `bg-surface` or
+   `bg-surface-raised`. Rather than rewrite a hundred call sites in one commit,
+   the utilities themselves render as glass in the dark theme: the panels keep
+   their borders and radii, and the horizon shows through them. The light theme
+   is untouched — paper stays paper. */
+.dark .bg-surface {
+  background-color: rgba(10, 19, 23, 0.55);
+  background-image: linear-gradient(
+    168deg,
+    rgba(255, 255, 255, 0.07) 0%,
+    rgba(255, 255, 255, 0.022) 48%,
+    rgba(255, 255, 255, 0.012) 100%
+  );
+  backdrop-filter: blur(24px) saturate(115%);
+  box-shadow:
+    0 24px 60px -36px rgba(0, 0, 0, 0.95),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+.dark .bg-surface-raised {
+  background-color: rgba(13, 25, 30, 0.72);
+  background-image: linear-gradient(168deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02));
+  backdrop-filter: blur(26px) saturate(118%);
+}
+.dark .bg-surface-sunken {
+  background-color: rgba(5, 12, 15, 0.5);
+  backdrop-filter: blur(14px);
+}
+
+/* The program rail is a plane of its own, a step darker than the work area so
+   the two columns read as two surfaces rather than one wide field. */
+.dark [data-rail] {
+  background: linear-gradient(180deg, rgba(4, 10, 13, 0.62), rgba(3, 8, 10, 0.82));
+  backdrop-filter: blur(18px);
 }
