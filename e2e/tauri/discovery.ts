@@ -34,6 +34,51 @@ export function registerDiscoveryCommands(): void {
     }
     return { width: 8, height: 8, rgba: btoa(String.fromCharCode(...rgba)) };
   });
+  handlers.set('diagnose_path', () => {
+    // The real command walks Core Audio; the fake answers from the books the
+    // specs wrote, in the same shape, so the page can be exercised without a
+    // sound card.
+    const devices = state.devices as Array<{
+      id: string;
+      name: string;
+      caps?: { sample_rate: number; channels: number };
+    }>;
+    const caps = (d: { caps?: { sample_rate: number; channels: number } }) =>
+      d.caps ? ' · ' + d.caps.sample_rate / 1000 + ' kHz · ' + d.caps.channels + ' ch' : '';
+    const session = state.sessions[0];
+    const playing = session?.playing === true;
+    return [
+      {
+        id: 'session',
+        state: 'ok',
+        title: 'Session · ' + (session?.display_name ?? session?.exe_name ?? 'none'),
+        detail: session
+          ? 'pid ' +
+            session.pid +
+            (playing ? ' · producing audio' : ' · not producing audio right now')
+          : 'no program',
+      },
+      {
+        id: 'endpoint',
+        state: 'ok',
+        title: 'Capture · ' + (devices[0]?.name ?? 'system default'),
+        detail: 'Process loopback from the system default' + (devices[0] ? caps(devices[0]) : ''),
+      },
+      {
+        id: 'engine',
+        state: 'ok',
+        title: 'Engine · not running',
+        detail: 'Windows plays this program directly; there is nothing to duplicate.',
+      },
+      { id: 'mirrors', state: 'ok', title: 'Mirrors', detail: 'No copies on this route.' },
+      {
+        id: 'output',
+        state: 'ok',
+        title: 'Output · ' + (devices[0]?.name ?? 'system default'),
+        detail: 'Plays as captured' + (devices[0] ? caps(devices[0]) : ''),
+      },
+    ];
+  });
   handlers.set(
     'get_default_device',
     () =>

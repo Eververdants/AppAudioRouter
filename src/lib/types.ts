@@ -3,6 +3,18 @@
 export interface AudioDevice {
   id: string;
   name: string;
+  /** What the endpoint says it can do, read off its mix format. Absent when
+   *  the endpoint refused to say, and absent on backends that do not read it
+   *  (the e2e fake) — both read as "unlabelled", never as "broken". */
+  caps?: { sample_rate: number; channels: number };
+}
+
+/** One stage of the signal path, as the diagnostics page shows it. */
+export interface PathStage {
+  id: 'session' | 'endpoint' | 'engine' | 'mirrors' | 'output';
+  state: 'ok' | 'warn' | 'fail' | 'unknown';
+  title: string;
+  detail: string;
 }
 
 export interface AudioSession {

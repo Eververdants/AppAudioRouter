@@ -6,6 +6,7 @@
 //! - Per-app default device routing (IPolicyConfigVista)
 
 pub mod calibration;
+pub mod capabilities;
 pub mod devices;
 pub mod duplication;
 pub mod levels;
@@ -156,6 +157,11 @@ pub struct AudioDevice {
     pub id: String,
     /// Human-readable device name.
     pub name: String,
+    /// What the endpoint says it can do, read off its mix format. Absent when
+    /// the endpoint refused to say, which is a device that stays routable but
+    /// unlabelled — never a device lost from the list.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub caps: Option<capabilities::DeviceCaps>,
 }
 
 /// Audio session (a process with an audio stream) returned to frontend.

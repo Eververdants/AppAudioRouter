@@ -29,7 +29,9 @@
       "activity": "活动记录",
       "activitySub": "每一次路由变更与设备事件。",
       "stopAll": "停止全部路由",
-      "footer": "进程回环 · {{n}} 个端点"
+      "footer": "进程回环 · {{n}} 个端点",
+      "signal": "信号路径",
+      "signalSub": "把你正在听的声音走一遍。"
     }
   },
   "rail": {
@@ -427,5 +429,28 @@
     "feedRestoreCleanupFailed": "一条送入在恢复途中被撤下，但没能跟着拆干净：{{error}}",
     "feedRestored": "已按记忆恢复送入：「{{source}}」→「{{target}}」的输入",
     "feedTapFailed": "「{{source}}」的送入断了：音频没能继续写进载体"
+  },
+  "diag": {
+    "eyebrow": "诊断",
+    "title": "把路径讲清楚。",
+    "reading": "正在读取路径…",
+    "subject": "{{program}}",
+    "nothingSelected": "未选择程序",
+    "recheck": "重新检查",
+    "failed": "无法读取信号路径。",
+    "note": "这份快照在打开页面时读取一次，之后不再轮询。程序暂停属于警告而非故障；采样率转换是 Windows 在替我们做的事——把它说出来，而不是让别人自己去发现。",
+    "state": {
+      "ok": "正常",
+      "warn": "一处警告",
+      "fail": "存在故障",
+      "unknown": "无法读取"
+    },
+    "stage": {
+      "session": "会话",
+      "endpoint": "捕获",
+      "engine": "引擎",
+      "mirrors": "副本",
+      "output": "输出"
+    }
   }
 }

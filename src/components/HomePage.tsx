@@ -274,7 +274,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
       <div className="mt-[clamp(16px,2.4vw,28px)] grid grid-cols-2 gap-6">
         <button
           type="button"
-          onClick={() => onNavigate('settings')}
+          onClick={() => onNavigate('diagnostics')}
           className="aar-glass pressable group relative h-[clamp(132px,17vw,190px)] overflow-hidden px-5 py-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           <svg
@@ -292,10 +292,10 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
           </svg>
           <span className="absolute bottom-4 left-5">
             <span className="block text-[15px] font-medium text-text-primary">
-              {t('shell.home.devices')}
+              {t('shell.home.signal')}
             </span>
             <span className="mt-1 block text-[11.5px] text-text-muted">
-              {t('shell.home.devicesSub', { n: devices.length })}
+              {t('shell.home.signalSub', { n: devices.length })}
             </span>
           </span>
           <span className="absolute bottom-4 right-4 grid h-8 w-8 place-items-center rounded-full border border-white/[0.14] bg-white/[0.045] text-text-secondary transition-colors group-hover:border-accent/35 group-hover:bg-accent/15 group-hover:text-accent">

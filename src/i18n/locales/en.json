@@ -29,7 +29,9 @@
       "activity": "Activity",
       "activitySub": "Every route change, in plain language.",
       "stopAll": "Stop all routes",
-      "footer": "Process loopback · {{n}} endpoints"
+      "footer": "Process loopback · {{n}} endpoints",
+      "signal": "Signal",
+      "signalSub": "Walk the path of the sound you are hearing."
     }
   },
   "rail": {
@@ -427,5 +429,28 @@
     "feedRestoreCleanupFailed": "A feed removed while it was being restored could not be taken back down: {{error}}",
     "feedRestored": "Restored the remembered feed: {{source}} → {{target}}'s input",
     "feedTapFailed": "The feed from {{source}} stopped: its audio is no longer reaching the carrier"
+  },
+  "diag": {
+    "eyebrow": "Diagnostics",
+    "title": "The path, explained.",
+    "reading": "Reading the path…",
+    "subject": "Spotify · {{program}}",
+    "nothingSelected": "nothing selected",
+    "recheck": "Re-check",
+    "failed": "The path could not be read.",
+    "note": "This snapshot is taken when the page is opened and never polled. A paused program is a warning, not a failure; a sample-rate conversion is Windows doing work on our behalf, and it is said out loud rather than discovered.",
+    "state": {
+      "ok": "Nominal",
+      "warn": "One warning",
+      "fail": "A failure",
+      "unknown": "Could not read"
+    },
+    "stage": {
+      "session": "Session",
+      "endpoint": "Capture",
+      "engine": "Engine",
+      "mirrors": "Mirrors",
+      "output": "Output"
+    }
   }
 }

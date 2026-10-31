@@ -9,6 +9,7 @@ import type {
   DeviceDelay,
   FeedCarrier,
   FeedOutcome,
+  PathStage,
   ProcessIcon,
   RememberedFeed,
   RememberedRoute,
@@ -20,6 +21,11 @@ import type {
 
 export async function listDevices(): Promise<AudioDevice[]> {
   return invoke<AudioDevice[]>('list_devices');
+}
+
+/** The signal path, explained: one snapshot, never polled. */
+export async function diagnosePath(pid?: number): Promise<PathStage[]> {
+  return invoke<PathStage[]>('diagnose_path', pid === undefined ? undefined : { pid });
 }
 
 /** Recording (capture) endpoints — the microphones and virtual cable outputs

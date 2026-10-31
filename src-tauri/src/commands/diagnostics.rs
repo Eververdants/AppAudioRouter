@@ -1,0 +1,265 @@
+//! The signal path, explained.
+//!
+//! One read-only command that walks the path sound takes — session, capture
+//! endpoint, engine, mirrors, output — and answers in sentences, not in codes.
+//! The frontend shows it wherever a person asks "why is this silent" or "what
+//! is this route actually doing"; it is a snapshot, taken when asked, never
+//! polled.
+//!
+//! Every stage answers `ok / warn / fail / unknown`. `unknown` is not a failure:
+//! it is a read that did not come back, which is a different fact and gets its
+//! own word. Warnings say what Windows is doing on our behalf (a sample-rate
+//! conversion, a paused programme), because those are the two things that look
+//! like bugs from outside and are not.
+
+use serde::Serialize;
+use tauri::State;
+
+use crate::audio::duplication::DuplicationManager;
+use crate::audio::{self, AudioDevice};
+
+/// One stage of the path, as the UI shows it.
+#[derive(Debug, Clone, Serialize)]
+pub struct PathStage {
+    /// Stable identifier the UI keys on: `session | endpoint | engine | mirrors | output`.
+    pub id: &'static str,
+    /// `ok | warn | fail | unknown`.
+    pub state: &'static str,
+    /// The headline, in the UI's language — this command writes English, the
+    /// layer that knows the reader translates the *stage id* and the state.
+    pub title: String,
+    /// The one line of evidence behind the headline.
+    pub detail: String,
+}
+
+fn stage(id: &'static str, state: &'static str, title: String, detail: String) -> PathStage {
+    PathStage { id, state, title, detail }
+}
+
+/// Walk the path for one program, or for the most interesting one running.
+///
+/// `pid` picks the program; without it the first live route wins, then the first
+/// program that is sounding, then the first session — the order a person asking
+/// the question would have picked in.
+#[tauri::command]
+pub async fn diagnose_path(
+    pid: Option<u32>,
+    duplications: State<'_, DuplicationManager>,
+) -> Result<Vec<PathStage>, String> {
+    log::debug!("cmd: diagnose_path pid={pid:?}");
+    // The engine registry is a lock and a copy, not a walk: reading it here
+    // keeps the spawn below free of a borrowed state, and a snapshot that is a
+    // breath older than the sessions list is still a snapshot.
+    let routes = duplications.active_routes();
+    tokio::task::spawn_blocking(move || diagnose_path_blocking(pid, routes))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+fn diagnose_path_blocking(
+    pid: Option<u32>,
+    routes: Vec<crate::audio::duplication::ActiveRoute>,
+) -> Vec<PathStage> {
+    // Everything below is a read; each one may refuse, and a refusal is that
+    // stage's `unknown`, never a chain aborting.
+    let devices = audio::devices::enumerate_render_devices().ok();
+    let sessions = audio::sessions::enumerate_sessions().ok();
+    let default = audio::devices::get_default_render_device().ok();
+    
+    // ── pick the program ────────────────────────────────────────────────────
+    let chosen_pid = pid
+        .or_else(|| routes.first().map(|r| r.pid))
+        .or_else(|| {
+            sessions.as_ref().and_then(|list| {
+                list.iter()
+                    .find(|s| s.playing && s.pid != 0)
+                    .map(|s| s.pid)
+            })
+        })
+        .or_else(|| sessions.as_ref().and_then(|list| list.first().map(|s| s.pid)));
+
+    let session = chosen_pid.and_then(|pid| {
+        sessions
+            .as_ref()
+            .and_then(|list| list.iter().find(|s| s.pid == pid).cloned())
+    });
+    let route = chosen_pid.and_then(|pid| routes.iter().find(|r| r.pid == pid).cloned());
+    let program = session
+        .as_ref()
+        .map(|s| s.display_name.clone().unwrap_or_else(|| s.exe_name.clone()))
+        .or_else(|| chosen_pid.map(|p| format!("pid {p}")))
+        .unwrap_or_else(|| "no program".to_string());
+
+    let mut stages = Vec::with_capacity(5);
+
+    // ── 1 · the session ─────────────────────────────────────────────────────
+    if sessions.is_none() {
+        stages.push(stage(
+            "session",
+            "unknown",
+            format!("Session · {program}"),
+            "The process list could not be read.".to_string(),
+        ));
+    } else if let Some(session) = &session {
+        let playing = session.playing;
+        stages.push(stage(
+            "session",
+            if playing { "ok" } else { "warn" },
+            format!("Session · {program}"),
+            if playing {
+                format!("pid {} · producing audio", session.pid)
+            } else {
+                format!("pid {} · not producing audio right now", session.pid)
+            },
+        ));
+    } else {
+        stages.push(stage(
+            "session",
+            "fail",
+            "Session · none".to_string(),
+            "No program is holding an audio session on this machine.".to_string(),
+        ));
+    }
+
+    // ── 2 · the capture endpoint ────────────────────────────────────────────
+    match &default {
+        Some(device) => {
+            let caps_line = device
+                .caps
+                .as_ref()
+                .map(|c| format!(" · {}", c.label()))
+                .unwrap_or_default();
+            stages.push(stage(
+                "endpoint",
+                "ok",
+                format!("Capture · {}", device.name),
+                format!("Process loopback from the system default{caps_line}"),
+            ));
+        }
+        None => stages.push(stage(
+            "endpoint",
+            "unknown",
+            "Capture · system default".to_string(),
+            "The default endpoint could not be read.".to_string(),
+        )),
+    }
+
+    // ── 3 · the engine ──────────────────────────────────────────────────────
+    match &route {
+        Some(route) => {
+            let n = route.device_ids.len();
+            stages.push(stage(
+                "engine",
+                "ok",
+                format!("Engine · duplicating to {n}"),
+                format!(
+                    "generation {} · pid {}",
+                    route.generation, route.pid
+                ),
+            ));
+            Some(route)
+        }
+        None => {
+            stages.push(stage(
+                "engine",
+                "ok",
+                "Engine · not running".to_string(),
+                "Windows plays this program directly; there is nothing to duplicate."
+                    .to_string(),
+            ));
+            None
+        }
+    };
+
+    // ── 4 · the mirrors ─────────────────────────────────────────────────────
+    match &route {
+        Some(route) => {
+            // The engine's copies: name each one, and say what the clock is doing.
+            let mut lines = Vec::with_capacity(route.device_ids.len().saturating_sub(1));
+            let mut missing = 0usize;
+            for (i, id) in route.device_ids.iter().enumerate().skip(1) {
+                let name = devices
+                    .as_ref()
+                    .and_then(|list| list.iter().find(|d| d.id == *id))
+                    .map(|d| d.name.clone());
+                match name {
+                    Some(name) => {
+                        let latency = route
+                            .latency_ms
+                            .get(i)
+                            .and_then(|l| *l)
+                            .map(|l| format!(" · {l} ms"))
+                            .unwrap_or_default();
+                        lines.push(format!("{name}{latency}"));
+                    }
+                    None => {
+                        missing += 1;
+                        lines.push(format!("{} · device not present", &id[..id.len().min(12)]));
+                    }
+                }
+            }
+            let detail = if lines.is_empty() {
+                "No copies on this route.".to_string()
+            } else {
+                lines.join(" · ")
+            };
+            let state = if missing > 0 { "warn" } else { "ok" };
+            stages.push(stage("mirrors", state, "Mirrors".to_string(), detail));
+        }
+        None => stages.push(stage(
+            "mirrors",
+            "ok",
+            "Mirrors".to_string(),
+            "No copies on this route.".to_string(),
+        )),
+    }
+
+    // ── 5 · the output ──────────────────────────────────────────────────────
+    let primary_id = route.as_ref().and_then(|r| r.device_ids.first().cloned());
+    let output: Option<&AudioDevice> = primary_id
+        .as_deref()
+        .and_then(|id| {
+            devices
+                .as_ref()
+                .and_then(|list| list.iter().find(|d| d.id == id))
+        })
+        .or(default.as_ref());
+    match output {
+        Some(device) => {
+            let caps_line = device
+                .caps
+                .as_ref()
+                .map(|c| format!(" · {}", c.label()))
+                .unwrap_or_default();
+            // The one conversion that happens behind the user's back: the
+            // capture format is the system default's, and a mirror running at
+            // another rate is being translated on the way out. Say it, or the
+            // first person who measures the two will report a bug.
+            let converting = match (&device.caps, default.as_ref().and_then(|d| d.caps.as_ref())) {
+                (Some(out), Some(cap)) => out.sample_rate != cap.sample_rate,
+                _ => false,
+            };
+            stages.push(stage(
+                "output",
+                if converting { "warn" } else { "ok" },
+                format!("Output · {}", device.name),
+                if converting {
+                    format!(
+                        "Windows converts the capture rate to this device's {}. Sound is unaffected.",
+                        device.caps.as_ref().map(|c| c.label()).unwrap_or_default()
+                    )
+                } else {
+                    format!("Plays as captured{caps_line}")
+                },
+            ));
+        }
+        None => stages.push(stage(
+            "output",
+            "unknown",
+            "Output".to_string(),
+            "The output endpoint could not be read.".to_string(),
+        )),
+    }
+
+    stages
+}

@@ -155,6 +155,11 @@ fn watch(app: AppHandle) {
                 &mut absences,
             );
             let changed = AudioChanged { devices, sessions };
+            if devices {
+                // A plug event is the only thing that moves a mix format; the
+                // next enumeration re-reads every endpoint it still sees.
+                crate::audio::capabilities::clear_cache();
+            }
             if let Err(e) = app.emit(AUDIO_CHANGED_EVENT, &changed) {
                 warn!("could not deliver {AUDIO_CHANGED_EVENT}: {e}");
             }

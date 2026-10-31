@@ -170,6 +170,7 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            commands::diagnostics::diagnose_path,
             commands::discovery::list_devices,
             commands::discovery::list_sessions,
             commands::discovery::list_window_apps,

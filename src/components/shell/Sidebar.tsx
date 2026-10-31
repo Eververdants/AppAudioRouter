@@ -7,6 +7,7 @@ type NavKey =
   | 'shell.nav.home'
   | 'shell.nav.routing'
   | 'shell.nav.status'
+  | 'shell.nav.diagnostics'
   | 'shell.nav.activity'
   | 'shell.nav.settings';
 
@@ -39,6 +40,11 @@ const ITEMS: { id: WorkView; labelKey: NavKey; icon: ReactNode }[] = [
         <path d="M8 4.8v3.4l2.2 1.4" />
       </>
     ),
+  },
+  {
+    id: 'diagnostics',
+    labelKey: 'shell.nav.diagnostics',
+    icon: <path d="M1.8 9.2h2.4l1.8-5 2.4 9.6 1.8-4.6h4" />,
   },
   {
     id: 'activity',

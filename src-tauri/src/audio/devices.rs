@@ -126,6 +126,7 @@ fn device_info(device: &IMMDevice) -> Result<AudioDevice, AudioError> {
                 return Ok(AudioDevice {
                     name: id.clone(),
                     id,
+                    caps: None,
                 });
             }
         };
@@ -147,7 +148,8 @@ fn device_info(device: &IMMDevice) -> Result<AudioDevice, AudioError> {
             id.clone()
         }
     };
-    Ok(AudioDevice { id, name })
+    let caps = crate::audio::capabilities::for_endpoint(device, &id);
+    Ok(AudioDevice { id, name, caps })
 }
 
 /// Get the current system default render device.

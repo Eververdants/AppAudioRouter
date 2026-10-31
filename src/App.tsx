@@ -26,6 +26,7 @@ import { isSilentLaunch, setTrayLabels } from '@/lib/invoke';
 import { AuroraSky } from '@/components/shell/AuroraSky';
 import { Sidebar } from '@/components/shell/Sidebar';
 import { HomePage } from '@/components/HomePage';
+import { DiagnosticsPage } from '@/components/DiagnosticsPage';
 import { BriefingPage } from '@/components/BriefingPage';
 import { revealMainWindow } from '@/lib/window';
 
@@ -325,6 +326,8 @@ export default function App() {
                 <div className="min-h-0 flex-1 overflow-auto">
                   <SettingsPage onBack={() => setView(backTo.current)} />
                 </div>
+              ) : view === 'diagnostics' ? (
+                <DiagnosticsPage />
               ) : view === 'status' ? (
                 <div className="min-h-0 flex-1 overflow-auto">
                   <BriefingPage />

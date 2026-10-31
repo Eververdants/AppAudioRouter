@@ -31,6 +31,7 @@
 //! `mod` paths and the visibility of the helpers shared across them changed.
 
 pub(crate) mod calibration;
+pub(crate) mod diagnostics;
 pub(crate) mod discovery;
 pub(crate) mod feeds;
 pub(crate) mod identity;
