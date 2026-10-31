@@ -111,7 +111,7 @@ test('a resting window unmounts the pulsing ring rather than pausing it', async 
 
   // The status page is the third mount, and the one that can be forgotten: it
   // is a separate component, reading the same fact through its own selector.
-  await page.getByRole('tab', { name: 'Status' }).click();
+  await page.locator('[data-view="status"]').click();
   const cardRing = page.locator('[data-briefing-card="music.exe"] .con-ring');
   await expect(cardRing).toHaveClass(/con-ring-live/);
   await setWindowFocused(page, false);
@@ -120,7 +120,9 @@ test('a resting window unmounts the pulsing ring rather than pausing it', async 
   await setWindowFocused(page, true);
   await expect(cardRing).toHaveClass(/con-ring-live/);
 
-  // A programme that stops rendering takes the loop with it.
+  // A programme that stops rendering takes the loop with it. The rail lives
+  // on the routing surface, so walk back before reading it.
+  await page.locator('[data-view="router"]').click();
   await emit(page, 'session-activity', { pid: 1001, active: false });
   await expect(railRing).not.toHaveClass(/con-ring-live/);
 });

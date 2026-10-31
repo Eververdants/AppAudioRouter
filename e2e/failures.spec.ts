@@ -59,13 +59,10 @@ test('a route the backend rejects leaves the app where it was', async ({ page })
   // says where the whole record lives instead of being the only place it exists.
   await expect(page.getByRole('alert')).toContainText('apply_route failed (injected)');
   await page.getByRole('button', { name: 'See the record' }).click();
-  await expect(page.getByRole('tab', { name: 'Activity' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  await expect(page.locator('[data-view="activity"]')).toHaveAttribute('aria-current', 'page');
   // Scoped to the record: the card that offered the door is on its way out, and
   // the sentence it carries belongs to the tab now.
-  await expect(page.getByRole('tabpanel').getByText('Routing failed')).toBeVisible();
+  await expect(page.locator('main').getByText('Routing failed')).toBeVisible();
 });
 
 test('a failure the user has to act on does not take itself away', async ({ page }) => {
@@ -102,10 +99,10 @@ test('the record wears a dot for the errors nobody has read', async ({ page }) =
   await hub(page).click();
 
   // The failure was written while the record was closed, so the tab says so.
-  await expect(page.getByRole('tab', { name: 'Activity' }).locator('.bg-error')).toHaveCount(1);
+  await expect(page.locator('[data-view="activity"]').locator('.bg-error')).toHaveCount(1);
   // Opening it reads the line, and the dot goes with it.
-  await page.getByRole('tab', { name: 'Activity' }).click();
-  await expect(page.getByRole('tab', { name: 'Activity' }).locator('.bg-error')).toHaveCount(0);
+  await page.locator('[data-view="activity"]').click();
+  await expect(page.locator('[data-view="activity"]').locator('.bg-error')).toHaveCount(0);
 });
 
 test('a read that refused is not an empty list', async ({ page }) => {
@@ -114,6 +111,7 @@ test('a read that refused is not an empty list', async ({ page }) => {
   // about the machine, and this moment has simply failed to ask it.
   await installBridge(page, { ...DEFAULT_STATE, failing: ['list_sessions'] });
   await page.goto('/');
+  await page.locator('[data-view="router"]').click();
   await expect(page.getByRole('heading', { name: 'Apps' })).toBeVisible();
 
   await expect(page.getByText('Could not read which apps are playing sound')).toBeVisible();

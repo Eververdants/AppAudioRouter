@@ -25,7 +25,7 @@ const MANY_DEVICES: BridgeDevice[] = Array.from({ length: 8 }, (_, i) => ({
  */
 async function openCarrierPicker(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Routing' }).click();
+  await page.locator('[data-settings-rail]').getByRole('button', { name: 'Routing' }).click();
   const combo = page.getByRole('combobox', { name: 'Playback side' });
   await combo.click();
   await page.mouse.move(4, 4);

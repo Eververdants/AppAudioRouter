@@ -46,24 +46,18 @@ test.describe('a machine with no hover to ask with', () => {
   });
 });
 
-test('the tab row is one tab stop, and the arrows walk it', async ({ page }) => {
+test('the sidebar is walkable, and Enter switches the surface', async ({ page }) => {
   await openApp(page);
-
-  const routing = page.getByRole('tab', { name: 'Routing' });
-  const status = page.getByRole('tab', { name: 'Status' });
-  // `role=tablist` promises the arrows and one tab stop for the row: the tabs
-  // nobody is on are out of the tab order, and the row carries them itself.
-  await expect(routing).toHaveAttribute('tabindex', '0');
-  await expect(status).toHaveAttribute('tabindex', '-1');
-
-  await routing.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(status).toBeFocused();
-  // The view under the row is the tab's panel, and it says whose it is.
-  await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', /-briefing$/);
-
-  await page.keyboard.press('ArrowLeft');
+  // The door the last test came in through is behind them; focusing it is how
+  // the walk starts from a known place.
+  const home = page.locator('[data-view="home"]');
+  await home.focus();
+  await page.keyboard.press('Tab');
+  const routing = page.locator('[data-view="router"]');
   await expect(routing).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(routing).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { name: 'Apps' })).toBeVisible();
 });
 
 test('the board’s picker answers the arrow keys', async ({ page }) => {

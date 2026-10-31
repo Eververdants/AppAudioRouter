@@ -216,10 +216,10 @@ test('the activity tab shows what the app did, behind an underlined rule', async
   await changePrimary(page, 'Speakers', 'TV');
   await hub(page).click();
 
-  await page.getByRole('tab', { name: 'Activity' }).click();
+  await page.locator('[data-view="activity"]').click();
   await expect(page.getByText('Routed music.exe to TV')).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Routing' }).click();
+  await page.locator('[data-view="router"]').click();
   await expect(deviceRowShell(page, 'TV')).toBeVisible();
 });
 

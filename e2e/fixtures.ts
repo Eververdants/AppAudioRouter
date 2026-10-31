@@ -20,6 +20,9 @@ import {
 export async function openApp(page: Page, overrides: Partial<BridgeState> = {}): Promise<void> {
   await installBridge(page, { ...DEFAULT_STATE, ...overrides });
   await page.goto('/');
+  // The window opens on Home. Every spec below is about the board, so walk in
+  // through the one door that leads to it.
+  await page.locator('[data-view="router"]').click();
   // The list is the first thing that carries real data; waiting for it means
   // the boot round-trips have come back and the UI has rendered them.
   await expect(page.getByRole('heading', { name: 'Apps' })).toBeVisible();

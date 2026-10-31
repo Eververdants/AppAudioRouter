@@ -1,5 +1,37 @@
 {
   "productName": "App Audio Router",
+  "shell": {
+    "tagline": "声音，本该如此。",
+    "versionLine": "Audio, Your Way.",
+    "nav": {
+      "home": "首页",
+      "routing": "路由",
+      "status": "现状",
+      "activity": "记录",
+      "settings": "设置",
+      "diagnostics": "诊断"
+    },
+    "home": {
+      "flow": "音频流向",
+      "flowSub": "把每一路声音送到它该去的地方。",
+      "deviceCount": "{{n}} 台设备",
+      "idle": "空闲",
+      "status": "{{n}} 条路由 · {{m}} 个在响",
+      "empty": "还没有任何路由。",
+      "emptyAction": "去路由页挑一个程序",
+      "unknownDevice": "未知设备",
+      "mirrors": "另外 {{n}} 个去向",
+      "primary": "主输出",
+      "chain": "打开处理链",
+      "openRouting": "打开路由",
+      "devices": "设备",
+      "devicesSub": "这台机器上有 {{n}} 个播放端点。",
+      "activity": "活动记录",
+      "activitySub": "每一次路由变更与设备事件。",
+      "stopAll": "停止全部路由",
+      "footer": "进程回环 · {{n}} 个端点"
+    }
+  },
   "rail": {
     "title": "应用程序",
     "refresh": "刷新",

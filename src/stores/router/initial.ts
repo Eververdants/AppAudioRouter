@@ -43,7 +43,7 @@ export const initialState: RouterData = {
   logs: [],
   errorNotice: null,
   applying: false,
-  view: 'router',
+  view: 'home',
   tab: 'router',
   unreadErrors: 0,
   // Why the last enumeration of each list failed, in the backend's own words.

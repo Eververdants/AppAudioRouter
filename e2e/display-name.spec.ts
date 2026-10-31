@@ -83,7 +83,7 @@ test.describe('display names', () => {
     // action earned before it counts the line the retitle did not.
     await changePrimary(page, 'Speakers', 'TV');
     await hub(page).click();
-    await page.getByRole('tab', { name: 'Activity' }).click();
+    await page.locator('[data-view="activity"]').click();
     await expect(page.getByText('Routed music.exe to TV')).toBeVisible();
     await expect(page.getByText('Session list changed')).toHaveCount(0);
   });

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { BriefingPage } from '@/components/BriefingPage';
 import { NodeStage } from '@/components/NodeStage';
 import { LogPanel } from '@/components/LogPanel';
 import { ProgramRail } from '@/components/ProgramRail';
@@ -10,10 +9,10 @@ import { SettingsPage } from '@/components/SettingsPage';
 import { StartupWizard } from '@/components/StartupWizard';
 import { TitleBar } from '@/components/TitleBar';
 import { Toast } from '@/components/Toast';
-import { tabButtonId, tabPanelId, UnderlineTabs } from '@/components/ui/UnderlineTabs';
 import { useBackendEvent } from '@/hooks/useBackendEvent';
 import { useRouterStore } from '@/stores/routerStore';
 import type {
+  WorkView,
   AudioChangedEvent,
   DuplicationReadyEvent,
   DuplicationStoppedEvent,
@@ -21,10 +20,13 @@ import type {
   MirrorFailedEvent,
   SessionActivityEvent,
   TrayMenuEvent,
-  WorkTab,
 } from '@/lib/types';
 import { FADE, MAIN_THREAD_TRANSFORM, SPRING_GLIDE } from '@/lib/motion';
 import { isSilentLaunch, setTrayLabels } from '@/lib/invoke';
+import { AuroraSky } from '@/components/shell/AuroraSky';
+import { Sidebar } from '@/components/shell/Sidebar';
+import { HomePage } from '@/components/HomePage';
+import { BriefingPage } from '@/components/BriefingPage';
 import { revealMainWindow } from '@/lib/window';
 
 /**
@@ -68,10 +70,14 @@ export default function App() {
   // from where they are standing.
   const view = useRouterStore((s) => s.view);
   const setView = useRouterStore((s) => s.setView);
-  const tab = useRouterStore((s) => s.tab);
-  const setTab = useRouterStore((s) => s.setTab);
   const unreadErrors = useRouterStore((s) => s.unreadErrors);
   const startupNoticeLoaded = useRouterStore((s) => s.startupNoticeLoaded);
+  // Settings is a push, not a peer: leaving it returns to wherever the user
+  // stood when they walked in — never to a fixed page they did not ask for.
+  const backTo = useRef<WorkView>('home');
+  useEffect(() => {
+    if (view !== 'settings') backTo.current = view;
+  }, [view]);
   // The launch owns the work area until it is acknowledged: the first run of
   // this version line — a fresh install, or a machine walking in from anything
   // older — walks the user in, and the upgrade's tour carries the one screen
@@ -270,131 +276,81 @@ export default function App() {
   }, []);
 
   return (
-    // One flat plane of colour behind everything. Every surface that sits on it
-    // is solid and separated by hairlines, so the plane carries no detail of its
-    // own — painted once, never repainted, behind every other layer including
-    // the title bar, because the frame is part of the same window rather than a
-    // thing stuck onto it.
-    <div className="relative isolate flex h-screen flex-col overflow-hidden bg-bg-primary text-text-primary">
-      <TitleBar
-        settingsOpen={view === 'settings'}
-        onToggleSettings={() => setView(view === 'settings' ? 'router' : 'settings')}
-        hideSettings={wizardActive}
-      />
+    // The window is one plane with a horizon behind it. Nothing here paints a
+    // background of its own except the sky; every surface above it is glass.
+    <div className="relative isolate flex h-screen overflow-hidden bg-bg-primary text-text-primary">
+      <AuroraSky />
 
-      {/* Two planes, one hairline between them: the app list is a sidebar, and
-          everything else is the work area. Entrance-only transitions (no
-          AnimatePresence): the outgoing view unmounts immediately, which keeps
-          the swap stuck-free. */}
-      <div className="flex min-h-0 flex-1">
-        {!startupNoticeLoaded ? (
-          // The work area holds its breath for the one read that decides what
-          // belongs in it. It is a file read on the Rust side, so this is a
-          // frame or two — and a frame or two of nothing beats a flash of the
-          // board that is about to be replaced by the tour.
-          <div key="boot" className="min-h-0 flex-1" aria-busy="true" />
-        ) : wizardActive ? (
-          <motion.div
-            key="wizard"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={FADE}
-            transformTemplate={MAIN_THREAD_TRANSFORM}
-            className="min-h-0 flex-1"
-          >
-            <StartupWizard />
-          </motion.div>
-        ) : view === 'router' ? (
-          <motion.div
-            key="router"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={FADE}
-            transformTemplate={MAIN_THREAD_TRANSFORM}
-            className="flex min-h-0 flex-1"
-          >
-            <aside className="w-[236px] flex-none border-r border-line">
-              <ProgramRail />
-            </aside>
+      {!startupNoticeLoaded ? (
+        // The work area holds its breath for the one read that decides what
+        // belongs in it — a frame or two of nothing beats a flash of the board
+        // that is about to be replaced by the tour.
+        <div className="relative z-10 min-h-0 flex-1" aria-busy="true" />
+      ) : wizardActive ? (
+        <motion.div
+          key="wizard"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={FADE}
+          transformTemplate={MAIN_THREAD_TRANSFORM}
+          className="relative z-10 min-h-0 flex-1"
+        >
+          <StartupWizard />
+        </motion.div>
+      ) : (
+        <>
+          <Sidebar
+            view={view}
+            onChange={setView}
+            unreadErrors={unreadErrors}
+            version={__APP_VERSION__}
+          />
 
-            {/* The work area: one tab row, then whatever that tab shows. */}
-            <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-              <UnderlineTabs
-                ariaLabel={t('tabs.label')}
-                layoutId="work-tab-rule"
-                active={tab}
-                onChange={(id) => setTab(id as WorkTab)}
-                tabs={[
-                  { id: 'router', label: t('tabs.router') },
-                  { id: 'briefing', label: t('tabs.briefing') },
-                  // The record's own dot: error lines written while it was closed
-                  // are ones nobody has read, and a failure nobody saw is a
-                  // failure nobody can act on.
-                  {
-                    id: 'activity',
-                    label: (
-                      <span className="relative">
-                        {t('tabs.activity')}
-                        {unreadErrors > 0 && (
-                          <span
-                            aria-hidden="true"
-                            className="absolute -right-2.5 top-0 h-1.5 w-1.5 rounded-full bg-error"
-                          />
-                        )}
-                      </span>
-                    ),
-                  },
-                ]}
-              />
-              {/*
-                  The tab's content arrives on the same entrance-only spring the
-                  top-level views and the settings sections ride: keyed by the
-                  tab so a switch replays it, and no exit — the outgoing view
-                  unmounts at once, which keeps the swap stuck-free. */}
-              <motion.div
-                key={tab}
-                role="tabpanel"
-                id={tabPanelId('work-tab-rule', tab)}
-                aria-labelledby={tabButtonId('work-tab-rule', tab)}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={SPRING_GLIDE}
-                transformTemplate={MAIN_THREAD_TRANSFORM}
-                className="flex min-h-0 flex-1 flex-col"
-              >
-                {tab === 'router' ? (
-                  <>
-                    <NodeStage />
-                    {/* Every live route at once, each with its own way out —
-                        stop only; starting belongs to the hub. */}
-                    <RoutedCapsule />
-                  </>
-                ) : tab === 'briefing' ? (
+          <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
+            <TitleBar />
+
+            {/* Entrance only: the outgoing surface unmounts at once, which keeps
+                a fast switch from stacking two layouts on the same frame. */}
+            <motion.main
+              key={view}
+              initial={{ opacity: 0, y: 7 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={SPRING_GLIDE}
+              transformTemplate={MAIN_THREAD_TRANSFORM}
+              className="relative flex min-h-0 flex-1 flex-col"
+            >
+              {view === 'home' ? (
+                <HomePage onNavigate={setView} />
+              ) : view === 'settings' ? (
+                <div className="min-h-0 flex-1 overflow-auto">
+                  <SettingsPage onBack={() => setView(backTo.current)} />
+                </div>
+              ) : view === 'status' ? (
+                <div className="min-h-0 flex-1 overflow-auto">
                   <BriefingPage />
-                ) : (
+                </div>
+              ) : view === 'activity' ? (
+                <div className="min-h-0 flex-1 overflow-hidden">
                   <LogPanel />
-                )}
-              </motion.div>
-            </main>
-          </motion.div>
-        ) : (
-          <motion.div
-            key="settings"
-            initial={{ opacity: 0, x: 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={SPRING_GLIDE}
-            transformTemplate={MAIN_THREAD_TRANSFORM}
-            className="min-h-0 flex-1"
-          >
-            <SettingsPage onBack={() => setView('router')} />
-          </motion.div>
-        )}
-      </div>
+                </div>
+              ) : (
+                <div className="flex min-h-0 flex-1">
+                  <aside data-rail className="w-[236px] flex-none border-r border-line">
+                    <ProgramRail />
+                  </aside>
+                  <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+                    <NodeStage />
+                    <RoutedCapsule />
+                  </main>
+                </div>
+              )}
+            </motion.main>
+          </div>
+        </>
+      )}
 
-      {/* Last children, so they cover both views: the standing offer to undo
-          the route that was just applied. Everything a launch owes the user —
-          the tour, the predecessor-settings question, the endpoint cleanup —
-          is a stop of that tour in the work area, not a layer here. */}
+      {/* Last children, so they cover every surface: the standing offer to undo
+          the route that was just applied, and the card for what just failed. */}
       <Toast />
     </div>
   );

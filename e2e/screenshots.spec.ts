@@ -82,6 +82,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     await installBridge(page, STATE);
     await page.goto('/');
+    await page.locator('[data-view="router"]').click();
     await expect(page.getByRole('heading', { name: 'Apps' })).toBeVisible();
     await expect(appRow(page, 'Music.exe')).toBeVisible();
 

@@ -106,8 +106,9 @@ export interface ErrorNotice {
 /** The three things the work area shows behind its tab row. */
 export type WorkTab = 'router' | 'briefing' | 'activity';
 
-/** Which of the window's two surfaces is up: the router, or settings. */
-export type WorkView = 'router' | 'settings';
+/** Which surface is up. The sidebar owns the switch; the tray menu, the error
+ *  card and the launch notice all move the user through the same setter. */
+export type WorkView = 'home' | 'router' | 'status' | 'activity' | 'settings' | 'diagnostics';
 
 /** `(exe_name, device_ids)` — ids in route order, first is the primary. */
 export type RememberedRoute = [exeName: string, deviceIds: string[]];

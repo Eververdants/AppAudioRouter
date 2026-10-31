@@ -1,5 +1,37 @@
 {
   "productName": "App Audio Router",
+  "shell": {
+    "tagline": "Audio Routing, Redefined.",
+    "versionLine": "Audio, Your Way.",
+    "nav": {
+      "home": "Home",
+      "routing": "Routing",
+      "status": "Status",
+      "activity": "Activity",
+      "settings": "Settings",
+      "diagnostics": "Diagnostics"
+    },
+    "home": {
+      "flow": "Audio Flow",
+      "flowSub": "Route your audio with precision.",
+      "deviceCount": "{{n}} devices",
+      "idle": "Idle",
+      "status": "{{n}} routed · {{m}} playing",
+      "empty": "Nothing is routed yet.",
+      "emptyAction": "Pick a program in Routing",
+      "unknownDevice": "Unknown device",
+      "mirrors": "{{n}} more destinations",
+      "primary": "Primary output",
+      "chain": "Open the processing chain",
+      "openRouting": "Open routing",
+      "devices": "Devices",
+      "devicesSub": "{{n}} playback endpoints on this machine.",
+      "activity": "Activity",
+      "activitySub": "Every route change, in plain language.",
+      "stopAll": "Stop all routes",
+      "footer": "Process loopback · {{n}} endpoints"
+    }
+  },
   "rail": {
     "title": "Apps",
     "refresh": "Refresh",

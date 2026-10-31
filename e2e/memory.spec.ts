@@ -16,14 +16,14 @@ import { appRow, callsFor, changePrimary, hub, openApp } from './fixtures';
 /** Turn auto-remember on in the routing section, then go back to the board. */
 async function turnAutoRememberOn(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Routing' }).click();
+  await page.locator('[data-settings-rail]').getByRole('button', { name: 'Routing' }).click();
   await page.getByRole('switch', { name: 'Auto-remember' }).click();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
 }
 
 async function openRememberedSection(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Routing' }).click();
+  await page.locator('[data-settings-rail]').getByRole('button', { name: 'Routing' }).click();
 }
 
 test('a landing with auto-remember on writes the record, and the record can be cleared', async ({

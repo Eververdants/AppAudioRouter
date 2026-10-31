@@ -16,7 +16,9 @@ const BOARD_W = 640;
 /** The app list, as laid out in App.tsx. */
 const RAIL_W = 236;
 /** The narrowest the window is allowed to be — `tauri.conf.json`'s minWidth. */
-const MIN_WINDOW_W = 900;
+const MIN_WINDOW_W = 1100;
+/** The navigation column, laid out in App.tsx. */
+const SIDEBAR_W = 196;
 
 test('at the minimum window width the whole board is inside the window', async ({ page }) => {
   await page.setViewportSize({ width: MIN_WINDOW_W, height: 680 });
@@ -24,7 +26,7 @@ test('at the minimum window width the whole board is inside the window', async (
   await appRow(page, 'music.exe').click();
   await changePrimary(page, 'Speakers', 'TV');
 
-  const railBox = await page.locator('aside').boundingBox();
+  const railBox = await page.locator('[data-rail]').boundingBox();
   // The well is the board's scroll container: it is as wide as the board when
   // the window has room for it, and its own scrollWidth is what says whether
   // anything is hidden past the edge.
@@ -36,7 +38,7 @@ test('at the minimum window width the whole board is inside the window', async (
   }));
 
   expect(railBox?.width).toBe(RAIL_W);
-  expect(railBox?.x).toBe(0);
+  expect(railBox?.x).toBe(SIDEBAR_W);
   // Nothing is scrolled away and nothing is cut: the well is at least as wide
   // as the board, and the board fits inside it exactly.
   expect(wellMetrics.clientWidth).toBeGreaterThanOrEqual(BOARD_W);
@@ -59,8 +61,8 @@ test('the work area never overflows the window it was given', async ({ page }) =
   const geometry = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
     innerWidth: window.innerWidth,
-    railLeft: document.querySelector('aside')?.getBoundingClientRect().left ?? null,
+    railLeft: document.querySelector('[data-rail]')?.getBoundingClientRect().left ?? null,
   }));
   expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.innerWidth);
-  expect(geometry.railLeft).toBe(0);
+  expect(geometry.railLeft).toBe(SIDEBAR_W);
 });

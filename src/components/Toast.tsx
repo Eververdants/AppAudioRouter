@@ -38,6 +38,7 @@ export function Toast() {
   const errorNotice = useRouterStore((s) => s.errorNotice);
   const dismissError = useRouterStore((s) => s.dismissError);
   const setTab = useRouterStore((s) => s.setTab);
+  const setView = useRouterStore((s) => s.setView);
   // Held while the pointer or the keyboard is on *that* card, so a user reaching
   // for the button does not have it taken away mid-reach. Which card is held,
   // not whether one is: two cards can stand at once, and freezing both
@@ -174,6 +175,7 @@ export function Toast() {
               <button
                 type="button"
                 onClick={() => {
+                  setView('activity');
                   setTab('activity');
                   dismissError();
                 }}

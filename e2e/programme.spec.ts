@@ -137,7 +137,7 @@ test('the status page shows where everything is going, as a picture', async ({ p
   await openApp(page);
 
   // Nothing is routed: the page says so, and names the device everything follows.
-  await page.getByRole('tab', { name: 'Status' }).click();
+  await page.locator('[data-view="status"]').click();
   await expect(page.getByText('Nothing is redirected yet')).toBeVisible();
   await expect(page.getByText('Every sound follows the system default device')).toBeVisible();
 
@@ -145,16 +145,16 @@ test('the status page shows where everything is going, as a picture', async ({ p
   // wearing the role words. Scoped to that programme's card: the rail writes
   // "Speakers" and the board writes "Main" too, and a page-wide `first()`
   // would be satisfied by whichever of those the document happens to hold.
-  await page.getByRole('tab', { name: 'Routing' }).click();
+  await page.locator('[data-view="router"]').click();
   await appRow(page, 'music.exe').click();
   await changePrimary(page, 'Speakers', 'TV');
   await hub(page).click();
-  await page.getByRole('tab', { name: 'Status' }).click();
+  await page.locator('[data-view="status"]').click();
   const card = page.locator('[data-briefing-card="music.exe"]');
   await expect(card.getByText('TV')).toBeVisible();
   await expect(card.getByText('Main', { exact: true })).toBeVisible();
 
   // The name is a door back to that programme's own board.
   await page.getByRole('button', { name: "Open music.exe's board" }).click();
-  await expect(page.getByRole('tab', { name: 'Routing' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-view="router"]')).toHaveAttribute('aria-current', 'page');
 });

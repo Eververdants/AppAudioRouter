@@ -135,6 +135,7 @@ export function Rail({
 
   return (
     <nav
+      data-settings-rail
       aria-label={t('settings.title')}
       className="flex w-[190px] flex-none flex-col gap-0.5 border-r border-line px-2.5 py-3"
     >

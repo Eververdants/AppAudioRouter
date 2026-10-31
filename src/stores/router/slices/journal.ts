@@ -21,7 +21,9 @@ export function createJournalSlice(set: SetRouterState, get: GetRouterState): Jo
         // read: the activity tab wears the count until it is opened, because a
         // failure nobody saw is a failure nobody can act on.
         unreadErrors:
-          level === 'error' && s.tab !== 'activity' ? s.unreadErrors + 1 : s.unreadErrors,
+          level === 'error' && s.tab !== 'activity' && s.view !== 'activity'
+            ? s.unreadErrors + 1
+            : s.unreadErrors,
       }));
     },
 
@@ -49,7 +51,7 @@ export function createJournalSlice(set: SetRouterState, get: GetRouterState): Jo
 
     dismissError: () => set({ errorNotice: null }),
 
-    setView: (view) => set({ view }),
+    setView: (view) => set(view === 'activity' ? { view, unreadErrors: 0 } : { view }),
 
     setTab: (tab) => set(tab === 'activity' ? { tab, unreadErrors: 0 } : { tab }),
   };

@@ -1,0 +1,175 @@
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { WorkView } from '@/lib/types';
+
+/** The four places the window can be. Five once diagnostics lands. */
+type NavKey =
+  | 'shell.nav.home'
+  | 'shell.nav.routing'
+  | 'shell.nav.status'
+  | 'shell.nav.activity'
+  | 'shell.nav.settings';
+
+const ITEMS: { id: WorkView; labelKey: NavKey; icon: ReactNode }[] = [
+  {
+    id: 'home',
+    labelKey: 'shell.nav.home',
+    icon: (
+      <path d="M2.6 6.6 8 2.4l5.4 4.2v6.2a1 1 0 0 1-1 1H3.6a1 1 0 0 1-1-1z M6.3 13.4V9.4h3.4v4" />
+    ),
+  },
+  {
+    id: 'router',
+    labelKey: 'shell.nav.routing',
+    icon: (
+      <>
+        <circle cx="3.4" cy="8" r="1.7" />
+        <circle cx="12.6" cy="4.2" r="1.7" />
+        <circle cx="12.6" cy="11.8" r="1.7" />
+        <path d="M5 7.3 11 4.7M5 8.7l6 2.6" />
+      </>
+    ),
+  },
+  {
+    id: 'status',
+    labelKey: 'shell.nav.status',
+    icon: (
+      <>
+        <circle cx="8" cy="8" r="5.6" />
+        <path d="M8 4.8v3.4l2.2 1.4" />
+      </>
+    ),
+  },
+  {
+    id: 'activity',
+    labelKey: 'shell.nav.activity',
+    icon: <path d="M1.8 8.4h2.6l1.7-4.6 2.6 9 1.7-4.4h3.8" />,
+  },
+  {
+    id: 'settings',
+    labelKey: 'shell.nav.settings',
+    icon: (
+      <>
+        <path d="M3 4.6h10M3 11.4h10" />
+        <circle cx="6.2" cy="4.6" r="1.6" />
+        <circle cx="10" cy="11.4" r="1.6" />
+      </>
+    ),
+  },
+];
+
+/**
+ * The window's one navigation surface.
+ *
+ * It is a flat column on the same plane as the work area — not a card, not a
+ * second header. The active item carries the only filled row in the window,
+ * because "where am I" should be answerable from across the room.
+ */
+export function Sidebar({
+  view,
+  onChange,
+  unreadErrors,
+  version,
+}: {
+  view: WorkView;
+  onChange: (view: WorkView) => void;
+  unreadErrors: number;
+  version: string;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <aside
+      aria-label={t('productName')}
+      className="relative z-10 flex w-[196px] flex-none flex-col border-r border-white/[0.055] bg-[linear-gradient(180deg,rgba(4,9,11,0.55),rgba(3,7,9,0.78))] px-3 pb-4 pt-5 backdrop-blur-xl"
+    >
+      {/* The mark. It owns the top of the column the way the wordmark owns the
+          top of the home page: one glyph, one glow, no label. */}
+      <div
+        data-tauri-drag-region
+        className="relative mb-9 ml-2.5 mt-1 grid h-11 w-11 place-items-center"
+      >
+        <span
+          aria-hidden="true"
+          className="absolute inset-[-14px] rounded-full bg-[radial-gradient(closest-side,rgba(150,240,227,0.28),transparent_72%)] blur-[10px]"
+        />
+        <svg width="26" height="30" viewBox="0 0 26 30" fill="none" aria-hidden="true">
+          <g stroke="var(--accent)" strokeWidth="1.7" strokeLinecap="round">
+            <path d="M13 3.5v4.2M13 22.3v4.2M6.6 8.4v13.2M19.4 8.4v13.2M2.6 12.2v5.6M23.4 12.2v5.6" />
+          </g>
+        </svg>
+      </div>
+
+      <nav className="flex flex-col gap-[3px]">
+        {ITEMS.map((item) => {
+          const active = view === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              data-view={item.id}
+              onClick={() => onChange(item.id)}
+              aria-current={active ? 'page' : undefined}
+              className={`relative flex h-[38px] items-center gap-3 rounded-[10px] px-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50 ${
+                active
+                  ? 'bg-[linear-gradient(90deg,rgba(150,240,227,0.15),rgba(150,240,227,0.05)_52%,rgba(150,240,227,0.015))] text-[#effcfa] shadow-[0_0_0_1px_rgba(150,240,227,0.14)_inset,0_8px_20px_-14px_rgba(150,240,227,0.5)]'
+                  : 'text-text-muted hover:bg-white/[0.035] hover:text-text-secondary'
+              }`}
+            >
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-[2px] bg-accent shadow-[0_0_10px_rgba(150,240,227,0.8)]"
+                />
+              )}
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.25"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className={active ? 'text-accent' : ''}
+              >
+                {item.icon}
+              </svg>
+              <span className="text-[13px] font-normal">{t(item.labelKey)}</span>
+              {item.id === 'activity' && unreadErrors > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="ml-auto h-1.5 w-1.5 rounded-full bg-error shadow-[0_0_8px_var(--error)]"
+                />
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="mt-auto">
+        <div className="aar-glass !rounded-[14px] px-3 py-3">
+          <div aria-hidden="true" className="mb-2.5 flex h-6 items-end gap-[3px]">
+            {[8, 15, 22, 12, 18, 7, 11].map((h, i) => (
+              <i
+                key={i}
+                style={{ height: h }}
+                className="w-[3px] rounded-[2px] bg-[rgba(150,240,227,0.55)]"
+              />
+            ))}
+          </div>
+          <div className="flex items-center gap-1.5 text-[11.5px] text-text-secondary">
+            <b className="font-medium text-text-primary">AAR</b>
+            <span className="font-mono tabular-nums">v{version}</span>
+            <span
+              aria-hidden="true"
+              className="ml-0.5 h-[5px] w-[5px] rounded-full bg-accent shadow-[0_0_8px_rgba(150,240,227,0.9)]"
+            />
+          </div>
+          <div className="mt-0.5 text-[10px] text-text-muted">{t('shell.versionLine')}</div>
+        </div>
+      </div>
+    </aside>
+  );
+}

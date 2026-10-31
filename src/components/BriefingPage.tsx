@@ -292,6 +292,7 @@ function BriefingCard({ card, liveness }: { card: Card; liveness: boolean }) {
   const { t } = useTranslation();
   const selectProcess = useRouterStore((s) => s.selectProcess);
   const setTab = useRouterStore((s) => s.setTab);
+  const setView = useRouterStore((s) => s.setView);
   const exeKey = card.exeName.toLowerCase();
   const sounding = useRouterStore((s) => s.soundingExes[exeKey] === true);
 
@@ -326,6 +327,7 @@ function BriefingCard({ card, liveness }: { card: Card; liveness: boolean }) {
           type="button"
           onClick={() => {
             selectProcess(card.pid);
+            setView('router');
             setTab('router');
           }}
           title={t('briefingPage.openBoard', { name: card.name })}

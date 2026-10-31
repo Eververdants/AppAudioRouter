@@ -29,9 +29,10 @@ test('the screen, the tray menu and the documentation key all follow the chosen 
     }
   });
   await page.goto('/');
+  await page.locator('[data-view="router"]').click();
 
   await expect(page.getByRole('heading', { name: '应用程序' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: '活动记录' })).toBeVisible();
+  await expect(page.locator('[data-view="activity"]')).toBeVisible();
   // The switch is a switch, not a second copy of the interface.
   await expect(page.getByRole('heading', { name: 'Apps' })).toHaveCount(0);
   // The declared language moves with the rendered one: a screen reader takes its
