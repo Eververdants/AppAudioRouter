@@ -611,56 +611,91 @@ input[type='number']::-webkit-inner-spin-button {
 }
 
 /* ── Glass ──────────────────────────────────────────────────────────────────
-   The recipe, written down once so nobody tunes it by feel again.
+   Frosted milk glass, not crystal. The material is written down once so nobody
+   tunes it by feel again:
 
-   Glass is an EDGE material: what makes it read is a lit top rim, a dark
-   bottom rim, and a body a step lighter than what is behind it — plus colour
-   behind it to smear, which is the sky's job. The fill is a translucent teal
-   base (never a hole in the plane) under a diagonal sheen; the border is one
-   hairline the whole way round, and the rims live in the inset shadows where
-   they can differ per side.*/
+   · the body is milky and mostly opaque — it occludes, it does not reveal;
+     the background survives only as outline and colour, never as detail;
+   · the surface is matte: a fine frost grain and a low-contrast sheen, no
+     mirror highlight anywhere;
+   · light comes from inside (a soft scattering glow and one slow highlight
+     that breathes across the slab), not from transparency;
+   · edges are round and thick — the liquid feel lives in the rims and in the
+     slow highlight, both deliberately soft.
+
+   The one animation here (the breathing highlight) is transform-only — a
+   composited layer, no per-frame paint — and folds under reduced motion.*/
 .aar-glass {
   position: relative;
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  isolation: isolate;
   border-radius: 18px;
-  background-color: rgba(17, 30, 34, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  /* Milky body: a white wash over a breath of the theme hue, occluding most
+     of what is behind (the user reads it as ~70% opaque). Two near-identical
+     stops, because a strong vertical ramp reads as glossy, not frosted. */
+  background-color: rgba(214, 236, 238, 0.09);
   background-image: linear-gradient(
-    155deg,
-    rgba(255, 255, 255, 0.11) 0%,
-    rgba(255, 255, 255, 0.035) 34%,
-    rgba(255, 255, 255, 0.012) 60%,
-    rgba(255, 255, 255, 0.045) 100%
+    180deg,
+    rgba(255, 255, 255, 0.085) 0%,
+    rgba(255, 255, 255, 0.065) 52%,
+    rgba(255, 255, 255, 0.08) 100%
   );
-  backdrop-filter: blur(30px) saturate(150%) brightness(1.08);
+  /* Heavy frost: the background may keep its outline and its colour, nothing
+     else. Brightness stays near 1 — a lifted one reads as clear glass. */
+  backdrop-filter: blur(52px) saturate(118%) brightness(1.02);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.38),
-    inset 1px 0 0 rgba(255, 255, 255, 0.045),
-    inset -1px 0 0 rgba(255, 255, 255, 0.045),
-    0 24px 56px -28px rgba(0, 0, 0, 0.85);
+    /* soft, thick rims — no crisp specular line */
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+    inset 0 0 28px rgba(224, 248, 248, 0.05),
+    /* the slab floats, but the shadow is wide and quiet */ 0 20px 48px -26px rgba(0, 0, 0, 0.75);
 }
 .dark .aar-glass {
   color: var(--text-primary);
 }
+
+/* The breath: one soft highlight drifting across the slab. Transform-only, so
+   it composites without repainting the frost under it. */
+.aar-glass::before {
+  content: '';
+  position: absolute;
+  inset: -45%;
+  z-index: -1;
+  background: radial-gradient(
+    42% 38% at 32% 22%,
+    rgba(255, 255, 255, 0.075),
+    rgba(255, 255, 255, 0.015) 55%,
+    transparent 72%
+  );
+  animation: aar-sheen 26s ease-in-out infinite alternate;
+  will-change: transform;
+  pointer-events: none;
+}
+@keyframes aar-sheen {
+  from {
+    transform: translate3d(-4%, -3%, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(5%, 4%, 0) rotate(9deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aar-glass::before {
+    animation: none;
+  }
+}
+
+/* The frost itself: a fine grain so the surface reads as etched, not polished.
+   A data-URI keeps it a tile, not a request. */
 .aar-glass::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.35) 0%,
-    rgba(255, 255, 255, 0.08) 30%,
-    rgba(255, 255, 255, 0.02) 70%,
-    rgba(255, 255, 255, 0.12) 100%
-  );
-  -webkit-mask: linear-gradient(180deg, #000 0 1px, transparent 1px);
-  mask: linear-gradient(180deg, #000 0 1px, transparent 1px);
-  opacity: 0.85;
-}
-.aar-glass::after {
-  opacity: 0.6;
+  opacity: 0.5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.16'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
 }
 :root:not(.dark) .aar-glass {
   background-color: var(--surface);
@@ -669,50 +704,61 @@ input[type='number']::-webkit-inner-spin-button {
   box-shadow: 0 1px 2px rgba(20, 20, 24, 0.06);
   border-color: rgba(20, 20, 24, 0.1);
 }
+:root:not(.dark) .aar-glass::before,
 :root:not(.dark) .aar-glass::after {
-  opacity: 0;
+  content: none;
 }
-/* ── Legacy surfaces, on glass ──────────────────────────────────────────────
-   Every panel written before the redesign paints itself with `bg-surface`.
-   The utility renders with the same recipe the shell's glass uses — tinted
-   translucent base, diagonal sheen, per-side rims — so a hundred call sites
-   move to the material without touching their markup. The shadow is soft and
-   tight: the heavy one this block used to carry made every row sit in a dirty
-   halo. Light theme untouched — paper stays paper. */
+/* ── Legacy surfaces, on frost ──────────────────────────────────────────────
+   The pre-redesign panels ride the same frosted milk material through their
+   utility class: milky body, heavy frost, soft rims, no specular. No grain and
+   no breath on these — a hundred small rows each carrying a layer would cost
+   more than the material is worth at that size; the rims and the milk carry
+   the surface. Light theme untouched. */
 .dark .bg-surface {
-  background-color: rgba(17, 30, 34, 0.48);
+  background-color: rgba(214, 236, 238, 0.075);
   background-image: linear-gradient(
-    155deg,
-    rgba(255, 255, 255, 0.1) 0%,
-    rgba(255, 255, 255, 0.03) 36%,
-    rgba(255, 255, 255, 0.012) 62%,
-    rgba(255, 255, 255, 0.04) 100%
+    180deg,
+    rgba(255, 255, 255, 0.075) 0%,
+    rgba(255, 255, 255, 0.055) 52%,
+    rgba(255, 255, 255, 0.07) 100%
   );
-  backdrop-filter: blur(28px) saturate(145%) brightness(1.07);
+  backdrop-filter: blur(48px) saturate(118%) brightness(1.02);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.15),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
-    inset 1px 0 0 rgba(255, 255, 255, 0.04),
-    inset -1px 0 0 rgba(255, 255, 255, 0.04),
-    0 14px 36px -22px rgba(0, 0, 0, 0.7);
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18),
+    inset 0 0 20px rgba(224, 248, 248, 0.04),
+    0 12px 30px -18px rgba(0, 0, 0, 0.65);
   border-color: rgba(255, 255, 255, 0.1);
 }
 .dark .bg-surface-raised {
-  background-color: rgba(21, 38, 43, 0.62);
-  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.025));
-  backdrop-filter: blur(30px) saturate(150%) brightness(1.09);
+  background-color: rgba(224, 242, 244, 0.1);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.09),
+    rgba(255, 255, 255, 0.065) 52%,
+    rgba(255, 255, 255, 0.085) 100%
+  );
+  backdrop-filter: blur(52px) saturate(122%) brightness(1.03);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.4),
-    0 18px 44px -24px rgba(0, 0, 0, 0.8);
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+    inset 0 0 24px rgba(224, 248, 248, 0.05),
+    0 16px 36px -22px rgba(0, 0, 0, 0.75);
   border-color: rgba(255, 255, 255, 0.12);
 }
 .dark .bg-surface-sunken {
-  background-color: rgba(6, 13, 16, 0.45);
-  backdrop-filter: blur(16px) saturate(120%);
-  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.25);
+  background-color: rgba(6, 13, 16, 0.42);
+  backdrop-filter: blur(20px) saturate(115%);
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.22);
 }
 
+/* The program rail is a plane of its own, a step darker than the work area so
+   the two columns read as two surfaces rather than one wide field. */
+.dark [data-rail] {
+  background: linear-gradient(180deg, rgba(8, 16, 19, 0.5), rgba(4, 9, 11, 0.78));
+  backdrop-filter: blur(40px) saturate(115%);
+  border-color: rgba(255, 255, 255, 0.07);
+}
 /* The program rail is a plane of its own, a step darker than the work area so
    the two columns read as two surfaces rather than one wide field. */
 .dark [data-rail] {
