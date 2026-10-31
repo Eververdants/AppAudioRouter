@@ -27,6 +27,7 @@ mod feed_carrier;
 mod feed_memory;
 mod file_io;
 mod primary_volumes;
+pub mod profile;
 mod route_memory;
 mod source_volumes;
 

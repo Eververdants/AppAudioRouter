@@ -33,7 +33,12 @@ pub struct PathStage {
 }
 
 fn stage(id: &'static str, state: &'static str, title: String, detail: String) -> PathStage {
-    PathStage { id, state, title, detail }
+    PathStage {
+        id,
+        state,
+        title,
+        detail,
+    }
 }
 
 /// Walk the path for one program, or for the most interesting one running.
@@ -65,18 +70,20 @@ fn diagnose_path_blocking(
     let devices = audio::devices::enumerate_render_devices().ok();
     let sessions = audio::sessions::enumerate_sessions().ok();
     let default = audio::devices::get_default_render_device().ok();
-    
+
     // ── pick the program ────────────────────────────────────────────────────
     let chosen_pid = pid
         .or_else(|| routes.first().map(|r| r.pid))
         .or_else(|| {
-            sessions.as_ref().and_then(|list| {
-                list.iter()
-                    .find(|s| s.playing && s.pid != 0)
-                    .map(|s| s.pid)
-            })
+            sessions
+                .as_ref()
+                .and_then(|list| list.iter().find(|s| s.playing && s.pid != 0).map(|s| s.pid))
         })
-        .or_else(|| sessions.as_ref().and_then(|list| list.first().map(|s| s.pid)));
+        .or_else(|| {
+            sessions
+                .as_ref()
+                .and_then(|list| list.first().map(|s| s.pid))
+        });
 
     let session = chosen_pid.and_then(|pid| {
         sessions
@@ -149,7 +156,9 @@ fn diagnose_path_blocking(
 
     // ── 3 · the engine ──────────────────────────────────────────────────────
     match &route {
-        Some(route) if route.device_ids.len() > 1 && !crate::platform::supports_process_loopback() => {
+        Some(route)
+            if route.device_ids.len() > 1 && !crate::platform::supports_process_loopback() =>
+        {
             // The one gate that has to speak before the user builds the route,
             // because on this Windows the route cannot work at all: the
             // process-loopback activation is not in the operating system.
@@ -172,10 +181,7 @@ fn diagnose_path_blocking(
                 "engine",
                 "ok",
                 format!("Engine · duplicating to {n}"),
-                format!(
-                    "generation {} · pid {}",
-                    route.generation, route.pid
-                ),
+                format!("generation {} · pid {}", route.generation, route.pid),
             ));
             Some(route)
         }
@@ -184,8 +190,7 @@ fn diagnose_path_blocking(
                 "engine",
                 "ok",
                 "Engine · not running".to_string(),
-                "Windows plays this program directly; there is nothing to duplicate."
-                    .to_string(),
+                "Windows plays this program directly; there is nothing to duplicate.".to_string(),
             ));
             None
         }

@@ -137,7 +137,10 @@ mod tests {
         // with the process-loopback activation this app is built on.
         assert!(build_supports_loopback(Some(20348)));
         assert!(build_supports_loopback(Some(26100)));
-        assert!(!build_supports_loopback(Some(19045)), "Windows 10 22H2 has no loopback");
+        assert!(
+            !build_supports_loopback(Some(19045)),
+            "Windows 10 22H2 has no loopback"
+        );
         // A machine that would not say is not a machine that is refused.
         assert!(build_supports_loopback(None));
     }

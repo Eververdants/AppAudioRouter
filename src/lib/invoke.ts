@@ -28,6 +28,29 @@ export async function diagnosePath(pid?: number): Promise<PathStage[]> {
   return invoke<PathStage[]>('diagnose_path', pid === undefined ? undefined : { pid });
 }
 
+/** What an import reports: what it wrote, what it left, where the backup went. */
+export interface ImportReport {
+  imported: string[];
+  untouched: string[];
+  backup_dir: string;
+  restart_required: boolean;
+}
+
+/** Pack the remembered files into exports/ and return the path. */
+export async function exportProfile(): Promise<string> {
+  return invoke<string>('export_profile');
+}
+
+/** The newest profile exports/ holds, if any. */
+export async function latestProfile(): Promise<string | null> {
+  return invoke<string | null>('latest_profile');
+}
+
+/** Restore a profile over the remembered files, backing up first. */
+export async function importProfile(path: string): Promise<ImportReport> {
+  return invoke<ImportReport>('import_profile', { path });
+}
+
 /** Recording (capture) endpoints — the microphones and virtual cable outputs
  * a program can take sound *in* through. */
 export async function listCaptureDevices(): Promise<AudioDevice[]> {

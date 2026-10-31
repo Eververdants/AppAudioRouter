@@ -1,12 +1,12 @@
 // Prevents an extra console window on Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod platform;
 mod audio;
 mod autostart;
 mod commands;
 mod config;
 mod install;
+mod platform;
 mod single_instance;
 mod tray;
 
@@ -172,6 +172,9 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::diagnostics::diagnose_path,
+            commands::profile::export_profile,
+            commands::profile::import_profile,
+            commands::profile::latest_profile,
             commands::discovery::list_devices,
             commands::discovery::list_sessions,
             commands::discovery::list_window_apps,

@@ -234,7 +234,15 @@
     "helpDesc": "README 讲清看板、送入所经过的回环端点对，以及本应用退出后 Windows 仍留着的那些记录。会在浏览器里打开。",
     "helpAction": "打开说明文档",
     "helpFailed": "浏览器没有打开——说明文档在本应用的代码仓库里。",
-    "aboutDesc": "Windows 每应用音频路由；Rust 直连 Core Audio，不带辅助进程、不自带驱动。送入用的是你自己安装并在设置里点名的那对回环端点。"
+    "aboutDesc": "Windows 每应用音频路由；Rust 直连 Core Audio，不带辅助进程、不自带驱动。送入用的是你自己安装并在设置里点名的那对回环端点。",
+    "profile": "配置档",
+    "profileDesc": "把全部记忆——路由、送入、延迟、音量——放进一个文件。",
+    "profileExport": "导出…",
+    "profileImport": "导入最近一份",
+    "profileNone": "还没有导出过。",
+    "profileSaved": "已保存到 {{path}}",
+    "profileImported": "已恢复 {{n}} 个文件；之前的状态在 {{dir}}。重启后生效。",
+    "profileFailed": "配置档操作失败。"
   },
   "startup": {
     "upgradeTitle": "检测到曾安装过旧版本",

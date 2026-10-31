@@ -80,6 +80,19 @@ export function registerDiscoveryCommands(): void {
     ];
   });
   handlers.set(
+    'export_profile',
+    () =>
+      'C:////////Users////////you////////AppData////////Roaming////////com.eververdants.aar////////exports////////aar-profile-1.json',
+  );
+  handlers.set('latest_profile', () => null);
+  handlers.set('import_profile', (payload) => ({
+    imported: Object.keys((payload as { files?: Record<string, unknown> }).files ?? {}),
+    untouched: [],
+    backup_dir:
+      'C:////////Users////////you////////AppData////////Roaming////////com.eververdants.aar////////backups////////1',
+    restart_required: true,
+  }));
+  handlers.set(
     'get_default_device',
     () =>
       state.devices.find((d: BridgeDevice) => d.id === state.defaultDeviceId) ?? state.devices[0],

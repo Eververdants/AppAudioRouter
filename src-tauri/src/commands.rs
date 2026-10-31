@@ -37,6 +37,7 @@ pub(crate) mod feeds;
 pub(crate) mod identity;
 pub(crate) mod memory;
 pub(crate) mod outcomes;
+pub(crate) mod profile;
 pub(crate) mod release;
 pub(crate) mod routes;
 pub(crate) mod shell;

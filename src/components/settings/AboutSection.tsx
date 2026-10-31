@@ -1,14 +1,38 @@
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ROW_BUTTON_CLASS, Row } from '@/components/settings/Row';
-import { openHelpPage } from '@/lib/invoke';
+import { exportProfile, importProfile, latestProfile, openHelpPage } from '@/lib/invoke';
 import { useRouterStore } from '@/stores/routerStore';
 
-/** The version, and the two ways back to an explanation, as the page's last
- *  section. */
+/** The version, the tour, the two ways back to an explanation, and the one file
+ *  that carries every memory — as the page's last section. */
 export function AboutSection({ language }: { language: 'zh-CN' | 'en' }) {
   const { t } = useTranslation();
   const replayWizard = useRouterStore((s) => s.replayWizard);
   const raiseError = useRouterStore((s) => s.raiseError);
+  const addLog = useRouterStore((s) => s.addLog);
+
+  // The two presses and their one-line answers. The line lives under the row
+  // rather than in a toast: a path is something a person reads, copies and
+  // clicks, and a toast that vanishes in four seconds is none of those.
+  const [profileNote, setProfileNote] = useState<string | null>(null);
+  const [profileBusy, setProfileBusy] = useState(false);
+
+  const runProfile = useCallback(
+    async (task: () => Promise<string>) => {
+      setProfileBusy(true);
+      setProfileNote(null);
+      try {
+        setProfileNote(await task());
+        addLog(profileNote ?? '');
+      } catch (e) {
+        raiseError(t('settings.profileFailed'), { detail: String(e) });
+      } finally {
+        setProfileBusy(false);
+      }
+    },
+    [addLog, profileNote, raiseError, t],
+  );
 
   return (
     <>
@@ -34,6 +58,49 @@ export function AboutSection({ language }: { language: 'zh-CN' | 'en' }) {
           {t('settings.helpAction')}
         </button>
       </Row>
+      <Row title={t('settings.profile')} desc={t('settings.profileDesc')}>
+        <span className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={profileBusy}
+            onClick={() =>
+              void runProfile(async () => {
+                const path = await exportProfile();
+                return t('settings.profileSaved', { path });
+              })
+            }
+            className={ROW_BUTTON_CLASS}
+          >
+            {t('settings.profileExport')}
+          </button>
+          <button
+            type="button"
+            disabled={profileBusy}
+            onClick={() =>
+              void runProfile(async () => {
+                const path = await latestProfile();
+                if (path === null) return t('settings.profileNone');
+                const report = await importProfile(path);
+                return t('settings.profileImported', {
+                  n: report.imported.length,
+                  dir: report.backup_dir,
+                });
+              })
+            }
+            className={ROW_BUTTON_CLASS}
+          >
+            {t('settings.profileImport')}
+          </button>
+        </span>
+      </Row>
+      {profileNote !== null && (
+        <p
+          className="-mt-2 max-w-[60ch] break-all font-mono text-[10.5px] leading-relaxed text-text-muted"
+          data-profile-note
+        >
+          {profileNote}
+        </p>
+      )}
       <div className="py-3">
         <div className="mb-1 flex items-center justify-between gap-4">
           <span className="text-[13px] font-medium text-text-primary">App Audio Router</span>

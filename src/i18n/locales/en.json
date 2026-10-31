@@ -234,7 +234,15 @@
     "helpDesc": "The README covers the board, the loopback pair a feed runs through, and what Windows keeps after this app closes. It opens in your browser.",
     "helpAction": "Open the documentation",
     "helpFailed": "The browser did not open — the documentation lives in this app's repository.",
-    "aboutDesc": "Per-app audio routing for Windows — Rust on Core Audio directly, with no helper process and no driver bundled. Feeds run through a loopback endpoint pair you install and pick yourself."
+    "aboutDesc": "Per-app audio routing for Windows — Rust on Core Audio directly, with no helper process and no driver bundled. Feeds run through a loopback endpoint pair you install and pick yourself.",
+    "profile": "Profile",
+    "profileDesc": "Every memory — routes, feeds, delays, levels — in one file.",
+    "profileExport": "Export…",
+    "profileImport": "Import latest",
+    "profileNone": "No export yet.",
+    "profileSaved": "Saved to {{path}}",
+    "profileImported": "Restored {{n}} files; the previous state is in {{dir}}. Restart to apply.",
+    "profileFailed": "The profile operation failed."
   },
   "startup": {
     "upgradeTitle": "An earlier version ran on this PC",

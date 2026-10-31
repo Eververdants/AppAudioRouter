@@ -73,7 +73,10 @@ pub fn for_endpoint(device: &IMMDevice, id: &str) -> Option<DeviceCaps> {
     if let Ok(mut map) = cache().lock() {
         map.insert(id.to_string(), caps.clone());
     }
-    debug!("caps of {id}: {} Hz · {} ch", caps.sample_rate, caps.channels);
+    debug!(
+        "caps of {id}: {} Hz · {} ch",
+        caps.sample_rate, caps.channels
+    );
     Some(caps)
 }
 
@@ -124,9 +127,20 @@ mod tests {
     /// and never a decimal the endpoint did not say.
     #[test]
     fn the_label_says_what_the_endpoint_said() {
-        assert_eq!(DeviceCaps { sample_rate: 48000, channels: 2 }.label(), "48 kHz · 2 ch");
         assert_eq!(
-            DeviceCaps { sample_rate: 44100, channels: 6 }.label(),
+            DeviceCaps {
+                sample_rate: 48000,
+                channels: 2
+            }
+            .label(),
+            "48 kHz · 2 ch"
+        );
+        assert_eq!(
+            DeviceCaps {
+                sample_rate: 44100,
+                channels: 6
+            }
+            .label(),
             "44.1 kHz · 6 ch"
         );
         assert_eq!(
