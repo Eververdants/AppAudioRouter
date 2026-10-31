@@ -20,16 +20,18 @@ export function Halo({ height }: { height: number }) {
         height={height}
         className="pointer-events-none absolute inset-0"
       >
-        {[96, 152, 208].map((r) => (
+        {[96, 152, 208].map((r, i) => (
           <circle
             key={r}
             cx={HUB_X + HUB_W / 2}
             cy={height / 2}
             r={r}
             fill="none"
-            stroke="var(--hairline-strong)"
+            stroke="rgb(var(--type-primary-rgb) / 0.22)"
             strokeWidth={1}
-            opacity={0.45}
+            // The innermost ring belongs to the hub, so it is the one that
+            // carries the most ink; the outer two fade like ripples do.
+            opacity={1 - i * 0.3}
           />
         ))}
       </svg>

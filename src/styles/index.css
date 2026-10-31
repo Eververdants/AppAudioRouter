@@ -652,3 +652,54 @@ input[type='number']::-webkit-inner-spin-button {
   background: linear-gradient(180deg, rgba(4, 10, 13, 0.62), rgba(3, 8, 10, 0.82));
   backdrop-filter: blur(18px);
 }
+
+
+/* ── The board, on glass ────────────────────────────────────────────────────
+   The stage's furniture keeps its geometry (lib/stage.ts owns every number);
+   only the paint moves to the new language: mint line work, glass cards with a
+   lit top edge, and a wire that reads as current rather than as pencil. */
+.dark .nwire {
+  stroke: rgb(var(--type-primary-rgb) / 0.42);
+  opacity: 0.75;
+}
+.dark .nwire.lit {
+  stroke: rgb(var(--type-primary-rgb) / 0.85);
+  opacity: 1;
+}
+.dark .nwire.stage-flow {
+  stroke: rgb(var(--type-primary-rgb) / 0.8);
+  opacity: 1;
+}
+.dark .pin-out {
+  background: rgb(var(--type-primary-rgb) / 0.75);
+  border-color: rgba(5, 11, 14, 0.9);
+}
+.dark .no {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.11);
+  color: var(--text-secondary);
+}
+.dark .con-ring {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Cards on the stage: the same glass the shell uses, plus a lit top edge so
+   they read as raised slabs over the horizon instead of holes in it. The
+   pseudo-element is safe here — the board's cards draw no ::after of their own. */
+.dark .rounded-panel.bg-surface::after,
+.dark .rounded-ctl.bg-surface::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  border-radius: 1px 1px 0 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.1) 38%, rgba(255, 255, 255, 0.03) 100%);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.dark .rounded-panel.bg-surface,
+.dark .rounded-ctl.bg-surface {
+  border-color: rgba(255, 255, 255, 0.1);
+}
