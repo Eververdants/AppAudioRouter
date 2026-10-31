@@ -1,11 +1,11 @@
 /**
  * The window's sky.
  *
- * One planet whose rim crosses the top-right corner, painted in four CSS
- * layers: the wash (the atmosphere), the body (a dark disc), the rim (a conic
- * slice masked to a 1px ring) and its bloom. Nothing here animates and nothing
- * here is interactive — it exists so the glass panels have something to
- * refract, and so the window has a horizon instead of a flat fill.
+ * The planet is the horizon; the blobs are the weather. Glass only reads as
+ * glass when there is something behind it to smear, so the plane carries three
+ * large, slow colour fields — two teal, one faint amber — that sit behind every
+ * panel and give backdrop-filter real work. The planet rim crosses the
+ * top-right corner. Nothing animates, nothing is interactive.
  *
  * Dark theme only: the light palette is paper, and paper has no sky.
  */
@@ -13,6 +13,9 @@ export function AuroraSky() {
   return (
     <div className="aar-sky" aria-hidden="true">
       <div className="aar-sky__wash" />
+      <div className="aar-sky__blob aar-sky__blob--cyan" />
+      <div className="aar-sky__blob aar-sky__blob--amber" />
+      <div className="aar-sky__blob aar-sky__blob--deep" />
       <div className="aar-sky__planet" />
       <div className="aar-sky__arc-soft" />
       <div className="aar-sky__arc" />

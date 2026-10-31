@@ -497,6 +497,42 @@ input[type='number']::-webkit-inner-spin-button {
     radial-gradient(56% 46% at 52% 44%, rgba(64, 118, 122, 0.16) 0%, transparent 72%),
     linear-gradient(180deg, #081216 0%, #050d11 44%, #02070a 100%);
 }
+.aar-sky__blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(72px);
+}
+.aar-sky__blob--cyan {
+  width: 840px;
+  height: 660px;
+  left: -180px;
+  top: 120px;
+  background: radial-gradient(
+    closest-side,
+    rgba(56, 150, 158, 0.32),
+    rgba(56, 150, 158, 0.1) 58%,
+    transparent 78%
+  );
+}
+.aar-sky__blob--amber {
+  width: 720px;
+  height: 580px;
+  right: 100px;
+  bottom: -180px;
+  background: radial-gradient(
+    closest-side,
+    rgba(178, 134, 66, 0.17),
+    rgba(178, 134, 66, 0.045) 55%,
+    transparent 75%
+  );
+}
+.aar-sky__blob--deep {
+  width: 1000px;
+  height: 780px;
+  right: -260px;
+  top: -200px;
+  background: radial-gradient(closest-side, rgba(30, 92, 98, 0.32), transparent 72%);
+}
 .aar-sky__planet,
 .aar-sky__arc,
 .aar-sky__arc-soft {
@@ -575,22 +611,33 @@ input[type='number']::-webkit-inner-spin-button {
 }
 
 /* ── Glass ──────────────────────────────────────────────────────────────────
-   One recipe, three layers: a top-lit gradient, a 1px inner edge that catches
-   the horizon, and a shadow deep enough to lift the slab off the plane. */
+   The recipe, written down once so nobody tunes it by feel again.
+
+   Glass is an EDGE material: what makes it read is a lit top rim, a dark
+   bottom rim, and a body a step lighter than what is behind it — plus colour
+   behind it to smear, which is the sky's job. The fill is a translucent teal
+   base (never a hole in the plane) under a diagonal sheen; the border is one
+   hairline the whole way round, and the rims live in the inset shadows where
+   they can differ per side.*/
 .aar-glass {
   position: relative;
-  border: 1px solid rgba(255, 255, 255, 0.095);
+  border: 1px solid rgba(255, 255, 255, 0.13);
   border-radius: 18px;
-  background: linear-gradient(
-    168deg,
-    rgba(255, 255, 255, 0.09) 0%,
-    rgba(255, 255, 255, 0.026) 48%,
-    rgba(255, 255, 255, 0.014) 100%
+  background-color: rgba(17, 30, 34, 0.52);
+  background-image: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(255, 255, 255, 0.035) 34%,
+    rgba(255, 255, 255, 0.012) 60%,
+    rgba(255, 255, 255, 0.045) 100%
   );
+  backdrop-filter: blur(30px) saturate(150%) brightness(1.08);
   box-shadow:
-    0 30px 70px -34px rgba(0, 0, 0, 0.95),
-    0 1px 0 rgba(255, 255, 255, 0.07) inset;
-  backdrop-filter: blur(26px) saturate(118%);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.38),
+    inset 1px 0 0 rgba(255, 255, 255, 0.045),
+    inset -1px 0 0 rgba(255, 255, 255, 0.045),
+    0 24px 56px -28px rgba(0, 0, 0, 0.85);
 }
 .dark .aar-glass {
   color: var(--text-primary);
@@ -598,61 +645,87 @@ input[type='number']::-webkit-inner-spin-button {
 .aar-glass::after {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 1px;
-  border-radius: 1px 1px 0 0;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.3) 0%,
-    rgba(255, 255, 255, 0.1) 38%,
-    rgba(255, 255, 255, 0.03) 100%
+    rgba(255, 255, 255, 0.35) 0%,
+    rgba(255, 255, 255, 0.08) 30%,
+    rgba(255, 255, 255, 0.02) 70%,
+    rgba(255, 255, 255, 0.12) 100%
   );
-  opacity: 0.5;
-  pointer-events: none;
+  -webkit-mask: linear-gradient(180deg, #000 0 1px, transparent 1px);
+  mask: linear-gradient(180deg, #000 0 1px, transparent 1px);
+  opacity: 0.85;
+}
+.aar-glass::after {
+  opacity: 0.6;
 }
 :root:not(.dark) .aar-glass {
-  background: var(--surface);
+  background-color: var(--surface);
+  background-image: none;
+  backdrop-filter: none;
   box-shadow: 0 1px 2px rgba(20, 20, 24, 0.06);
+  border-color: rgba(20, 20, 24, 0.1);
 }
-
+:root:not(.dark) .aar-glass::after {
+  opacity: 0;
+}
 /* ── Legacy surfaces, on glass ──────────────────────────────────────────────
-   Every panel written before the redesign paints itself with `bg-surface` or
-   `bg-surface-raised`. Rather than rewrite a hundred call sites in one commit,
-   the utilities themselves render as glass in the dark theme: the panels keep
-   their borders and radii, and the horizon shows through them. The light theme
-   is untouched — paper stays paper. */
+   Every panel written before the redesign paints itself with `bg-surface`.
+   The utility renders with the same recipe the shell's glass uses — tinted
+   translucent base, diagonal sheen, per-side rims — so a hundred call sites
+   move to the material without touching their markup. The shadow is soft and
+   tight: the heavy one this block used to carry made every row sit in a dirty
+   halo. Light theme untouched — paper stays paper. */
 .dark .bg-surface {
-  background-color: rgba(10, 19, 23, 0.55);
+  background-color: rgba(17, 30, 34, 0.48);
   background-image: linear-gradient(
-    168deg,
-    rgba(255, 255, 255, 0.07) 0%,
-    rgba(255, 255, 255, 0.022) 48%,
-    rgba(255, 255, 255, 0.012) 100%
+    155deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(255, 255, 255, 0.03) 36%,
+    rgba(255, 255, 255, 0.012) 62%,
+    rgba(255, 255, 255, 0.04) 100%
   );
-  backdrop-filter: blur(24px) saturate(115%);
+  backdrop-filter: blur(28px) saturate(145%) brightness(1.07);
   box-shadow:
-    0 24px 60px -36px rgba(0, 0, 0, 0.95),
-    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+    inset 1px 0 0 rgba(255, 255, 255, 0.04),
+    inset -1px 0 0 rgba(255, 255, 255, 0.04),
+    0 14px 36px -22px rgba(0, 0, 0, 0.7);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 .dark .bg-surface-raised {
-  background-color: rgba(13, 25, 30, 0.72);
-  background-image: linear-gradient(168deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02));
-  backdrop-filter: blur(26px) saturate(118%);
+  background-color: rgba(21, 38, 43, 0.62);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.025));
+  backdrop-filter: blur(30px) saturate(150%) brightness(1.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.4),
+    0 18px 44px -24px rgba(0, 0, 0, 0.8);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 .dark .bg-surface-sunken {
-  background-color: rgba(5, 12, 15, 0.5);
-  backdrop-filter: blur(14px);
+  background-color: rgba(6, 13, 16, 0.45);
+  backdrop-filter: blur(16px) saturate(120%);
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.25);
 }
 
+/* The program rail is a plane of its own, a step darker than the work area so
+   the two columns read as two surfaces rather than one wide field. */
+.dark [data-rail] {
+  background: linear-gradient(180deg, rgba(6, 13, 16, 0.55), rgba(3, 8, 10, 0.8));
+  backdrop-filter: blur(20px) saturate(130%);
+  border-color: rgba(255, 255, 255, 0.07);
+}
 /* The program rail is a plane of its own, a step darker than the work area so
    the two columns read as two surfaces rather than one wide field. */
 .dark [data-rail] {
   background: linear-gradient(180deg, rgba(4, 10, 13, 0.62), rgba(3, 8, 10, 0.82));
   backdrop-filter: blur(18px);
 }
-
 
 /* ── The board, on glass ────────────────────────────────────────────────────
    The stage's furniture keeps its geometry (lib/stage.ts owns every number);
@@ -683,22 +756,6 @@ input[type='number']::-webkit-inner-spin-button {
   border-color: rgba(255, 255, 255, 0.16);
 }
 
-/* Cards on the stage: the same glass the shell uses, plus a lit top edge so
-   they read as raised slabs over the horizon instead of holes in it. The
-   pseudo-element is safe here — the board's cards draw no ::after of their own. */
-.dark .rounded-panel.bg-surface::after,
-.dark .rounded-ctl.bg-surface::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 1px;
-  border-radius: 1px 1px 0 0;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.1) 38%, rgba(255, 255, 255, 0.03) 100%);
-  opacity: 0.5;
-  pointer-events: none;
-}
 .dark .rounded-panel.bg-surface,
 .dark .rounded-ctl.bg-surface {
   border-color: rgba(255, 255, 255, 0.1);
