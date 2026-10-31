@@ -101,6 +101,13 @@ pub async fn set_feed_target(
     if source_exe.eq_ignore_ascii_case(&target_exe) {
         return Err("a program cannot be fed into itself".to_string());
     }
+    // Before the rule is written, not after: a loop is heard, and un-heard only
+    // by whoever goes looking for the rule that closed it.
+    if feeds.would_close_cycle(&source_exe, &target_exe) {
+        return Err(format!(
+            "this feed would loop: {target_exe} already sends, directly or through other programs, back to {source_exe}"
+        ));
+    }
     // Both halves of the rule are keyed by executable name, and the pins that hold
     // the two endpoints are looked up by that name on the way out: a blank one
     // would be a feed nothing can ever remove.

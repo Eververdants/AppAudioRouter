@@ -166,6 +166,11 @@ impl FeedConfig {
         inner.persist()
     }
 
+    /// Whether recording `source_exe -> target_exe` would close a loop.
+    pub fn would_close_cycle(&self, source_exe: &str, target_exe: &str) -> bool {
+        closes_cycle(&self.all(), source_exe, target_exe)
+    }
+
     /// Every rule as `(source_exe, target_exe)` pairs.
     pub fn all(&self) -> Vec<(String, String)> {
         let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
@@ -197,6 +202,39 @@ impl FeedConfigInner {
     }
 }
 
+/// Whether adding the edge `source -> target` closes a cycle in `rules`.
+///
+/// A feed is a directed edge between programs, and the rules on file are the
+/// rest of the graph. An edge that closes a loop — A into B, B into A, or
+/// anything longer — would make two programs feed each other until someone
+/// finds the rule by hand, so the graph is walked *before* the rule is
+/// recorded, not discovered through a howling pair of endpoints after.
+///
+/// Comparisons are case-insensitive, the way every other rule lookup here is:
+/// Windows hands back one spelling of an executable and the file may hold
+/// another.
+fn closes_cycle(rules: &[(String, String)], source: &str, target: &str) -> bool {
+    if source.eq_ignore_ascii_case(target) {
+        return true;
+    }
+    let mut stack: Vec<&str> = vec![target];
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    while let Some(node) = stack.pop() {
+        if node.eq_ignore_ascii_case(source) {
+            return true;
+        }
+        if !seen.insert(node.to_ascii_lowercase()) {
+            continue;
+        }
+        for (from, to) in rules {
+            if from.eq_ignore_ascii_case(node) {
+                stack.push(to.as_str());
+            }
+        }
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -214,6 +252,44 @@ mod tests {
             map.feeds["Chrome.exe"],
             vec!["obs64.exe".to_string(), "audacity.exe".to_string()]
         );
+    }
+
+    #[test]
+    fn a_two_program_loop_is_refused_before_it_is_recorded() {
+        let rules = vec![("a.exe".to_string(), "b.exe".to_string())];
+        assert!(closes_cycle(&rules, "b.exe", "a.exe"));
+    }
+
+    #[test]
+    fn a_loop_three_programs_long_is_refused_too() {
+        let rules = vec![
+            ("a.exe".to_string(), "b.exe".to_string()),
+            ("b.exe".to_string(), "c.exe".to_string()),
+        ];
+        assert!(closes_cycle(&rules, "c.exe", "a.exe"));
+    }
+
+    #[test]
+    fn an_open_chain_is_not_a_loop() {
+        let rules = vec![("a.exe".to_string(), "b.exe".to_string())];
+        assert!(!closes_cycle(&rules, "a.exe", "c.exe"));
+    }
+
+    #[test]
+    fn the_walk_is_case_insensitive_like_every_other_lookup() {
+        let rules = vec![("A.exe".to_string(), "B.exe".to_string())];
+        assert!(closes_cycle(&rules, "b.exe", "A.EXE"));
+    }
+
+    #[test]
+    fn a_diamond_that_rejoins_without_returning_is_fine() {
+        let rules = vec![
+            ("a.exe".to_string(), "b.exe".to_string()),
+            ("a.exe".to_string(), "c.exe".to_string()),
+            ("b.exe".to_string(), "d.exe".to_string()),
+            ("c.exe".to_string(), "d.exe".to_string()),
+        ];
+        assert!(!closes_cycle(&rules, "d.exe", "e.exe"));
     }
 
     #[test]
