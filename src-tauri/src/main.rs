@@ -1,6 +1,7 @@
 // Prevents an extra console window on Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod platform;
 mod audio;
 mod autostart;
 mod commands;

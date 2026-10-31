@@ -8,8 +8,8 @@
 
 <p align="center">
   <a href="https://github.com/Eververdants/AppAudioRouter/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/Eververdants/AppAudioRouter/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="Version 2.3.0" src="https://img.shields.io/badge/version-2.3.0-0891b2">
-  <img alt="Platform: Windows 10 and Windows 11, 64-bit" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6">
+  <img alt="Version 2.4.0" src="https://img.shields.io/badge/version-2.4.0-0891b2">
+  <img alt="Platform: Windows 11 (Windows 10 for single-device routing), 64-bit" src="https://img.shields.io/badge/platform-Windows%2011%20%7C%2010--single%20device-0078D6">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3da639"></a>
   <img alt="Built with Tauri 2, Rust and React 19" src="https://img.shields.io/badge/Tauri%202-Rust%20%2B%20React%2019-24C8DB">
 </p>
@@ -22,8 +22,8 @@ Windows itself lets a program play to one output at a time. App Audio Router lif
 
 | | |
 |---|---|
-| **Platform** | Windows 10 / Windows 11, 64-bit |
-| **Latest version** | 2.3.0 |
+| **Platform** | Windows 11 (multi-device output and feeds need build 20348+); Windows 10 runs single-device routing only |
+| **Latest version** | 2.4.0 |
 | **Installer** | MSI or NSIS setup from [Releases](https://github.com/Eververdants/AppAudioRouter/releases) |
 | **Licence** | MIT |
 | **UI languages** | English, Simplified Chinese |
@@ -81,7 +81,7 @@ The board is the whole app: the programme making sound in a sidebar on the left,
 
 ## Requirements
 
-- **Windows 10 or Windows 11, 64-bit.**
+- **Windows 11, 64-bit, for multi-device output and app-to-app feeds** (process loopback needs build 20348+; the app checks and says so). On Windows 10, single-device routing is the supported surface.
 - WebView2 runtime — already present on Windows 11 and on any Windows 10 with Microsoft Edge installed.
 - That is all for the installed build: no audio driver, no service, no third-party executable.
 

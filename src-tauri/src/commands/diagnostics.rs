@@ -133,7 +133,10 @@ fn diagnose_path_blocking(
                 "endpoint",
                 "ok",
                 format!("Capture · {}", device.name),
-                format!("Process loopback from the system default{caps_line}"),
+                match crate::platform::os_build() {
+                    Some(build) => format!("Process loopback from the system default{caps_line} · Windows build {build}"),
+                    None => format!("Process loopback from the system default{caps_line}"),
+                },
             ));
         }
         None => stages.push(stage(
@@ -146,6 +149,23 @@ fn diagnose_path_blocking(
 
     // ── 3 · the engine ──────────────────────────────────────────────────────
     match &route {
+        Some(route) if route.device_ids.len() > 1 && !crate::platform::supports_process_loopback() => {
+            // The one gate that has to speak before the user builds the route,
+            // because on this Windows the route cannot work at all: the
+            // process-loopback activation is not in the operating system.
+            let build = crate::platform::os_build();
+            stages.push(stage(
+                "engine",
+                "fail",
+                format!("Engine · duplicating to {}", route.device_ids.len()),
+                format!(
+                    "Multi-device output needs Windows 11 build {} or newer; this machine reports {}. The program's own audio is untouched.",
+                    crate::platform::LOOPBACK_BUILD,
+                    build.map(|b| b.to_string()).unwrap_or_else(|| "an unreadable build".to_string()),
+                ),
+            ));
+            Some(route)
+        }
         Some(route) => {
             let n = route.device_ids.len();
             stages.push(stage(

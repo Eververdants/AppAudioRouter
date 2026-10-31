@@ -8,8 +8,8 @@
 
 <p align="center">
   <a href="https://github.com/Eververdants/AppAudioRouter/actions/workflows/ci.yml"><img alt="CI 状态" src="https://github.com/Eververdants/AppAudioRouter/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="版本 2.3.0" src="https://img.shields.io/badge/version-2.3.0-0891b2">
-  <img alt="平台：Windows 10 与 Windows 11，64 位" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6">
+  <img alt="版本 2.4.0" src="https://img.shields.io/badge/version-2.4.0-0891b2">
+  <img alt="平台：Windows 11（Windows 10 仅单设备路由），64 位" src="https://img.shields.io/badge/platform-Windows%2011%20%7C%2010--%E5%8D%95%E8%AE%BE%E5%A4%87-0078D6">
   <a href="LICENSE"><img alt="许可证：MIT" src="https://img.shields.io/badge/license-MIT-3da639"></a>
   <img alt="技术栈：Tauri 2、Rust 与 React 19" src="https://img.shields.io/badge/Tauri%202-Rust%20%2B%20React%2019-24C8DB">
 </p>
@@ -22,8 +22,8 @@ Windows 本身只允许一个程序同时向一路输出播放声音，App Audio
 
 | | |
 |---|---|
-| **平台** | Windows 10 / Windows 11，64 位 |
-| **当前版本** | 2.3.0 |
+| **平台** | Windows 11（多设备输出与程序间送入需要 build 20348+）；Windows 10 仅支持单设备路由 |
+| **当前版本** | 2.4.0 |
 | **安装包** | 见 [Releases](https://github.com/Eververdants/AppAudioRouter/releases)，MSI 或 NSIS 安装程序 |
 | **许可证** | MIT |
 | **界面语言** | 简体中文、English |
@@ -81,7 +81,7 @@ Windows 本身只允许一个程序同时向一路输出播放声音，App Audio
 
 ## 系统要求
 
-- **Windows 10 或 Windows 11，64 位。**
+- **多设备输出与程序间送入需要 Windows 11（64 位）**——进程回环要 build 20348+，应用会自行检测并明说。Windows 10 上仅支持单设备路由。
 - WebView2 运行时——Windows 11 自带，装有 Microsoft Edge 的 Windows 10 也基本都有。
 - 安装版就只需要这些：不用装声卡驱动、不用装服务、没有第三方可执行文件。
 
