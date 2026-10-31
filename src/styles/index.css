@@ -523,14 +523,22 @@ input[type='number']::-webkit-inner-spin-button {
   border-radius: 50%;
 }
 .aar-sky__planet {
-  background: radial-gradient(
-    circle at 30% 78%,
-    #122326 0%,
-    #0b181b 30%,
-    #071013 58%,
-    #030a0c 85%,
-    #020708 100%
-  );
+  background:
+    radial-gradient(
+      circle closest-side,
+      transparent 55%,
+      rgba(140, 195, 198, 0.05) 84%,
+      rgba(170, 220, 222, 0.1) 97%,
+      transparent 100%
+    ),
+    radial-gradient(
+      circle at 30% 78%,
+      #122326 0%,
+      #0b181b 30%,
+      #071013 58%,
+      #030a0c 85%,
+      #020708 100%
+    );
   box-shadow: 0 0 120px rgba(3, 8, 10, 0.8);
 }
 /* The rim is a BAND, not a line: a wide luminous ring with a soft outer falloff
@@ -541,7 +549,7 @@ input[type='number']::-webkit-inner-spin-button {
     circle closest-side,
     transparent 88%,
     rgba(196, 240, 240, 0.09) 91%,
-    rgba(206, 246, 244, 0.48) 96.2%,
+    rgba(206, 246, 244, 0.56) 96.2%,
     rgba(206, 246, 244, 0.14) 98.2%,
     transparent 100%
   );
@@ -560,7 +568,7 @@ input[type='number']::-webkit-inner-spin-button {
   background: radial-gradient(
     circle closest-side,
     transparent 97.6%,
-    rgba(226, 252, 248, 0.72) 98.9%,
+    rgba(226, 252, 248, 0.85) 98.9%,
     rgba(226, 252, 248, 0.12) 99.5%,
     transparent 100%
   );
@@ -585,14 +593,14 @@ input[type='number']::-webkit-inner-spin-button {
 }
 .aar-sky__bloom {
   position: absolute;
-  width: 700px;
-  height: 700px;
-  right: 150px;
-  top: -190px;
+  width: 780px;
+  height: 760px;
+  right: 120px;
+  top: -220px;
   background: radial-gradient(
     closest-side,
-    rgba(214, 246, 242, 0.52),
-    rgba(120, 190, 192, 0.14) 50%,
+    rgba(214, 246, 242, 0.6),
+    rgba(120, 190, 192, 0.16) 50%,
     transparent 74%
   );
   filter: blur(56px);
@@ -642,83 +650,6 @@ input[type='number']::-webkit-inner-spin-button {
   top: -200px;
   background: radial-gradient(closest-side, rgba(30, 92, 98, 0.32), transparent 72%);
 }
-.aar-sky__planet,
-.aar-sky__arc,
-.aar-sky__arc-soft {
-  position: absolute;
-  width: 1266px;
-  height: 1266px;
-  right: -753px;
-  top: -933px;
-  border-radius: 50%;
-}
-.aar-sky__planet {
-  background: radial-gradient(
-    circle at 22% 82%,
-    #3a5f5e 0%,
-    #102224 22%,
-    #081215 52%,
-    #040d10 80%,
-    #020a0c 100%
-  );
-  opacity: 0.55;
-}
-.aar-sky__arc-soft {
-  background: conic-gradient(
-    from 118deg,
-    rgba(212, 252, 246, 0) 0deg,
-    rgba(212, 252, 246, 0.34) 80deg,
-    rgba(212, 252, 246, 0) 140deg,
-    rgba(212, 252, 246, 0) 360deg
-  );
-  -webkit-mask: radial-gradient(
-    circle closest-side,
-    transparent calc(100% - 16px),
-    #000 calc(100% - 2px),
-    #000 100%
-  );
-  mask: radial-gradient(
-    circle closest-side,
-    transparent calc(100% - 16px),
-    #000 calc(100% - 2px),
-    #000 100%
-  );
-  filter: blur(26px);
-}
-.aar-sky__arc {
-  background: conic-gradient(
-    from 118deg,
-    rgba(212, 252, 246, 0) 0deg,
-    rgba(212, 252, 246, 0.3) 58deg,
-    rgba(212, 252, 246, 0.5) 82deg,
-    rgba(212, 252, 246, 0.14) 106deg,
-    rgba(212, 252, 246, 0) 140deg,
-    rgba(212, 252, 246, 0) 360deg
-  );
-  -webkit-mask: radial-gradient(
-    circle closest-side,
-    transparent calc(100% - 3px),
-    #000 calc(100% - 2px),
-    #000 100%
-  );
-  mask: radial-gradient(
-    circle closest-side,
-    transparent calc(100% - 3px),
-    #000 calc(100% - 2px),
-    #000 100%
-  );
-  filter: blur(3.2px);
-  opacity: 0.8;
-}
-.aar-sky__grain {
-  position: absolute;
-  inset: 0;
-  opacity: 0.28;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 0.5px, transparent 0.5px);
-  background-size: 3px 3px;
-  mix-blend-mode: overlay;
-}
-
 /* ── Glass ──────────────────────────────────────────────────────────────────
    Frosted milk glass, not crystal. The material is written down once so nobody
    tunes it by feel again:

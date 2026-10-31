@@ -130,18 +130,15 @@ export function Sidebar({
               data-view={item.id}
               onClick={() => onChange(item.id)}
               aria-current={active ? 'page' : undefined}
+              // The selected row is neutral glass, not accent: the reference
+              // reserves mint for the things that are alive (the mark, the orb,
+              // the spectrum), and "where am I" is not one of them.
               className={`relative flex h-[38px] items-center gap-3 rounded-[10px] px-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50 ${
                 active
-                  ? 'bg-[linear-gradient(90deg,rgba(150,240,227,0.15),rgba(150,240,227,0.05)_52%,rgba(150,240,227,0.015))] text-[#effcfa] shadow-[0_0_0_1px_rgba(150,240,227,0.14)_inset,0_8px_20px_-14px_rgba(150,240,227,0.5)]'
-                  : 'text-text-muted hover:bg-white/[0.035] hover:text-text-secondary'
+                  ? 'border border-white/[0.1] bg-white/[0.075] text-text-primary shadow-[0_10px_24px_-18px_rgba(0,0,0,0.8)]'
+                  : 'border border-transparent text-text-muted hover:bg-white/[0.035] hover:text-text-secondary'
               }`}
             >
-              {active && (
-                <span
-                  aria-hidden="true"
-                  className="absolute left-0 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-[2px] bg-accent shadow-[0_0_10px_rgba(150,240,227,0.8)]"
-                />
-              )}
               <svg
                 width="17"
                 height="17"
@@ -152,7 +149,6 @@ export function Sidebar({
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 aria-hidden="true"
-                className={active ? 'text-accent' : ''}
               >
                 {item.icon}
               </svg>

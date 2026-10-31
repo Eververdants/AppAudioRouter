@@ -6,12 +6,10 @@ import type { WorkView } from '@/lib/types';
 /** One row of the flow card: the program, then where its sound lands. */
 function FlowChip({
   label,
-  sub,
   icon,
   onClick,
 }: {
   label: string;
-  sub?: string;
   icon: 'app' | 'device';
   onClick: () => void;
 }) {
@@ -32,8 +30,7 @@ function FlowChip({
             strokeWidth="1.3"
             strokeLinecap="round"
           >
-            <circle cx="8" cy="8" r="6.2" />
-            <path d="M4.6 6.4c2.4-.8 5.6-.7 7.4.6M5.2 8.6c1.9-.6 4.5-.5 6 .6M5.8 10.7c1.4-.4 3.4-.3 4.5.4" />
+            <rect x="3.2" y="3.2" width="9.6" height="9.6" rx="2.8" />
           </svg>
         ) : (
           <svg
@@ -51,16 +48,7 @@ function FlowChip({
           </svg>
         )}
       </span>
-      <span className="min-w-0">
-        <span className="block truncate text-[14.5px] leading-tight text-text-primary">
-          {label}
-        </span>
-        {sub !== undefined && (
-          <span className="mt-0.5 block truncate font-mono text-[9.5px] uppercase tracking-[0.08em] text-text-muted">
-            {sub}
-          </span>
-        )}
-      </span>
+      <span className="block truncate text-[14.5px] leading-tight text-text-primary">{label}</span>
       <svg
         width="9"
         height="9"
@@ -150,13 +138,12 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
 
   const title = active?.session.display_name ?? active?.session.exe_name ?? '';
   const first = active?.deviceIds[0] ?? '';
-  const extra = (active?.deviceIds.length ?? 0) - 1;
 
   return (
     <div className="flex h-full flex-col overflow-hidden px-[clamp(28px,4.1vw,60px)] pb-6 pt-[clamp(36px,6.4vw,76px)]">
       <header className="flex items-start justify-between gap-8">
         <div className="min-w-0">
-          <h1 className="font-display text-[clamp(64px,8.9vw,128px)] font-medium leading-[0.82] tracking-[0.022em] text-text-primary drop-shadow-[0_0_60px_rgba(170,235,230,0.16)] [font-variation-settings:'opsz'_96]">
+          <h1 className="font-display text-[clamp(64px,8.9vw,128px)] font-medium leading-[0.82] tracking-[0.012em] text-text-primary [font-variation-settings:'opsz'_96]">
             AAR
           </h1>
           <p className="ml-1 mt-[clamp(14px,1.6vw,22px)] text-[clamp(15px,1.45vw,20px)] font-light tracking-[0.005em] text-text-secondary">
@@ -164,8 +151,8 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
           </p>
         </div>
 
-        <div className="flex flex-none items-center gap-2.5 pt-[clamp(8px,1.6vw,26px)]">
-          <span className="flex h-[30px] items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.035] px-3.5 text-[11.5px] text-text-secondary backdrop-blur">
+        <div className="flex flex-none items-center gap-2.5 pt-[clamp(16px,2.6vw,40px)]">
+          <span className="flex h-[32px] items-center gap-2 rounded-full border border-white/[0.09] bg-white/[0.04] px-4 text-[12px] text-text-secondary backdrop-blur">
             <span
               aria-hidden="true"
               className={`h-1.5 w-1.5 rounded-full ${
@@ -184,7 +171,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
             disabled={routedCount === 0 || applying}
             aria-label={t('shell.home.stopAll')}
             title={t('shell.home.stopAll')}
-            className="pressable grid h-[34px] w-[34px] place-items-center rounded-full border border-white/[0.12] bg-[rgba(10,16,18,0.55)] text-text-secondary outline-none hover:border-white/25 hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-default disabled:opacity-35"
+            className="pressable grid h-[38px] w-[38px] place-items-center rounded-full border border-white/[0.13] bg-[rgba(10,16,18,0.55)] text-text-secondary outline-none hover:border-white/25 hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-default disabled:opacity-35"
           >
             <span aria-hidden="true" className="h-2 w-2 rounded-[1.5px] bg-current opacity-80" />
           </button>
@@ -200,9 +187,6 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
             <h2 className="text-[16.5px] font-medium text-text-primary">{t('shell.home.flow')}</h2>
             <p className="mt-1 text-[12.5px] text-text-muted">{t('shell.home.flowSub')}</p>
           </div>
-          <span className="mt-1 font-mono text-[9.5px] uppercase tracking-[0.08em] text-text-muted">
-            {t('shell.home.deviceCount', { n: devices.length })}
-          </span>
         </div>
 
         {active === null || active.deviceIds.length === 0 ? (
@@ -250,7 +234,6 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
               ) : (
                 <FlowChip
                   label={deviceName(defaultDeviceId)}
-                  sub={t('shell.home.viaWindows')}
                   icon="device"
                   onClick={() => onNavigate('router')}
                 />
@@ -279,7 +262,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
           </div>
         ) : (
           <div className="flex min-h-[128px] items-center">
-            <FlowChip label={title} sub={active.session.exe_name} icon="app" onClick={openActive} />
+            <FlowChip label={title} icon="app" onClick={openActive} />
 
             <span
               aria-hidden="true"
@@ -292,11 +275,11 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
               type="button"
               onClick={openActive}
               aria-label={t('shell.home.chain')}
-              className="pressable relative grid h-[62px] w-[62px] flex-none place-items-center rounded-full border border-accent/35 bg-[radial-gradient(circle_at_50%_42%,rgba(150,240,227,0.16),rgba(9,20,22,0.9)_68%)] shadow-[0_0_0_7px_rgba(150,240,227,0.035),0_0_40px_rgba(120,220,212,0.18),0_1px_0_rgba(255,255,255,0.1)_inset] outline-none hover:shadow-[0_0_0_8px_rgba(150,240,227,0.06),0_0_54px_rgba(120,220,212,0.3),0_1px_0_rgba(255,255,255,0.12)_inset] focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="pressable relative grid h-[72px] w-[72px] flex-none place-items-center rounded-full border border-accent/50 bg-[radial-gradient(circle_at_50%_42%,rgba(150,240,227,0.2),rgba(9,20,22,0.92)_66%)] shadow-[0_0_0_9px_rgba(150,240,227,0.05),0_0_54px_rgba(120,220,212,0.26),0_1px_0_rgba(255,255,255,0.12)_inset] outline-none hover:shadow-[0_0_0_10px_rgba(150,240,227,0.08),0_0_70px_rgba(120,220,212,0.38),0_1px_0_rgba(255,255,255,0.14)_inset] focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <svg
-                width="24"
-                height="24"
+                width="27"
+                height="27"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="var(--accent)"
@@ -314,18 +297,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
               <i className="absolute -right-0.5 -top-0.5 h-[5px] w-[5px] rounded-full bg-accent shadow-[0_0_10px_rgba(150,240,227,0.9)]" />
             </span>
 
-            <FlowChip
-              label={deviceName(first)}
-              sub={
-                active.viaDefault
-                  ? t('shell.home.viaWindows')
-                  : extra > 0
-                    ? t('shell.home.mirrors', { n: extra })
-                    : t('shell.home.primary')
-              }
-              icon="device"
-              onClick={openActive}
-            />
+            <FlowChip label={deviceName(first)} icon="device" onClick={openActive} />
 
             <span className="flex-1" />
             {/* The spectrum is scenery with a source: heights come from the same
@@ -358,7 +330,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
               type="button"
               onClick={openActive}
               aria-label={t('shell.home.openRouting')}
-              className="pressable grid h-9 w-9 flex-none place-items-center rounded-full border border-white/[0.14] bg-white/[0.045] text-text-secondary outline-none hover:border-accent/35 hover:bg-accent/15 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="pressable grid h-10 w-10 flex-none place-items-center rounded-full border border-white/[0.14] bg-white/[0.045] text-text-secondary outline-none hover:border-accent/35 hover:bg-accent/15 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
                 <path
@@ -378,7 +350,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
         <button
           type="button"
           onClick={() => onNavigate('diagnostics')}
-          className="aar-glass pressable group relative h-[clamp(132px,17vw,190px)] overflow-hidden px-5 py-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="aar-glass pressable group relative h-[clamp(124px,15vw,158px)] overflow-hidden px-5 py-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           {/* The silk: two soft bands folding over the card's right half. It is
               decoration with a temper — silver-teal, slow, never crossing the
@@ -422,7 +394,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
               opacity="0.7"
             />
           </svg>
-          <span className="relative grid h-[30px] w-[30px] place-items-center rounded-[8px] border border-white/[0.09] bg-white/[0.05] text-text-secondary">
+          <span className="relative grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-white/[0.09] bg-white/[0.05] text-text-secondary">
             <svg
               width="15"
               height="15"
@@ -445,7 +417,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
               {t('shell.home.signalSub', { n: devices.length })}
             </span>
           </span>
-          <span className="absolute bottom-4 right-4 z-10 grid h-8 w-8 place-items-center rounded-full border border-white/[0.14] bg-[rgba(10,16,18,0.5)] text-text-secondary transition-colors group-hover:border-accent/35 group-hover:bg-accent/15 group-hover:text-accent">
+          <span className="absolute right-5 top-1/2 z-10 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-white/[0.14] bg-[rgba(10,16,18,0.5)] text-text-secondary transition-colors group-hover:border-accent/35 group-hover:bg-accent/15 group-hover:text-accent">
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
               <path
                 d="M2.4 6h7.2M6.6 3 9.6 6l-3 3"
@@ -461,7 +433,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
         <button
           type="button"
           onClick={() => onNavigate('activity')}
-          className="aar-glass pressable group relative h-[clamp(132px,17vw,190px)] overflow-hidden px-5 py-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="aar-glass pressable group relative h-[clamp(124px,15vw,158px)] overflow-hidden px-5 py-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           {/* The histogram: the tile's own subject drawn as scenery — a cluster
               of cool bars rising toward the card's right edge, quiet enough to
@@ -510,7 +482,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
               />
             ))}
           </svg>
-          <span className="relative grid h-[30px] w-[30px] place-items-center rounded-[8px] border border-white/[0.09] bg-white/[0.05] text-text-secondary">
+          <span className="relative grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-white/[0.09] bg-white/[0.05] text-text-secondary">
             <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
               <rect x="2" y="8.6" width="2.2" height="4.4" rx="1" />
               <rect x="5.4" y="5.2" width="2.2" height="7.8" rx="1" />
@@ -526,7 +498,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
               {logs.length === 0 ? t('shell.home.activitySub') : (logs.at(-1)?.message ?? '')}
             </span>
           </span>
-          <span className="absolute bottom-4 right-4 z-10 grid h-8 w-8 place-items-center rounded-full border border-white/[0.14] bg-[rgba(10,16,18,0.5)] text-text-secondary transition-colors group-hover:border-accent/35 group-hover:bg-accent/15 group-hover:text-accent">
+          <span className="absolute right-5 top-1/2 z-10 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-white/[0.14] bg-[rgba(10,16,18,0.5)] text-text-secondary transition-colors group-hover:border-accent/35 group-hover:bg-accent/15 group-hover:text-accent">
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
               <path
                 d="M2.4 6h7.2M6.6 3 9.6 6l-3 3"
