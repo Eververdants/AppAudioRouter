@@ -280,7 +280,7 @@ pnpm test
 pnpm test:e2e
 
 # 重拍 README 的两张截图（按需要手动跑，平时会被 skip）
-# 输出 docs/images/app-audio-router-{light,dark}.png，900×680 @2x
+# 输出 docs/images/app-audio-router-{light,dark}.png，1280×820 @2x
 # 画面由 e2e/tauri/graph.ts 的脚本化音频图驱动，所以换机器也一致
 CAPTURE_SCREENSHOTS=1 pnpm exec playwright test e2e/screenshots.spec.ts
 

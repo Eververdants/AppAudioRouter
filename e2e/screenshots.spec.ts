@@ -20,7 +20,7 @@ const ENABLED = process.env.CAPTURE_SCREENSHOTS === '1';
 
 /** The default window size (`tauri.conf.json`), at 2× for a screen that is
  *  not a retina one. */
-test.use({ viewport: { width: 980, height: 720 }, deviceScaleFactor: 2 });
+test.use({ viewport: { width: 1280, height: 820 }, deviceScaleFactor: 2 });
 
 test.skip(
   !ENABLED,
@@ -78,6 +78,11 @@ const STATE: BridgeState = {
 
 for (const theme of ['light', 'dark'] as const) {
   test(`capture the ${theme} theme`, async ({ page }) => {
+    // The boot script is dark-first: with no stored preference the window is
+    // dark, whatever the OS says. A capture that wants the light palette has
+    // to ask for it the way a user does — by choosing it — not by emulating a
+    // media query nothing reads any more.
+    await page.addInitScript((value) => localStorage.setItem('aar-theme', value), theme);
     await page.emulateMedia({ colorScheme: theme });
 
     await installBridge(page, STATE);
