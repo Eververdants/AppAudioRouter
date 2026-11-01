@@ -409,6 +409,8 @@
     "duplicationFailed": "Duplication failed for PID {{pid}}: {{error}}",
     "duplicationProcessExited": "PID {{pid}} exited, duplication stopped",
     "mirrorFailed": "{{device}} could not be mirrored and stays silent: {{error}}",
+    "mirrorRegained": "The device came back — the copy of {{process}} rejoined the route at {{device}}",
+    "mirrorRegainFailed": "The device came back, but re-landing the route of {{process}} failed: {{error}}",
     "delaySet": "Delay compensation for {{device}} set to {{n}} ms",
     "delaySetFailed": "Failed to set delay: {{error}}",
     "delaySettingsFailed": "Failed to load delay settings: {{error}}",

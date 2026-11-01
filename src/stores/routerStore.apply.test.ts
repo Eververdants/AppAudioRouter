@@ -530,3 +530,90 @@ describe('engine events', () => {
     expect(state().selectedDeviceIds).toEqual([]);
   });
 });
+
+describe('retryRegainedMirrors', () => {
+  // The retry claims a pid+device pair for the whole run (mirrorRetryDecided),
+  // so these use pids nothing else in this file has decided about.
+  const RETURNING: AudioSession = { pid: 6301, exe_name: 'returning.exe' };
+
+  it('re-lands the remembered copy the route lost, once per device', async () => {
+    const backend = installBackend();
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [RETURNING],
+      // The TV's mirror failed while the device was away; the badge carries
+      // what still plays.
+      routedPids: { [RETURNING.pid]: ['speakers'] },
+      engineGenerations: { [RETURNING.pid]: 3 },
+      rememberedRoutes: [{ exeName: 'returning.exe', deviceIds: ['speakers', 'tv'] }],
+    });
+
+    await state().retryRegainedMirrors();
+
+    const apply = backend.calls.find((c) => c.cmd === 'apply_route');
+    expect(apply?.args).toMatchObject({
+      pid: RETURNING.pid,
+      exeName: 'returning.exe',
+      deviceIds: ['speakers', 'tv'],
+      // Not re-remembered — it came out of the memory.
+      remember: false,
+    });
+    expect(lastLog()?.level).toBe('info');
+
+    // One try per pair: a device that flaps must not be re-applied — and log —
+    // on every notification pass.
+    await state().retryRegainedMirrors();
+    expect(backend.calls.filter((c) => c.cmd === 'apply_route').length).toBe(1);
+  });
+
+  it('waits for the device to actually be back in the list', async () => {
+    const backend = installBackend();
+    reset({
+      devices: [SPEAKERS],
+      sessions: [RETURNING],
+      routedPids: { [RETURNING.pid]: ['speakers'] },
+      engineGenerations: { [RETURNING.pid]: 3 },
+      rememberedRoutes: [{ exeName: 'returning.exe', deviceIds: ['speakers', 'tv'] }],
+    });
+
+    await state().retryRegainedMirrors();
+
+    expect(backend.calls.some((c) => c.cmd === 'apply_route')).toBe(false);
+    expect(lastLog()).toBeUndefined();
+  });
+
+  it('stands down while an apply is in flight', async () => {
+    const backend = installBackend();
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [RETURNING],
+      applying: true,
+      routedPids: { [RETURNING.pid]: ['speakers'] },
+      engineGenerations: { [RETURNING.pid]: 3 },
+      rememberedRoutes: [{ exeName: 'returning.exe', deviceIds: ['speakers', 'tv'] }],
+    });
+
+    await state().retryRegainedMirrors();
+
+    expect(backend.calls.some((c) => c.cmd === 'apply_route')).toBe(false);
+  });
+
+  it('does not resurrect a memory the automatic switch no longer backs', async () => {
+    // With the switch off the remembered list can be a stale shadow of a route
+    // the user changed on purpose; re-landing it would put devices back that
+    // they removed.
+    const backend = installBackend();
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [RETURNING],
+      autoRemember: false,
+      routedPids: { [RETURNING.pid]: ['speakers'] },
+      engineGenerations: { [RETURNING.pid]: 3 },
+      rememberedRoutes: [{ exeName: 'returning.exe', deviceIds: ['speakers', 'tv'] }],
+    });
+
+    await state().retryRegainedMirrors();
+
+    expect(backend.calls.some((c) => c.cmd === 'apply_route')).toBe(false);
+  });
+});

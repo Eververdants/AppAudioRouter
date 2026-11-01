@@ -4,6 +4,7 @@ import {
   beginReconciliation,
   invalidateReconciliation,
   isCurrentReconciliation,
+  mirrorRetryDecided,
   queueAssignmentWork,
 } from '../gates';
 import { foldSounding } from '../pure/processes';
@@ -183,6 +184,59 @@ export function createEngineSlice(set: SetRouterState, get: GetRouterState): Eng
       get().raiseError(i18next.t('log.feedTapFailed', { source: session.exe_name }), {
         detail: error,
       });
+    },
+
+    retryRegainedMirrors: async () => {
+      const { autoRemember, applying, devices, rememberedRoutes, routedPids, sessions } = get();
+      // The memory is only the user's intent while the automatic switch is on:
+      // with it off, the remembered list can be a stale shadow of a route the
+      // user changed on purpose, and re-landing it would resurrect devices they
+      // removed. An apply in flight owns the same records — the restore pass
+      // waits it out the same way.
+      if (!autoRemember || applying || devices.length === 0) return;
+      const live = new Set(devices.map((device) => device.id));
+      for (const [pidKey, routed] of Object.entries(routedPids)) {
+        const pid = Number(pidKey);
+        const exeName = sessions.find((session) => session.pid === pid)?.exe_name;
+        if (exeName === undefined) continue;
+        // Matched on the lowercased name like every other read of this memory.
+        const memory = rememberedRoutes.find(
+          (entry) => entry.exeName.toLowerCase() === exeName.toLowerCase(),
+        );
+        if (memory === undefined) continue;
+        // The one combination this pass exists for: a copy the memory names,
+        // the route lost, and the device list holds again. A device that is
+        // still missing from the list is not back yet — the next notification
+        // asks again.
+        const regains = memory.deviceIds.filter(
+          (id) => !routed.includes(id) && live.has(id) && !mirrorRetryDecided.has(`${pid}:${id}`),
+        );
+        if (regains.length === 0) continue;
+        for (const id of regains) mirrorRetryDecided.add(`${pid}:${id}`);
+        try {
+          // The remembered list replays as is — it is the route's own order,
+          // primary first — and not re-remembered: it came out of the memory.
+          await get().routeOne(pid, exeName, [...memory.deviceIds], false);
+          get().addLog(
+            i18next.t('log.mirrorRegained', {
+              process: exeName,
+              device: deviceName(regains[0], devices),
+            }),
+            'info',
+          );
+        } catch (e) {
+          // A background recovery that fails says so in the log and stops
+          // there: no card for something nobody asked for, the same rule the
+          // boot reads follow.
+          get().addLog(
+            i18next.t('log.mirrorRegainFailed', { process: exeName, error: String(e) }),
+            'error',
+          );
+        }
+      }
+      // The engines that just came back answer through duplication-ready, whose
+      // handler is what asks for the latency readings — the same event-driven
+      // path every other start takes, and no extra pass here.
     },
 
     reconcileActiveDuplications: async () => {

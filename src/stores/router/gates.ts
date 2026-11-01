@@ -193,6 +193,16 @@ export function clearIconRetry(exeName: string): void {
 export const feedRestoreDecided = new Set<string>();
 
 /**
+ * Process + device pairs this run already retried for a regained device, so a
+ * device that failed its route and came back is re-landed at most once per
+ * pair. A device that flaps would otherwise be re-applied — and log — on every
+ * notification pass, and one whose re-apply failed must not retry either: the
+ * user can route by hand, and the next apply re-remembers anyway. Never pruned:
+ * the pair leaving the live lists is exactly the case that must not be retried.
+ */
+export const mirrorRetryDecided = new Set<string>();
+
+/**
  * The newest `reconcileActiveDuplications` ask, so only the last answer lands.
  *
  * Every path that changes an engine's life asks the backend which engines are

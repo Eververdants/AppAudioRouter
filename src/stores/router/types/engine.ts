@@ -24,6 +24,11 @@ export interface EngineActions {
    *  devices are unaffected, so nothing leaves a route; the program's feed rows
    *  turn from 送入 into 挂起 and the failure is said out loud. */
   handleFeedTapFailed: (event: FeedTapFailedEvent) => void;
+  /** Re-land, once per process and device, the copies a route lost while their
+   *  device was away and that the device list now holds again. Reads the route
+   *  memory as the user's intent (the automatic switch must be on), and never
+   *  runs beside an apply the user is making. */
+  retryRegainedMirrors: () => Promise<void>;
   /** Ask the backend which PIDs it is still duplicating — routes survive a
    *  restart — and reconcile the badges and the per-device latency readings with
    *  it. Runs at boot, and once whenever a route appears, so a fresh route needs

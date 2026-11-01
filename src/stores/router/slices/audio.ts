@@ -254,6 +254,11 @@ export function createAudioSlice(set: SetRouterState, get: GetRouterState): Audi
         // the settings page cannot pair it right after the install.
         await get().loadCaptureDevices();
         await get().loadDefaultDevice();
+        // A device a route lost and got back is one more thing the list just
+        // noticed. The retry reads the refreshed list, so it is asked here,
+        // behind the same assignment queue every other memory-driven landing
+        // uses — never beside the sweep or a restore.
+        queueAssignmentWork(() => get().retryRegainedMirrors());
       }
       if (sessions) await get().refreshSessions(true);
       // Anything the lists just noticed can change which engines are running and
