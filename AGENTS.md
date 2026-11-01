@@ -70,9 +70,10 @@ AppAudioRouter/
 │           ├── routing.rs       # 每应用端点槽 25/26 读写 + PinnedRoutes（渲染/捕获两本账）的模块根 + routing/：
 │           │                    #   policy（AudioPolicyConfig vtable 与设备 id 包装）/ guard（谁不许被路由）/
 │           │                    #   slots（按程序的认领顺序）/ pins（两本账）/ endpoints（那扇门与归还走法）
-│           ├── duplication.rs   # 进程回环 → 多设备复制引擎（源静默后停放）+ 每源电平估计与增益的模块根 + duplication/：
-│           │                    #   format / metering / mirror / shared / registry / manager / start / capture /
-│           │                    #   render / pump / mix / activation / liveness / inventory / primary_volume + tests/
+│           ├── duplication.rs   # 进程回环 → 多设备复制引擎（源静默后停放）+ 规范 f32 信号 + 每源电平估计的模块根 + duplication/：
+│           │                    #   format（捕获格式跟随主设备 + 规范 f32 重写）/ chain（源链与分支链 + 延迟账本）/
+│           │                    #   metering / mirror / shared / registry / manager / start / capture /
+│           │                    #   render / pump / mix / activation / inventory / primary_volume + tests/
 │           │                    #   （LATENCY_TARGET_MS 仍**声明在根文件**）
 │           ├── calibration.rs   # 校准向导的短音播放器（一次一声、按设备混音格式出包 → calibration-tone 事件）+ calibration/：
 │           │                    #   state（单跑闸门与世代计数）/ schedule / player / pump
@@ -89,6 +90,7 @@ AppAudioRouter/
 │   │   ├── ProgramRail.tsx         # 左栏程序列表（行末圆形开关取代 Ctrl+点击）
 │   │   ├── RoutedCapsule.tsx       # 「已路由 n」胶囊：所有路由的管理面（只有停止，没有开始）
 │   │   ├── BriefingPage.tsx        # 「现状」页（路由与活动记录之间）：每个程序一行 chip 的去向图
+│   │   ├── HomePage.tsx            # 首页（前门）：wordmark、一根活线与两个入口——读的是看板同一份 store
 │   │   ├── SourceLevelDial.tsx     # hub 卡下的每程序电平环（仅多设备路由挂载）
 │   │   ├── DelayCalibration.tsx    # 延迟校准向导（设置页「延迟补偿」区进入：轮流出声、听到就点一下、结果屏可改基准）
 │   │   │                           #   + calibration/：hooks/useCalibrationRun（轮次、runId/runToken 守卫、计窗、
@@ -98,7 +100,9 @@ AppAudioRouter/
 │   │   ├── SettingsPage.tsx        # 设置独立页面（左分区导航 + 右内容）+ settings/：Rail / 六个分区 /
 │   │   │                           #   Row / Block / DelayRow / RememberedChip / duplicatedExecutables / icons
 │   │   ├── LogPanel.tsx            # 活动记录（下划线标签页第三页）
-│   │   ├── TitleBar.tsx            # 自定义标题栏（透明；「已路由 · 播放中」计数 + 设置入口）
+│   │   ├── DiagnosticsPage.tsx     # 诊断页：音频从会话到端点的逐段体检（每次到访一次快照，不计时）
+│   │   ├── TitleBar.tsx            # 自定义标题栏（透明；只有最小化/最大化/关闭三个窗口控制——导航在侧栏）
+│   │   ├── shell/                  # 外壳件：Sidebar（侧栏导航，aar-rail 材料）+ AuroraSky（暗色地平线，亮色隐藏）
 │   │   ├── StartupWizard.tsx       # 启动全屏向导：全新安装四步；升级进 2.3.x 先问「是否继承设置」，旧版可能留下固定端点时再加一屏就地重置
 │   │   ├── ui/                     # Ring（同心圆，全项目一枚）/ ProcessIcon / Switch / UnderlineTabs /
 │   │                               #   SegmentedControl / Select（自研下拉，带 data-owns-escape）/ ScrubReadout /
@@ -198,7 +202,7 @@ AppAudioRouter/
   `lib/delay.ts` 只是把两枚延迟常量**转发**出去（数值仍在 `types.ts`）。主输出音量的上限**就是**源电平的中性值（同一枚 Rust 常量），两条轴不许当成一条改。
 
 **记忆与撤销**（[state.md](docs/agents/state.md)）
-- 撤销是一个快照不是栈；记忆跟着撤销走（重路由用原 `remember` 标志，`stopRoute` 清记忆）。
+- 撤销是一个快照不是栈；记忆跟着撤销走（重路由用原 `remember` 标志，撤到空的那一条清掉的是这次 apply 写下的记忆；普通的 `stopRoute` 不动记忆，只认领 `autoRestoreDecided` 挡自动恢复）。
 - 自动恢复「一个 pid 只试一次」的 Set **故意不按存活清理**；`restoreRememberedRoutes` 必须排在 `releaseStaleRoutes` 之后。
 
 **看板与前端**（[board-ui.md](docs/agents/board-ui.md)）
