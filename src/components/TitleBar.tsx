@@ -31,10 +31,12 @@ function WindowControl({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`grid h-7 w-[34px] place-items-center rounded-[7px] text-white/55 transition-colors ${
+      // Caption buttons read the theme's own muted ink — white over the night
+      // sky, dark over the paper — not a hardcoded white that paper swallows.
+      className={`grid h-7 w-[34px] place-items-center rounded-[7px] text-text-muted transition-colors ${
         danger
           ? 'hover:bg-[#c0392b] hover:text-white'
-          : 'hover:bg-white/[0.07] hover:text-text-primary'
+          : 'hover:bg-[var(--surface-hover)] hover:text-text-primary'
       }`}
     >
       <svg

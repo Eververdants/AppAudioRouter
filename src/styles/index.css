@@ -650,6 +650,31 @@ input[type='number']::-webkit-inner-spin-button {
   top: -200px;
   background: radial-gradient(closest-side, rgba(30, 92, 98, 0.32), transparent 72%);
 }
+/* The scroll hint for a row wider than the window: whatever the row's last
+   card holds dissolves into the page instead of stopping at a hard clip — the
+   same half-row-and-fade convention the board's panels follow, written as a
+   mask so it works over the paper and over the sky alike. */
+.aar-fade-x {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent);
+}
+
+/* ── The rail ────────────────────────────────────────────────────────────────
+   The window's one navigation column, written once so the two themes read as
+   one design: in the dark it is the same frosted milk the panels are, over the
+   sky it sits in front of; in the light the sky is hidden and the column
+   becomes a paper panel on the plane — a wash of surface, a hairline to the
+   work area, nothing to blur because there is nothing behind it. */
+.aar-rail {
+  border-right: 1px solid rgba(255, 255, 255, 0.055);
+  background-image: linear-gradient(180deg, rgba(4, 9, 11, 0.55), rgba(3, 7, 9, 0.78));
+  backdrop-filter: blur(24px);
+}
+:root:not(.dark) .aar-rail {
+  border-right-color: rgba(20, 20, 24, 0.08);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(251, 249, 244, 0.42));
+  backdrop-filter: none;
+}
+
 /* ── Glass ──────────────────────────────────────────────────────────────────
    Frosted milk glass, not crystal. The material is written down once so nobody
    tunes it by feel again:

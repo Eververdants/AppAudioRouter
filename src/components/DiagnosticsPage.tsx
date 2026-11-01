@@ -83,7 +83,7 @@ export function DiagnosticsPage() {
         </div>
         <div className="flex flex-none items-center gap-2.5">
           {worst !== undefined && (
-            <span className="flex h-[30px] items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.035] px-3.5 text-[11.5px] text-text-secondary">
+            <span className="flex h-[30px] items-center gap-2 rounded-full border border-line-strong bg-surface px-3.5 text-[11.5px] text-text-secondary">
               <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${STATE_DOT[worst]}`} />
               {t(`diag.state.${worst}`)}
             </span>
@@ -92,7 +92,7 @@ export function DiagnosticsPage() {
             type="button"
             onClick={() => void run()}
             disabled={busy}
-            className="pressable h-8 rounded-[10px] border border-white/[0.12] bg-white/[0.04] px-3.5 text-[11.5px] text-text-secondary outline-none hover:border-white/25 hover:bg-white/[0.08] hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
+            className="pressable h-8 rounded-[10px] border border-line-strong bg-surface px-3.5 text-[11.5px] text-text-secondary outline-none hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
           >
             {t('diag.recheck')}
           </button>
@@ -107,7 +107,7 @@ export function DiagnosticsPage() {
       )}
 
       {stages !== null && (
-        <ol className="mt-7 grid auto-cols-max grid-flow-col grid-rows-1 gap-0 overflow-x-auto pb-2">
+        <ol className="aar-fade-x mt-7 grid auto-cols-max grid-flow-col grid-rows-1 gap-0 overflow-x-auto pb-2">
           {stages.map((stage, i) => (
             <li
               key={stage.id}
@@ -118,11 +118,11 @@ export function DiagnosticsPage() {
                 <>
                   <span
                     aria-hidden="true"
-                    className="absolute -left-[26px] top-1/2 h-px w-[26px] bg-[linear-gradient(90deg,rgba(150,240,227,0.08),rgba(150,240,227,0.35))]"
+                    className="absolute -left-[26px] top-1/2 h-px w-[26px] bg-[linear-gradient(90deg,var(--accent-muted),var(--accent))]"
                   />
                   <span
                     aria-hidden="true"
-                    className="absolute -left-[3px] top-1/2 h-1 w-1 -translate-y-1/2 rounded-full bg-accent shadow-[0_0_8px_rgba(150,240,227,0.8)]"
+                    className="absolute -left-[3px] top-1/2 h-1 w-1 -translate-y-1/2 rounded-full bg-accent shadow-[0_0_8px_var(--accent-muted)]"
                   />
                 </>
               )}
