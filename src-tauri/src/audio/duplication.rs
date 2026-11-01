@@ -59,8 +59,10 @@
 //! This file is the module root; the code lives in the submodules below, one
 //! per seam the descriptions above already draw:
 //!
-//! - [`format`] — the capture format, how one sample of it is stored, and the two
-//!   walks that read or scale a chunk of bytes.
+//! - [`format`] — the capture format, how one sample of it is stored, and the
+//!   walk that reads a chunk of bytes.
+//! - [`chain`] — the ordered stages the audio passes through, and the ledger
+//!   of the latency they add.
 //! - [`metering`] — one program's running level estimate, and the units it is
 //!   published in.
 //! - [`mirror`] — one mirror device with its frame ring buffer.
@@ -141,6 +143,7 @@ const START_SETTLE_TIMEOUT: Duration = Duration::from_secs(5);
 
 mod activation;
 mod capture;
+mod chain;
 mod format;
 mod inventory;
 mod manager;
