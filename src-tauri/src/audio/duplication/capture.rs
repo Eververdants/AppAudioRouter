@@ -31,6 +31,7 @@ use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
 use crate::audio::AudioError;
 
 use super::activation::activate_process_loopback;
+use super::chain::capture_context;
 use super::manager::UnregisterOutcome;
 use super::metering::{measure_into, LevelTracker};
 use super::mirror::MirrorChannel;
@@ -306,14 +307,14 @@ fn open_gate_when_ready(shared: &Arc<EngineShared>, gate: &mut StartGate) {
     if gate.opened {
         return;
     }
-    let pre_roll = shared.latency_frames * shared.block_align;
+    let pre_roll = shared.latency_frames;
     let all_ready = shared.ready_count.load(Ordering::Relaxed) == shared.mirrors.len();
     let all_filled = all_ready
         && shared
             .mirrors
             .iter()
             .filter(|m| m.enabled.load(Ordering::Relaxed))
-            .all(|m| m.buffered_bytes() >= pre_roll);
+            .all(|m| m.buffered_frames(shared.channels) >= pre_roll);
     if all_filled || gate.opened_at.elapsed() >= PRE_ROLL_TIMEOUT {
         gate.opened = true;
         shared.go.store(true, Ordering::Relaxed);
@@ -356,6 +357,10 @@ fn capture_packets_inner(
     // published on a schedule. Owned here because this thread is its only
     // writer, and kept across packets because a level is a running measurement.
     let mut level = LevelTracker::default();
+    // The packet's samples, cleared and refilled per packet: the source chain
+    // and every ring push read this buffer, so a packet's conversion allocates
+    // nothing after the first one grew the vector to a packet's size.
+    let mut samples: Vec<f32> = Vec::new();
     loop {
         // SAFETY: valid event handle owned by this thread.
         let wait = unsafe { WaitForSingleObject(event, CAPTURE_WAIT_MS) };
@@ -401,19 +406,39 @@ fn capture_packets_inner(
                 return Err(com_err("GetBuffer(capture)", e));
             }
             if frames > 0 && flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 == 0 {
-                let bytes = frames as usize * shared.block_align;
+                let bytes = frames as usize * shared.capture_block_align();
                 // SAFETY: GetBuffer guarantees `bytes` writable bytes.
                 let chunk = unsafe { std::slice::from_raw_parts(data, bytes) };
-                // Measured before the push and outside the ring, and published
+                // Measured before the chain and outside the ring, and published
                 // in what the program produced (`measure_into`) rather than
                 // what any one device was handed after its own gains.
                 measure_into(&mut level, shared, chunk, frames);
+                // The packet arrives in the engine's capture format — the
+                // canonical float32 the engine asked for (see `format`) — and
+                // becomes the samples every ring holds, through the source
+                // chain (see `chain`): one trim owned by the programme, applied
+                // once, before any branch sees the audio.
+                samples.clear();
+                samples.extend(
+                    chunk
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .map(|raw| f32::from_le_bytes(*raw)),
+                );
+                {
+                    let mut chain = shared
+                        .capture_chain
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner());
+                    chain.process(&mut samples, frames as usize, &capture_context(shared));
+                }
                 // Timestamp first, then the push, then the wake: a mirror that
                 // runs on either of the last two must not conclude the source
                 // is quiet on the strength of the packet it is already holding.
                 note_audio(shared);
                 for mirror in &shared.mirrors {
-                    mirror.push(chunk, shared.block_align);
+                    mirror.push(&samples, shared.channels);
                     mirror.wake();
                 }
             }

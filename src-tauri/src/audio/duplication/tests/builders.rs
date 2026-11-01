@@ -1,21 +1,26 @@
 //! The three fixtures every topic file below builds on.
 //!
 //! [`channel`] is one mirror ring; [`engine`] is an [`EngineShared`] with
-//! `mirror_delays.len()` mirrors over a 48 kHz capture format and a 100 ms base
-//! pipeline, and [`engine_with_volumes`] is the same thing with the copies' shares
-//! and the program's session volume set. Everything a test needs to *observe* is a
-//! real engine field or a real group function, so these build state rather than
-//! fake it.
+//! `mirror_delays.len()` mirrors over a 48 kHz stereo capture format and a
+//! 100 ms base pipeline, and [`engine_with_volumes`] is the same thing with the
+//! copies' shares and the program's session volume set. Everything a test needs
+//! to *observe* is a real engine field or a real group function, so these build
+//! state rather than fake it.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+use crate::audio::duplication::chain::{branch_chain, source_chain, Chain};
 use crate::audio::duplication::format::SampleFormat;
 use crate::audio::duplication::mirror::MirrorChannel;
 use crate::audio::duplication::shared::EngineShared;
 use crate::audio::levels::SourceLevels;
+
+/// The channel count the [`engine`] fixture speaks: the stereo the canonical
+/// float32 capture format names.
+pub(super) const CHANNELS: usize = 2;
 
 pub(super) fn channel(capacity: usize) -> MirrorChannel {
     MirrorChannel {
@@ -25,6 +30,8 @@ pub(super) fn channel(capacity: usize) -> MirrorChannel {
         capacity,
         delay_ms: AtomicI32::new(0),
         volume_percent: AtomicU32::new(100),
+        chain_latency_frames: 0,
+        branch_chain: Mutex::new(Chain::default()),
         enabled: AtomicBool::new(true),
         wakeups: AtomicU64::new(0),
         stream_latency_ms: AtomicU32::new(0),
@@ -34,7 +41,7 @@ pub(super) fn channel(capacity: usize) -> MirrorChannel {
 
 /// Engine shared state with `mirror_delays.len()` mirrors and `primary_ms`
 /// on the natively played device, a 100 ms base latency and a 48 kHz
-/// capture format.
+/// stereo capture format.
 pub(super) fn engine(mirror_delays: &[i32], primary_ms: i32, sync: bool) -> EngineShared {
     EngineShared {
         pid: 1,
@@ -52,6 +59,8 @@ pub(super) fn engine(mirror_delays: &[i32], primary_ms: i32, sync: bool) -> Engi
                     capacity: 1_000_000,
                     delay_ms: AtomicI32::new(delay),
                     volume_percent: AtomicU32::new(100),
+                    chain_latency_frames: 0,
+                    branch_chain: Mutex::new(branch_chain(false)),
                     enabled: AtomicBool::new(true),
                     wakeups: AtomicU64::new(0),
                     stream_latency_ms: AtomicU32::new(0),
@@ -69,10 +78,12 @@ pub(super) fn engine(mirror_delays: &[i32], primary_ms: i32, sync: bool) -> Engi
         source_volume_percent: AtomicU32::new(100),
         levels: Arc::new(SourceLevels::new()),
         format: Vec::new(),
-        sample: SampleFormat::Unknown,
-        block_align: 8,
+        sample: SampleFormat::Float32,
+        channels: CHANNELS,
         sample_rate: 48_000,
         latency_frames: 4_800,
+        capture_chain_latency_frames: 0,
+        capture_chain: Mutex::new(source_chain()),
         trim_slack_frames: 960,
         sync_delays: AtomicBool::new(sync),
         go: AtomicBool::new(false),
@@ -103,6 +114,8 @@ pub(super) fn tap_engine() -> EngineShared {
     shared.mirrors.push(Arc::new(MirrorChannel {
         device_id: "cable-in".to_string(),
         feed_tap: true,
+        chain_latency_frames: 0,
+        branch_chain: Mutex::new(branch_chain(true)),
         ..channel(1_000_000)
     }));
     shared

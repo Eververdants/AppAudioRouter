@@ -26,6 +26,7 @@ use crate::audio::levels::SourceLevels;
 use crate::audio::sessions;
 use crate::audio::AudioError;
 
+use super::chain::Chain;
 use super::format::SampleFormat;
 use super::mirror::MirrorChannel;
 use super::mix::target_frames;
@@ -127,18 +128,34 @@ pub(super) struct EngineShared {
     /// its own program's level there and reads the others' from it, which is the
     /// only way one program's level can be compared with another's.
     pub(super) levels: Arc<SourceLevels>,
-    /// Raw bytes of the capture format (WAVEFORMATEX, possibly extensible).
+    /// Raw bytes of the capture format (WAVEFORMATEX, possibly extensible) —
+    /// what every mirror's render client is initialized with, so the endpoint
+    /// mixer converts to each device's own shape.
     pub(super) format: Vec<u8>,
-    /// How the capture format stores one sample, so volume can be applied to
-    /// the bytes on their way to a mirror.
+    /// How the capture format stores one sample. The canonical engine speaks
+    /// float32 (see `format`); a format the rewrite declined keeps its own
+    /// storage, whose samples the level walk reads but whose bytes the chain
+    /// never walks.
     pub(super) sample: SampleFormat,
-    /// Bytes per frame of the capture format.
-    pub(super) block_align: usize,
+    /// Samples per frame of the engine's format — its channel count. The ring
+    /// arithmetic is built on it (a frame of silence is this many zeros).
+    pub(super) channels: usize,
     /// Capture format's sample rate, for converting delay ms into frames.
     pub(super) sample_rate: u32,
     /// Frames every mirror keeps buffered (device buffer + ring) between the
     /// capture tap and playback, before any per-device delay compensation.
     pub(super) latency_frames: usize,
+    /// Frames of group delay the source chain adds (see `chain`), fixed for
+    /// the engine's life: the chain is built when the engine lands. The ledger
+    /// books it into every branch's target (see `target_frames`), so a future
+    /// stage with group delay moves the whole timeline, not one branch against
+    /// the others.
+    pub(super) capture_chain_latency_frames: usize,
+    /// The chain every captured packet is run through before it reaches the
+    /// rings (see `chain`), locked once per packet by the capture thread —
+    /// its only locker, so the lock is uncontended for as long as the engine
+    /// runs.
+    pub(super) capture_chain: Mutex<Chain>,
     /// Allowed drift past a mirror's target before frames get trimmed.
     pub(super) trim_slack_frames: usize,
     /// Whether per-device delay compensation is applied (see `delay_ms`).
@@ -173,6 +190,14 @@ impl EngineShared {
         self.mirrors
             .iter()
             .all(|m| !m.enabled.load(Ordering::Relaxed))
+    }
+
+    /// Bytes per frame the capture client delivers. The engine speaks its
+    /// canonical float32 — a format the rewrite (see `format`) could not
+    /// produce refuses the start — so this is the channel count times the
+    /// width of one f32.
+    pub(super) fn capture_block_align(&self) -> usize {
+        self.channels * 4
     }
 
     /// Write the program's session volume back to what it was before this

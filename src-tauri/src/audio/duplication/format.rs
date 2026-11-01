@@ -1,13 +1,13 @@
 //! The shape of the audio bytes: the capture format, what one sample of it is,
-//! and the two walks that read or scale a chunk of them.
+//! and the walk that reads a chunk of them.
 //!
 //! [`device_mix_format`] is where an engine's format comes from (and the
 //! calibration player speaks the system default's), [`SampleFormat`] decodes how
-//! one sample of it is stored, and [`measure_chunk`] / [`apply_gain`] are the
-//! only places that walk the buffer sample by sample. Both of those refuse to
-//! guess: a format the engine does not recognize is left out of the level
-//! estimate and untouched by a gain, rather than read as silence or mangled —
-//! see [`validate_mix_format`] for the other half of "a broken device format
+//! one sample of it is stored, and [`measure_chunk`] is the one place that walks
+//! the buffer sample by sample. It refuses to guess: a format the engine does
+//! not recognize is left out of the level estimate rather than read as silence —
+//! see [`canonical_float_format`] for how the engine comes to speak one shape,
+//! and [`validate_mix_format`] for the other half of "a broken device format
 //! never reaches the arithmetic".
 
 use windows::core::PCWSTR;
@@ -21,16 +21,19 @@ use crate::audio::AudioError;
 
 /// How one sample is stored in the shared capture format.
 ///
-/// Windows mix formats are float32 in practice, but a device may hand back
-/// extensible PCM, so the integer widths are handled as well. A format this
-/// engine does not understand leaves the audio untouched rather than mangled.
+/// The engine asks WASAPI for float32 delivery (see [`canonical_float_format`]),
+/// so an engine that started speaks float32; the other widths are what the walk
+/// can read if a device's raw format ever reaches it un-rewritten. A format
+/// this engine does not understand is left out of the level estimate rather
+/// than counted as silence.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SampleFormat {
     Float32,
     Float64,
     /// Signed little-endian integers, 2, 3 or 4 bytes wide.
     Int(usize),
-    /// Not scaled; per-device volume is skipped for the stream.
+    /// Not readable by this engine: the level walk leaves it out of the
+    /// estimate instead of counting it as quiet.
     Unknown,
 }
 
@@ -81,13 +84,6 @@ fn read_int_le(bytes: &[u8]) -> i32 {
     }
     let shift = 32 - 8 * bytes.len() as u32;
     ((raw << shift) as i32) >> shift
-}
-
-/// Write `value` as a little-endian signed integer of `bytes.len()` bytes.
-fn write_int_le(bytes: &mut [u8], value: i32) {
-    for (i, byte) in bytes.iter_mut().enumerate() {
-        *byte = ((value >> (8 * i)) & 0xFF) as u8;
-    }
 }
 
 /// Peak and mean square of one chunk of interleaved samples, both as fractions
@@ -143,57 +139,6 @@ pub(super) fn measure_chunk(bytes: &[u8], format: SampleFormat) -> Option<(f32, 
         return None;
     }
     Some(((sum_sq / count as f64) as f32, peak))
-}
-
-/// Scale every sample of `bytes` by `gain`, in place.
-///
-/// This runs on the capture-format bytes on their way into one mirror, and that
-/// format is exactly what the mirror's render client was initialized with, so
-/// the device receives the shape it expects. Only whole samples are scaled — a
-/// trailing partial sample, which an endpoint never produces, is left as it is.
-///
-/// Only *exact* unity is skipped. The shortcut was always about not walking the
-/// buffer when there is nothing to do, but testing `>= 1.0` also discarded
-/// amplification silently, which a per-program level needs. Integer formats
-/// saturate at full scale because they cannot represent more; a float format is
-/// allowed to carry values past full scale rather than being clipped here,
-/// because the level that produced such a gain was bounded by that program's
-/// own measured peak (see the level alignment), and a hand-set value is the
-/// user's own call.
-pub(super) fn apply_gain(bytes: &mut [u8], format: SampleFormat, gain: f32) {
-    if gain == 1.0 {
-        return;
-    }
-    match format {
-        SampleFormat::Float32 => {
-            for sample in bytes.as_chunks_mut::<4>().0 {
-                let value = f32::from_le_bytes([sample[0], sample[1], sample[2], sample[3]]) * gain;
-                sample.copy_from_slice(&value.to_le_bytes());
-            }
-        }
-        SampleFormat::Float64 => {
-            for sample in bytes.as_chunks_mut::<8>().0 {
-                let mut raw = [0u8; 8];
-                raw.copy_from_slice(sample);
-                let value = f64::from_le_bytes(raw) * gain as f64;
-                sample.copy_from_slice(&value.to_le_bytes());
-            }
-        }
-        SampleFormat::Int(width @ 2..=4) => {
-            let max = match width {
-                2 => i16::MAX as f32,
-                3 => 8_388_607.0,
-                _ => i32::MAX as f32,
-            };
-            for sample in bytes.chunks_exact_mut(width) {
-                let scaled = (read_int_le(sample) as f32 * gain)
-                    .round()
-                    .clamp(-max - 1.0, max);
-                write_int_le(sample, scaled as i32);
-            }
-        }
-        _ => {}
-    }
 }
 
 /// Copy the default render device's mix format.

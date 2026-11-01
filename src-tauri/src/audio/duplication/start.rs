@@ -24,6 +24,7 @@ use crate::audio::AudioError;
 use crate::config::DELAY_MAX_MS;
 
 use super::capture::capture_main;
+use super::chain;
 use super::format::{
     canonical_float_format, default_mix_format, device_mix_format, validate_mix_format,
     SampleFormat,
@@ -103,7 +104,7 @@ impl DuplicationManager {
         // moments between the endpoint write and this read) still starts the
         // route on the system default's format: copies that play beat copies
         // that do not, and the failure is in the log.
-        let (mut format, mut block_align, sample_rate) = if mirror_device_ids.is_empty() {
+        let (format, block_align, sample_rate) = if mirror_device_ids.is_empty() {
             default_mix_format()?
         } else {
             match device_mix_format(primary_device_id) {
@@ -122,21 +123,38 @@ impl DuplicationManager {
         // samples some other way is rewritten into the canonical float shape at
         // the same rate and channel count: WASAPI converts once, at the tap,
         // and every copy and the level walk read the same canonical bytes. A
-        // format the rewrite declines keeps the bytes it read, and with them
-        // the byte-format paths those bytes demand.
-        if let Some((rewritten, rewritten_align)) = canonical_float_format(&format, sample_rate) {
-            format = rewritten;
-            block_align = rewritten_align;
-        }
+        // format the rewrite declines is refused outright — a capture the
+        // engine cannot read as audio could still play, but its copies would
+        // run with no level, no share and no chain, which is a route that says
+        // more than it does.
+        let (format, block_align) = match canonical_float_format(&format, sample_rate) {
+            Some(canonical) => canonical,
+            None => {
+                return Err(AudioError::Api(
+                    "the capture format does not name a channel count; \
+                     the engine refuses a format it cannot read"
+                        .to_string(),
+                ));
+            }
+        };
         let sample = SampleFormat::parse(&format);
+        // The canonical format is float32, so one sample is four bytes and a
+        // frame is this many samples — the number every ring arithmetic below
+        // counts in.
+        let channels = block_align / 4;
+        // The chains are built before the engine exists — they are plain values
+        // at this point (their stages read their live numbers per block, see
+        // `chain`) — and their depths go into the ledger the same construction
+        // reads, so the accounting and the chains cannot disagree.
+        let source_chain = chain::source_chain();
+        let capture_chain_latency = source_chain.latency_frames();
         // Ring must hold the worst case pipeline a configuration can ask for:
         // the base latency plus the largest spread between the earliest and the
         // latest device, which two opposite extremes of the hard bound can
-        // produce.
+        // produce, plus the depth the chains add on top.
         let ring_capacity = sample_rate as usize
             * (LATENCY_TARGET_MS + 2 * DELAY_MAX_MS as usize + TRIM_SLACK_MS + RING_HEADROOM_MS)
-            / 1000
-            * block_align;
+            / 1000;
         // A feed tap rides the same ring, wake and park machinery as a device
         // copy, because it is one: the programme's audio written into another
         // endpoint. What it is *not* is a device of this route — it has no
@@ -148,6 +166,8 @@ impl DuplicationManager {
             .map(|device_id| (device_id, false))
             .chain(taps.into_iter().map(|device_id| (device_id, true)))
             .map(|(device_id, feed_tap)| {
+                let branch_chain = chain::branch_chain(feed_tap);
+                let chain_latency = branch_chain.latency_frames();
                 Arc::new(MirrorChannel {
                     delay_ms: AtomicI32::new(if feed_tap {
                         0
@@ -160,9 +180,11 @@ impl DuplicationManager {
                         self.volumes.get(&device_id)
                     }),
                     feed_tap,
+                    chain_latency_frames: chain_latency,
+                    branch_chain: Mutex::new(branch_chain),
                     device_id,
                     ring: Mutex::new(VecDeque::new()),
-                    capacity: ring_capacity,
+                    capacity: (ring_capacity + capture_chain_latency + chain_latency) * channels,
                     enabled: AtomicBool::new(true),
                     wakeups: AtomicU64::new(0),
                     stream_latency_ms: AtomicU32::new(0),
@@ -194,9 +216,11 @@ impl DuplicationManager {
             levels: self.levels.clone(),
             format,
             sample,
-            block_align,
+            channels,
             sample_rate,
             latency_frames: sample_rate as usize * LATENCY_TARGET_MS / 1000,
+            capture_chain_latency_frames: capture_chain_latency,
+            capture_chain: Mutex::new(source_chain),
             trim_slack_frames: sample_rate as usize * TRIM_SLACK_MS / 1000,
             sync_delays: AtomicBool::new(self.delay_sync.load(Ordering::Relaxed)),
             go: AtomicBool::new(false),

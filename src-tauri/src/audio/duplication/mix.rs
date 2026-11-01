@@ -9,8 +9,8 @@
 //! loudness stays the one lever that moves the primary path alone.
 //!
 //! A feed tap is in none of it: it is a wire into another program, not somewhere a
-//! person listens, so it carries no share, no delay, only the base pipeline, and it
-//! never appears in [`total_latency_ms`]’s route report.
+//! person listens, so it carries no share, no delay, only the base pipeline and
+//! the source chain, and it never appears in [`total_latency_ms`]’s route report.
 
 use std::sync::atomic::Ordering;
 
@@ -111,24 +111,52 @@ pub(super) fn source_gain(shared: &EngineShared) -> f32 {
 }
 
 /// Frames this mirror keeps buffered between the capture tap and playback: the
-/// base latency plus how far its own delay sits above the earliest device in
-/// the group. All mirrors holding their own target means they all play the same
+/// base pipeline plus how far its own delay sits above the earliest device in
+/// the group, plus the chain alignment the group's deepest branch chain asks
+/// for. All mirrors holding their own target means they all play the same
 /// capture position at the same time, offset by exactly the delays that were
 /// configured for them.
+///
+/// The chain-alignment term is not part of the delay feature and does not wait
+/// for its switch: a branch whose chain holds more frames than another's would
+/// play earlier by the difference, which is exactly the drift between devices
+/// the delay compensation exists to close. Every branch is buffered up to the
+/// deepest chain of the group (the branch with the deepest chain needs no
+/// extra buffering; everyone else holds the difference as silence-ahead, the
+/// same way a delay is realized).
 pub(super) fn target_frames(shared: &EngineShared, mirror: &MirrorChannel) -> usize {
     // The feed tap is not part of the device group: it is held only by the base
-    // pipeline, so the other programme records the programme's audio with the
-    // engine's own latency and none of the alignment this route's devices asked
-    // for. Its delay field is neutral by construction (see `start`).
+    // pipeline and the source chain, so the other programme records the
+    // programme's audio with the engine's own latency and none of the alignment
+    // this route's devices asked for. Its delay field is neutral by
+    // construction (see `start`).
     if mirror.feed_tap {
-        return shared.latency_frames;
+        return shared.latency_frames + shared.capture_chain_latency_frames;
     }
+    let aligned = shared.latency_frames
+        + shared.capture_chain_latency_frames
+        + group_max_chain_latency(shared).saturating_sub(mirror.chain_latency_frames);
     if !shared.sync_delays.load(Ordering::Relaxed) {
-        return shared.latency_frames;
+        return aligned;
     }
     let offset_ms = mirror.delay_ms.load(Ordering::Relaxed) - group_min_delay_ms(shared);
     let offset_frames = shared.sample_rate as usize * offset_ms.max(0) as usize / 1000;
-    shared.latency_frames + offset_frames
+    aligned + offset_frames
+}
+
+/// The deepest branch chain of the group, in frames.
+///
+/// Only mirrors that are still in service count, exactly as for the delay and
+/// loudness references: a mirror that failed is not playing, so its chain
+/// cannot anchor the timeline.
+pub(super) fn group_max_chain_latency(shared: &EngineShared) -> usize {
+    shared
+        .mirrors
+        .iter()
+        .filter(|m| !m.feed_tap && m.enabled.load(Ordering::Relaxed))
+        .map(|m| m.chain_latency_frames)
+        .max()
+        .unwrap_or(0)
 }
 
 /// The software-side latency `mirror` is playing at, in milliseconds: the

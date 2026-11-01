@@ -4,8 +4,8 @@
 //! over to [`pump_render`], which is the only place this engine touches a device
 //! buffer: settle the backlog on its target *before* handing frames over (a
 //! shortfall is made up with silence placed *ahead* of the audio, which is what a
-//! delay means), then write the next period with the three gains multiplied —
-//! source level × device share × session compensation.
+//! delay means), run the branch chain (see `chain` — today the device's share of
+//! the group's loudness) over the frames, then write the next period.
 //!
 //! [`park_mirror`] is the idle rule: a mirror whose source went quiet is `Stop`ped
 //! rather than written at with silence forever, and it may only park once the idle
@@ -13,6 +13,7 @@
 //! silence. Both waits are thread parks with a backstop, never a poll.
 
 use std::sync::atomic::Ordering;
+use std::sync::Arc;
 
 use tauri::AppHandle;
 use windows::Win32::Foundation::WAIT_TIMEOUT;
@@ -21,17 +22,17 @@ use windows::Win32::System::Threading::WaitForSingleObject;
 
 use crate::audio::AudioError;
 
-use super::format::apply_gain;
+use super::chain::render_context;
 use super::mirror::MirrorChannel;
-use super::mix::{session_compensation, source_gain, target_frames, volume_gain};
+use super::mix::target_frames;
 use super::render::{fail_mirror, RenderSession};
 use super::shared::{mirror_quiet, source_quiet, EngineShared};
 use super::{GATE_POLL, PARK_POLL, RENDER_WAIT_MS};
 
 /// Wait for the synchronized-start gate, then run the render loop.
 pub(super) fn render_run(
-    shared: &EngineShared,
-    mirror: &MirrorChannel,
+    shared: &Arc<EngineShared>,
+    mirror: &Arc<MirrorChannel>,
     session: RenderSession,
     app: &AppHandle,
 ) {
@@ -88,16 +89,17 @@ pub(super) fn render_run(
 /// briefly writes silence instead. Hardware latency (e.g. a Bluetooth codec's
 /// buffer) adds on top of this and is outside software control.
 fn pump_render(
-    shared: &EngineShared,
-    mirror: &MirrorChannel,
+    shared: &Arc<EngineShared>,
+    mirror: &Arc<MirrorChannel>,
     session: &RenderSession,
 ) -> Result<(), AudioError> {
     let com_err =
         |what: &str, e: windows::core::Error| AudioError::Api(format!("{what} failed: {e}"));
-    // Reused across cycles so the render thread allocates nothing per period;
-    // local to this thread and cleared on every pop, so a park in between
-    // cannot carry stale frames into the next device buffer.
-    let mut chunk: Vec<u8> = Vec::new();
+    // The chain this branch runs its frames through, built when the engine
+    // landed (see `chain`): topology is fixed for the engine's life, so the
+    // lock is this thread's alone and never contended. Locked once per cycle,
+    // never held across a wait.
+    let mut chunk: Vec<f32> = Vec::new();
     loop {
         // SAFETY: valid event handle owned by this thread.
         let wait = unsafe { WaitForSingleObject(session.event, RENDER_WAIT_MS) };
@@ -109,7 +111,7 @@ fn pump_render(
         // is the only way to stop it signalling this thread every period. The
         // pipeline is empty, so the device is playing the silence that was
         // written into it, and stopping is silent too.
-        if mirror.buffered_bytes() == 0 && mirror_quiet(shared, mirror) {
+        if mirror.buffered_frames(shared.channels) == 0 && mirror_quiet(shared, mirror) {
             park_mirror(shared, mirror, session)?;
             if shared.shutdown.load(Ordering::Relaxed) {
                 return Ok(());
@@ -134,18 +136,18 @@ fn pump_render(
         // audio, which is what a delay means. Correcting afterwards would play
         // the audio early and the silence late, so a raised delay (or an
         // under-filled pre-roll) would not take effect until the next buffer.
-        let total = padding + mirror.buffered_bytes() / shared.block_align;
+        let total = padding + mirror.buffered_frames(shared.channels);
         if total > target + shared.trim_slack_frames {
             // Writes are capped at the target, so padding never exceeds it and
             // the excess always fits inside the ring.
-            mirror.drop_oldest(total - target, shared.block_align);
+            mirror.drop_oldest(total - target, shared.channels);
         } else if total < target {
-            mirror.prepend_silence(target - total, shared.block_align);
+            mirror.prepend_silence(target - total, shared.channels);
         }
         let free = session.buffer_frames.saturating_sub(padding);
         let allowed = target.saturating_sub(padding).min(free);
         if allowed > 0 {
-            mirror.pop(allowed, shared.block_align, &mut chunk);
+            mirror.pop(allowed, shared.channels, &mut chunk);
             if chunk.is_empty() {
                 // The pipeline ran dry (fast clock or a silent source); keep
                 // the engine fed with silence until data returns. This must run
@@ -165,33 +167,39 @@ fn pump_render(
                         .map_err(|e| com_err("ReleaseBuffer(render)", e))?;
                 }
             } else {
-                // All three gains are applied here, the one place where the
-                // app's audio is in our hands: the chunk is in the capture
-                // format, which is also what this mirror's render client was
-                // initialized with, so the device gets the shape it expects.
-                // The program's own level is a property of the source, the
-                // device's share is a property of where this copy is going,
-                // and the session compensation undoes the session volume the
-                // capture has already been through — so they multiply.
-                apply_gain(
-                    &mut chunk,
-                    shared.sample,
-                    source_gain(shared)
-                        * volume_gain(shared, mirror)
-                        * session_compensation(shared),
-                );
-                let frames = (chunk.len() / shared.block_align) as u32;
-                // SAFETY: copy of exactly frames * block_align bytes into the
-                // buffer returned by GetBuffer.
+                // The branch chain is the one place where the app's audio is in
+                // this branch's hands: the chunk is in the engine's canonical
+                // samples, and what the chain leaves is written straight into
+                // the device buffer, whose client was initialized with the same
+                // format — the endpoint mixer converts to the device's own
+                // shape. The program's own level and the session compensation
+                // were applied once at the capture (the source chain), so what
+                // a branch applies here is its own share alone.
+                let frames = chunk.len() / shared.channels;
+                {
+                    let mut chain = mirror
+                        .branch_chain
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner());
+                    chain.process(&mut chunk, frames, &render_context(shared, mirror));
+                }
+                // SAFETY: copy of exactly frames * channels samples into the
+                // buffer returned by GetBuffer, which holds the format the
+                // render client was initialized with — the engine's canonical
+                // float32. write_unaligned makes no promise about the buffer's
+                // alignment beyond what a byte buffer guarantees.
                 unsafe {
                     let dst = session
                         .render
-                        .GetBuffer(frames)
+                        .GetBuffer(frames as u32)
                         .map_err(|e| com_err("GetBuffer(render)", e))?;
-                    std::ptr::copy_nonoverlapping(chunk.as_ptr(), dst, chunk.len());
+                    let dst = dst.cast::<f32>();
+                    for (index, sample) in chunk.iter().enumerate() {
+                        dst.add(index).write_unaligned(*sample);
+                    }
                     session
                         .render
-                        .ReleaseBuffer(frames, 0)
+                        .ReleaseBuffer(frames as u32, 0)
                         .map_err(|e| com_err("ReleaseBuffer(render)", e))?;
                 }
             }
@@ -234,7 +242,7 @@ fn park_mirror(
         if shared.shutdown.load(Ordering::Relaxed) {
             return Ok(());
         }
-        if mirror.buffered_bytes() > 0 || !source_quiet(shared) {
+        if mirror.buffered_frames(shared.channels) > 0 || !source_quiet(shared) {
             break;
         }
     }

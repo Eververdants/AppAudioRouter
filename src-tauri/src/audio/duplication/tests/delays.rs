@@ -2,16 +2,16 @@
 //! every mirror holds the difference above it, and a feed tap is in the group for
 //! none of that.
 
-use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
+use crate::audio::duplication::chain::branch_chain;
 use crate::audio::duplication::mirror::MirrorChannel;
 use crate::audio::duplication::mix::{
     group_max_volume, group_min_delay_ms, target_frames, volume_gain,
 };
 
-use super::builders::engine;
+use super::builders::{channel, engine};
 
 #[test]
 fn a_delay_is_measured_against_the_app_audio() {
@@ -82,14 +82,8 @@ fn a_feed_tap_is_not_part_of_the_device_group() {
     let tap = Arc::new(MirrorChannel {
         device_id: "carrier".to_string(),
         feed_tap: true,
-        ring: Mutex::new(VecDeque::new()),
-        capacity: 1_000_000,
-        delay_ms: AtomicI32::new(0),
-        volume_percent: AtomicU32::new(100),
-        enabled: AtomicBool::new(true),
-        wakeups: AtomicU64::new(0),
-        stream_latency_ms: AtomicU32::new(0),
-        worker: Mutex::new(None),
+        branch_chain: Mutex::new(branch_chain(true)),
+        ..channel(1_000_000)
     });
     shared.mirrors.push(Arc::clone(&tap));
 

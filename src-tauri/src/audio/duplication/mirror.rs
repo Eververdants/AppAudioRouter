@@ -2,8 +2,9 @@
 //!
 //! [`MirrorChannel`] is the whole boundary between the capture thread (the only
 //! writer, see [`super::capture`]) and the render thread that owns this device
-//! (the only reader, see [`super::pump`]): raw capture-format bytes, always whole
-//! frames, capped so a slow-to-open endpoint cannot hoard stale audio.
+//! (the only reader, see [`super::pump`]): the engine's canonical `f32` samples
+//! (see `format`), always whole frames, capped so a slow-to-open endpoint cannot
+//! hoard stale audio.
 //!
 //! Everything else on the channel is a knob or a wake: the delay and the share
 //! are live-adjustable atomics the manager pushes to, `enabled` is how a failed
@@ -15,6 +16,8 @@ use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::thread::Thread;
 
+use super::chain::Chain;
+
 /// One mirror device with its frame ring buffer.
 pub(super) struct MirrorChannel {
     pub(super) device_id: String,
@@ -24,9 +27,10 @@ pub(super) struct MirrorChannel {
     /// wire into another programme, not somewhere a person is listening, so no
     /// group arithmetic may include it and no route report may name it.
     pub(super) feed_tap: bool,
-    /// Raw capture-format bytes, always a whole number of frames.
-    pub(super) ring: Mutex<VecDeque<u8>>,
-    /// Ring capacity in bytes (base latency + max delay + margin).
+    /// The engine's canonical samples, always a whole number of frames.
+    pub(super) ring: Mutex<VecDeque<f32>>,
+    /// Ring capacity in samples (base latency + max delay + margin, at the
+    /// engine's channel count).
     pub(super) capacity: usize,
     /// Extra software delay for this mirror in milliseconds, measured against
     /// the app's audio as captured — the same unit for every device, with no
@@ -40,6 +44,16 @@ pub(super) struct MirrorChannel {
     /// app produced it; only attenuation is realizable, which is why the
     /// loudest device of the group is the reference. Live-adjustable.
     pub(super) volume_percent: AtomicU32,
+    /// Frames of group delay this mirror's branch chain adds (see `chain`),
+    /// fixed for the engine's life: the chain is built when the engine lands
+    /// and carries no stages that could change it at run time. The ledger (see
+    /// `target_frames`) buffers every branch up to the deepest chain of the
+    /// group so branches stay on one timeline.
+    pub(super) chain_latency_frames: usize,
+    /// The chain this branch's render thread runs its frames through (see
+    /// `chain`), locked once per render cycle by that thread — its only
+    /// locker, so the lock is uncontended for as long as the engine runs.
+    pub(super) branch_chain: Mutex<Chain>,
     /// Cleared when the device fails to open or errors out; pushes and pops
     /// become no-ops so the remaining mirrors keep playing.
     pub(super) enabled: AtomicBool,
@@ -63,16 +77,16 @@ pub(super) struct MirrorChannel {
 }
 
 impl MirrorChannel {
-    /// Current buffered amount in bytes.
-    pub(super) fn buffered_bytes(&self) -> usize {
-        self.ring.lock().unwrap_or_else(|e| e.into_inner()).len()
+    /// Current buffered amount in frames.
+    pub(super) fn buffered_frames(&self, channels: usize) -> usize {
+        self.ring.lock().unwrap_or_else(|e| e.into_inner()).len() / channels
     }
 
     /// Drop the oldest `frames` frames. The ring always holds whole frames,
     /// so the remainder stays frame-aligned.
-    pub(super) fn drop_oldest(&self, frames: usize, block_align: usize) {
+    pub(super) fn drop_oldest(&self, frames: usize, channels: usize) {
         let mut ring = self.ring.lock().unwrap_or_else(|e| e.into_inner());
-        let drop = (frames * block_align).min(ring.len());
+        let drop = (frames * channels).min(ring.len());
         ring.drain(..drop);
     }
 
@@ -82,35 +96,35 @@ impl MirrorChannel {
     /// or latency sync was enabled — so the larger target takes effect
     /// immediately instead of being silently unreachable (a full device buffer
     /// plus real-time capture inflow never fills the gap on its own).
-    pub(super) fn prepend_silence(&self, frames: usize, block_align: usize) {
+    pub(super) fn prepend_silence(&self, frames: usize, channels: usize) {
         if frames == 0 || !self.enabled.load(Ordering::Relaxed) {
             return;
         }
         let mut ring = self.ring.lock().unwrap_or_else(|e| e.into_inner());
         let headroom = self.capacity.saturating_sub(ring.len());
-        let bytes = (frames * block_align).min(headroom - headroom % block_align);
-        if bytes == 0 {
+        let samples = (frames * channels).min(headroom - headroom % channels);
+        if samples == 0 {
             return;
         }
         // Resize with zeros appended, then rotate them to the front: one
-        // allocation instead of a per-byte push_front.
+        // allocation instead of a per-sample push_front.
         let old_len = ring.len();
-        ring.resize(old_len + bytes, 0);
-        ring.rotate_right(bytes);
+        ring.resize(old_len + samples, 0.0);
+        ring.rotate_right(samples);
     }
 
     /// Enqueue one capture chunk, capping the ring (whole frames only) so a
     /// slow-to-open device cannot accumulate unbounded stale audio before the
     /// synchronized start; the render side trims toward the latency target.
-    pub(super) fn push(&self, chunk: &[u8], block_align: usize) {
+    pub(super) fn push(&self, chunk: &[f32], channels: usize) {
         if !self.enabled.load(Ordering::Relaxed) {
             return;
         }
         let mut ring = self.ring.lock().unwrap_or_else(|e| e.into_inner());
-        ring.extend(chunk);
+        ring.extend(chunk.iter().copied());
         let excess = ring.len().saturating_sub(self.capacity);
         if excess > 0 {
-            let aligned = excess - excess % block_align;
+            let aligned = excess - excess % channels;
             ring.drain(..aligned);
         }
     }
@@ -133,14 +147,14 @@ impl MirrorChannel {
     /// `out`, the render thread's own scratch buffer — the cycle runs about a
     /// hundred times a second, and a fresh allocation each time is one the
     /// audio thread does not need to make.
-    pub(super) fn pop(&self, max_frames: usize, block_align: usize, out: &mut Vec<u8>) {
+    pub(super) fn pop(&self, max_frames: usize, channels: usize, out: &mut Vec<f32>) {
         out.clear();
         if max_frames == 0 || !self.enabled.load(Ordering::Relaxed) {
             return;
         }
         let mut ring = self.ring.lock().unwrap_or_else(|e| e.into_inner());
-        let take = ring.len().min(max_frames * block_align);
-        let aligned = take - take % block_align;
+        let take = ring.len().min(max_frames * channels);
+        let aligned = take - take % channels;
         out.extend(ring.drain(..aligned));
     }
 }
