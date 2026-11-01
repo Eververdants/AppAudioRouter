@@ -299,8 +299,7 @@
     "minimize": "Minimize",
     "maximize": "Maximize",
     "restore": "Restore",
-    "close": "Close",
-    "status": "{{n}} routed · {{m}} playing"
+    "close": "Close"
   },
   "tray": {
     "show": "Show / hide App Audio Router",
