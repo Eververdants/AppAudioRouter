@@ -12,8 +12,15 @@
 //!
 //! The tap uses `ActivateAudioInterfaceAsync` with
 //! `AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK` (Windows 10 build 20348+).
-//! Capture and mirror devices may run different mix formats: both sides
-//! initialize with `AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM` and
+//! The shared capture format an engine speaks is the route primary's mix
+//! format — that is what Windows converts the programme's output to for its
+//! per-app assignment, so asking for anything else would fold a 96 kHz /
+//! multi-channel route down at the tap (a tap-only engine's programme is
+//! routed nowhere in particular and speaks the system default's format) —
+//! rewritten, when it is not float32 already, into the canonical float shape
+//! at the same rate and channel count. Capture and mirror devices may still
+//! run different mix formats: both sides initialize with
+//! `AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM` and
 //! `AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY`, so WASAPI converts between the
 //! shared capture format and each device's engine format. No virtual-audio
 //! driver is involved, which keeps the project free of third-party executables.

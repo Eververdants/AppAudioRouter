@@ -24,7 +24,10 @@ use crate::audio::AudioError;
 use crate::config::DELAY_MAX_MS;
 
 use super::capture::capture_main;
-use super::format::{default_mix_format, validate_mix_format, SampleFormat};
+use super::format::{
+    canonical_float_format, default_mix_format, device_mix_format, validate_mix_format,
+    SampleFormat,
+};
 use super::manager::UnregisterOutcome;
 use super::mirror::MirrorChannel;
 use super::shared::{retire_engine, EngineShared};
@@ -88,8 +91,43 @@ impl DuplicationManager {
             return Ok(0);
         }
 
-        let (format, block_align, sample_rate) = default_mix_format()?;
+        // The engine speaks the format of the endpoint the programme is routed
+        // to. With device copies that is the primary: Windows converts the
+        // programme's output to *its* mix format for the per-app assignment,
+        // and the loopback tap delivers what that engine produced — asking for
+        // the system default's format instead would have Windows convert again
+        // at the tap, folding a 96 kHz / multi-channel route down before any
+        // copy could see it. A tap-only engine's programme is routed nowhere in
+        // particular, so the system default is what it is actually playing at.
+        // A primary that refuses its own format read (a device gone in the
+        // moments between the endpoint write and this read) still starts the
+        // route on the system default's format: copies that play beat copies
+        // that do not, and the failure is in the log.
+        let (mut format, mut block_align, sample_rate) = if mirror_device_ids.is_empty() {
+            default_mix_format()?
+        } else {
+            match device_mix_format(primary_device_id) {
+                Ok(read) => read,
+                Err(e) => {
+                    warn!(
+                        "reading the primary device's mix format failed ({e}); \
+                         the engine falls back to the system default's"
+                    );
+                    default_mix_format()?
+                }
+            }
+        };
         validate_mix_format(block_align, sample_rate)?;
+        // The chain stages walk f32 samples, so a format that stores its
+        // samples some other way is rewritten into the canonical float shape at
+        // the same rate and channel count: WASAPI converts once, at the tap,
+        // and every copy and the level walk read the same canonical bytes. A
+        // format the rewrite declines keeps the bytes it read, and with them
+        // the byte-format paths those bytes demand.
+        if let Some((rewritten, rewritten_align)) = canonical_float_format(&format, sample_rate) {
+            format = rewritten;
+            block_align = rewritten_align;
+        }
         let sample = SampleFormat::parse(&format);
         // Ring must hold the worst case pipeline a configuration can ask for:
         // the base latency plus the largest spread between the earliest and the
