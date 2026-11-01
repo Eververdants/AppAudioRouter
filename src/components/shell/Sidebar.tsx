@@ -136,10 +136,11 @@ export function Sidebar({
               aria-current={active ? 'page' : undefined}
               // The selected row is neutral glass, not accent: the reference
               // reserves mint for the things that are alive (the mark, the orb,
-              // the spectrum), and "where am I" is not one of them. The fills
-              // read the surface tokens, so the row is a white wash on the
-              // milk in the dark and a lifted paper row on the plane in the
-              // light.
+              // the spectrum), and "where am I" is not one of them. One white
+              // wash serves both materials — a highlight on the milk in the
+              // dark, a faint lift on the paper in the light — with the
+              // hairline and the shadow doing the rest; only the hover reads
+              // a surface token.
               className={`relative flex h-[38px] items-center gap-3 rounded-[10px] px-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50 ${
                 active
                   ? 'border border-line-strong bg-white/[0.075] text-text-primary shadow-[0_10px_24px_-18px_rgba(0,0,0,0.8)]'
