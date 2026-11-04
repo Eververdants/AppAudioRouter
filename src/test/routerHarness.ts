@@ -216,11 +216,33 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
         return backend.windowApps;
       case 'set_feed_target': {
         // A feed is delivered by the engine's tap into the carrier, so a device
-        // route alongside it changes nothing: the only thing that can stop a
-        // delivery is a carrier that is not configured.
+        // route alongside it changes nothing: the only things that can stop a
+        // delivery are a rule that would close a loop — refused before it is
+        // written, same graph walk and same words as `commands/feeds.rs` — and
+        // a carrier that is not configured.
+        const sourceExe = args.sourceExe as string;
+        const targetExe = args.targetExe as string;
+        const closesCycle = (): boolean => {
+          const stack = [targetExe.toLowerCase()];
+          const seen = new Set<string>();
+          while (stack.length > 0) {
+            const current = stack.pop() as string;
+            if (current === sourceExe.toLowerCase()) return true;
+            if (seen.has(current)) continue;
+            seen.add(current);
+            for (const [s2, t] of backend.feeds) {
+              if (s2.toLowerCase() === current) stack.push(t.toLowerCase());
+            }
+          }
+          return false;
+        };
+        if (closesCycle()) {
+          throw new Error(
+            `this feed would loop: ${targetExe} already sends, directly or through other ` +
+              `programs, back to ${sourceExe}`,
+          );
+        }
         const answer = (): FeedOutcome => {
-          const sourceExe = args.sourceExe as string;
-          const targetExe = args.targetExe as string;
           if (!backend.feeds.some(([s2, t]) => s2 === sourceExe && t === targetExe)) {
             backend.feeds = [...backend.feeds, [sourceExe, targetExe]];
           }

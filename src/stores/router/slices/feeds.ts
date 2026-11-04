@@ -13,6 +13,13 @@ import type { FeedsActions, GetRouterState, SetRouterState } from '../types';
  *  untouched — and both ends are keyed by executable. Landing goes through
  *  `addFeed` / `removeFeed`, which is also the only way the hub's apply writes a
  *  feed; the picker edits the plan, never this. */
+/** The loop refusal's stable first words (`commands/feeds.rs`, before any name
+ *  is interpolated). The refusal is the one feed error with a sentence of its
+ *  own in the interface language — the raw line stays the detail, the bridge
+ *  copies the sentence — so the headline can name both ends instead of
+ *  relaying an English clause. */
+const FEED_LOOP_PREFIX = 'this feed would loop';
+
 export function createFeedsSlice(set: SetRouterState, get: GetRouterState): FeedsActions {
   return {
     loadFeeds: async () => {
@@ -171,9 +178,18 @@ export function createFeedsSlice(set: SetRouterState, get: GetRouterState): Feed
             ),
           };
         });
-        get().raiseError(i18next.t('log.feedSetFailed', { error: String(e) }), {
-          detail: String(e),
-        });
+        // A loop refusal names its own reason: the headline says which two
+        // programs would chase each other, the backend's line stays the detail.
+        // Every other refusal keeps the generic headline + raw error shape.
+        const raw = String(e);
+        if (raw.startsWith(FEED_LOOP_PREFIX)) {
+          get().raiseError(
+            i18next.t('log.feedSetLoop', { source: source.exe_name, target: target.exe_name }),
+            { detail: raw },
+          );
+        } else {
+          get().raiseError(i18next.t('log.feedSetFailed', { error: raw }), { detail: raw });
+        }
       }
     },
 

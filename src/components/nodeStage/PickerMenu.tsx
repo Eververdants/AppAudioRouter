@@ -151,6 +151,12 @@ export function AddDestinationPicker({
               ))}
             </PickerSection>
             <PickerSection label={t('stage.pickFeed')} section="feed">
+              {/* What a feed does to the target, said where the target is
+                        picked: replaced, not mixed into — the wording the
+                        settings section and the row titles carry too. */}
+              <p className="px-2.5 pb-1 text-[11px] leading-snug text-text-muted">
+                {t('stage.pickFeedHint')}
+              </p>
               {/* The way to any running app, not only the ones already
                         making sound: typing narrows both tiers at once, and an
                         empty query is the list the menu always opened with.

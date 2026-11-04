@@ -115,6 +115,27 @@ describe('feeds', () => {
     expect(state().rememberedFeeds).toEqual([]);
   });
 
+  it('refuses a feed that would close a loop, and names both ends', async () => {
+    // The memory already routes game.exe into music.exe; adding music.exe →
+    // game.exe on top would have the two chase each other. The backend refuses
+    // the rule before it is written, and the headline says which pair.
+    installBackend({ feeds: [['game.exe', 'music.exe']] });
+    reset({ devices: [SPEAKERS, TV], sessions: [MUSIC, GAME] });
+    state().selectProcess(MUSIC.pid);
+    state().appendFeedTarget(GAME.pid);
+
+    await state().applyRoute();
+
+    // Rolled back out of the live map; the plan stays staged for a retry that
+    // can only succeed after one of the rules goes.
+    expect(state().feeds[MUSIC.pid]).toBeUndefined();
+    expect(state().rememberedFeeds).toEqual([]);
+    expect(state().selectedFeedPids).toEqual([GAME.pid]);
+    expect(state().errorNotice?.message).toContain('game.exe');
+    expect(state().errorNotice?.message).toContain('music.exe');
+    expect(state().errorNotice?.detail).toContain('this feed would loop');
+  });
+
   it('delivers remembered feeds again after a restart — the board is not delivery', async () => {
     // Fresh names: the restore-decided set lives at module level, and a pair
     // an earlier test added was claimed by that add.

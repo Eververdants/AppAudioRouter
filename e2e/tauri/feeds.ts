@@ -34,6 +34,24 @@ export function registerFeedCommands(): void {
     return null;
   });
   handlers.set('list_feeds', () => state.feeds);
+  // `config/feed_memory.rs`'s `closes_cycle`: a DFS over the exe→exe rule graph;
+  // adding `from → to` closes a loop when `to` already reaches `from`. Same
+  // walk, same refusal, so the board's loop toast reads like the real one.
+  const closesCycle = (from: string, to: string): boolean => {
+    const key = (s: string) => s.toLowerCase();
+    const stack = [key(to)];
+    const seen = new Set<string>();
+    while (stack.length > 0) {
+      const current = stack.pop() as string;
+      if (current === key(from)) return true;
+      if (seen.has(current)) continue;
+      seen.add(current);
+      for (const [s, t] of state.feeds as [string, string][]) {
+        if (key(s) === current) stack.push(key(t));
+      }
+    }
+    return false;
+  };
   handlers.set('set_feed_target', (payload) => {
     const sourcePid = Number(payload.sourcePid);
     const targetPid = Number(payload.targetPid);
@@ -45,6 +63,12 @@ export function registerFeedCommands(): void {
     }
     if (sourceExe.toLowerCase() === targetExe.toLowerCase()) {
       throw new Error('a program cannot be fed into itself');
+    }
+    if (closesCycle(sourceExe, targetExe)) {
+      throw new Error(
+        `this feed would loop: ${targetExe} already sends, directly or through other ` +
+          `programs, back to ${sourceExe}`,
+      );
     }
     if (sourceExe.trim().length === 0) {
       throw new Error('the sending program of a feed needs the program it applies to');
