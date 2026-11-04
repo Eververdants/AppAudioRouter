@@ -84,8 +84,7 @@ impl VolumeMap {
         if percent >= 100 {
             self.overrides.remove(&override_key(exe, device_id));
         } else {
-            self.overrides
-                .insert(override_key(exe, device_id), percent);
+            self.overrides.insert(override_key(exe, device_id), percent);
         }
     }
 }
@@ -221,7 +220,11 @@ mod tests {
         assert_eq!(map.effective("a.exe", "dev"), 60);
         map.store_override("a.exe", "dev", 30);
         assert_eq!(map.effective("a.exe", "dev"), 30);
-        assert_eq!(map.effective("b.exe", "dev"), 60, "one route's override is one route's");
+        assert_eq!(
+            map.effective("b.exe", "dev"),
+            60,
+            "one route's override is one route's"
+        );
         // 100 is the neutral: writing it yields the copy back to the device.
         map.store_override("a.exe", "dev", 100);
         assert!(!map.overrides.contains_key(&override_key("a.exe", "dev")));
@@ -243,6 +246,8 @@ mod tests {
         let mut clamped = back;
         clamped.overrides.insert(override_key("c.exe", "dev"), 250);
         clamped.clamp_to_range();
-        assert!(!clamped.overrides.contains_key(&override_key("c.exe", "dev")));
+        assert!(!clamped
+            .overrides
+            .contains_key(&override_key("c.exe", "dev")));
     }
 }

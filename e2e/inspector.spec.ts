@@ -51,14 +51,24 @@ test('a second device makes a copy, and the copy is the one with its own delay',
 
   await tuneButton(page, 'Speakers').click();
   // The figure is the shared scrub control: the arrows step it, and one
-  // gesture is one write.
+  // gesture is one write. The strip tunes *this route's copy*: the write goes
+  // to the route override layer (the device's own number is the settings
+  // page's and the wizard's), and the layer word on the strip says so.
+  await expect(tunerStrip(page).getByText('device', { exact: true }).first()).toBeVisible();
   await stripValue(page, 'delay').focus();
   await page.keyboard.press('ArrowRight');
   await expect(stripValue(page, 'delay')).toHaveAttribute('aria-valuenow', '10');
   // The step run commits once the keys go quiet, so the write is waited for.
-  await expect.poll(async () => (await callsFor(page, 'set_device_delay')).length).toBe(1);
-  const delayed = await callsFor(page, 'set_device_delay');
-  expect(delayed[0]?.args).toMatchObject({ deviceId: 'speakers', delayMs: 10 });
+  await expect.poll(async () => (await callsFor(page, 'set_route_delay')).length).toBe(1);
+  const delayed = await callsFor(page, 'set_route_delay');
+  expect(delayed[0]?.args).toMatchObject({
+    exeName: 'music.exe',
+    deviceId: 'speakers',
+    delayMs: 10,
+  });
+  // A value that differs from the device's own is this route's override, and
+  // the delay row's layer word flips to say where the number now comes from.
+  await expect(tunerStrip(page).getByText('route', { exact: true }).first()).toBeVisible();
 });
 
 test('the primary tunes the volume of the programme; the copy keeps its own two', async ({

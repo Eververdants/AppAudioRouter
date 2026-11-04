@@ -305,7 +305,9 @@ mod tests {
         map.store_override("c.exe", "bare", 0).unwrap();
         assert!(map.overrides.is_empty());
         // Past the rail: refused, nothing stored — same rule, same words.
-        assert!(map.store_override("a.exe", "dev", DELAY_MAX_MS + 1).is_err());
+        assert!(map
+            .store_override("a.exe", "dev", DELAY_MAX_MS + 1)
+            .is_err());
     }
 
     /// The file round-trips with both layers, and a file an older build wrote
@@ -313,7 +315,10 @@ mod tests {
     #[test]
     fn the_override_layer_round_trips_and_older_files_load_without_it() {
         let mut map: DelayMap = serde_json::from_str(r#"{"delays": {"dev": 300}}"#).unwrap();
-        assert!(map.overrides.is_empty(), "an old file carries no route layer");
+        assert!(
+            map.overrides.is_empty(),
+            "an old file carries no route layer"
+        );
         map.store_override("a.exe", "dev", 40).unwrap();
         let back: DelayMap = serde_json::from_str(&serde_json::to_string(&map).unwrap()).unwrap();
         assert_eq!(back.effective("a.exe", "dev"), 40);
@@ -326,10 +331,7 @@ mod tests {
     #[test]
     fn sanitizing_clamps_the_override_layer_too() {
         let mut map = DelayMap::default();
-        map.overrides.insert(
-            override_key("a.exe", "dev"),
-            60_000,
-        );
+        map.overrides.insert(override_key("a.exe", "dev"), 60_000);
         map.overrides.insert(override_key("b.exe", "dev"), 0);
         map.sanitize();
         assert_eq!(map.overrides[&override_key("a.exe", "dev")], DELAY_MAX_MS);
