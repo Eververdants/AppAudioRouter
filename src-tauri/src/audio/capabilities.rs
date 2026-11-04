@@ -17,15 +17,21 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use log::debug;
-use windows::Win32::Media::Audio::{IAudioClient, IMMDevice, WAVEFORMATEX, WAVEFORMATEXTENSIBLE};
+use windows::core::GUID;
+use windows::Win32::Media::Audio::{
+    IAudioClient, IMMDevice, AUDCLNT_SHAREMODE_SHARED, WAVEFORMATEX, WAVEFORMATEXTENSIBLE,
+};
 use windows::Win32::Media::Multimedia::KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
 use windows::Win32::System::Com::{CoTaskMemFree, CLSCTX_ALL};
-use windows::core::GUID;
 
 /// The tags and subtypes the sample-format word names, as the ABI fixes them.
 const WAVE_FORMAT_PCM_TAG: u16 = 1;
 const WAVE_FORMAT_IEEE_FLOAT_TAG: u16 = 3;
 const EXTENSIBLE_TAG: u16 = 0xFFFE;
+
+/// `IsFormatSupported`'s S_OK, by value: the HRESULT comes back raw, and 0 is
+/// the only answer that means "this exact shape, no substitution".
+const S_OK: i32 = 0;
 
 /// The mix-format facts a route cares about, as the UI prints them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,12 +86,77 @@ fn cache() -> &'static Mutex<HashMap<String, DeviceCaps>> {
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// Whether an endpoint accepts the engine's format as-is, per endpoint and
+/// format header — the probe is not free and a device does not change its mind.
+static SUPPORT: OnceLock<Mutex<HashMap<String, bool>>> = OnceLock::new();
+
+fn support_cache() -> &'static Mutex<HashMap<String, bool>> {
+    SUPPORT.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
 /// Forget every cached answer. Called when a device notification says the graph
 /// moved, before the next enumeration reads it again.
 pub fn clear_cache() {
     if let Ok(mut map) = cache().lock() {
         map.clear();
     }
+    if let Ok(mut map) = support_cache().lock() {
+        map.clear();
+    }
+}
+
+/// Whether the endpoint accepts `format` in shared mode as-is —
+/// `IsFormatSupported` answering S_OK for this exact shape, with no
+/// closest-match substitution. The mix-format read above answers "what the
+/// endpoint speaks"; this answers "does it speak ours", and it is what decides
+/// whether a copy's render client is opened with the conversion flags or
+/// without them.
+///
+/// Cached per endpoint and format header, on the same grounds as the
+/// mix-format read: a device does not change its mind between two mirrors of
+/// the same engine, and the probe is a COM round trip. A refusal of the *cache*
+/// is not a refusal of the probe — the next mirror asks again.
+pub fn accepts_shared_format(client: &IAudioClient, id: &str, format: &WAVEFORMATEX) -> bool {
+    // The header struct is packed, so its fields are copied out by value before
+    // anything takes their address (a `format!` argument would).
+    let (tag, rate, channels, bits, align) = (
+        format.wFormatTag,
+        format.nSamplesPerSec,
+        format.nChannels,
+        format.wBitsPerSample,
+        format.nBlockAlign,
+    );
+    let key = format!("{id}|{tag}|{rate}|{channels}|{bits}|{align}");
+    if let Ok(map) = support_cache().lock() {
+        if let Some(answer) = map.get(&key) {
+            return *answer;
+        }
+    }
+    let answer = probe_shared_format(client, format);
+    if let Ok(mut map) = support_cache().lock() {
+        map.insert(key, answer);
+    }
+    answer
+}
+
+/// The probe itself, on a client the caller already activated.
+fn probe_shared_format(client: &IAudioClient, format: &WAVEFORMATEX) -> bool {
+    let mut closest: *mut WAVEFORMATEX = std::ptr::null_mut();
+    // SAFETY: client is an activated IAudioClient, format is the engine's own
+    // canonical format and valid for the call, and the out pointer is ours.
+    let hr =
+        unsafe { client.IsFormatSupported(AUDCLNT_SHAREMODE_SHARED, format, Some(&mut closest)) };
+    if !closest.is_null() {
+        // SAFETY: balances the allocation IsFormatSupported made for the
+        // closest match this probe is discarding.
+        unsafe {
+            CoTaskMemFree(Some(closest.cast::<core::ffi::c_void>()));
+        }
+    }
+    debug!("IsFormatSupported(shared) answered {hr:?}");
+    // S_OK is the exact match. S_FALSE ("here is a close one") and every
+    // failure are the same answer for the caller: convert.
+    hr.0 == S_OK
 }
 
 /// The cached capabilities of one endpoint, reading them the first time.

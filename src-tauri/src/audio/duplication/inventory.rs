@@ -11,6 +11,7 @@
 //! Both lists keep the same two rules: a feed tap is not a device of the route, and
 //! an engine that carries only a tap is not a route at all.
 
+use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
@@ -132,6 +133,29 @@ impl DuplicationManager {
             .collect();
         routes.sort_by_key(|route| route.pid);
         routes
+    }
+
+    /// Which of every engine's destinations Windows is translating for, per
+    /// pid, per device id: `true` where the endpoint declined the engine's
+    /// format and the render client was opened through the conversion path
+    /// (see `render.rs`'s negotiation). The diagnosis reads it to say what
+    /// Windows is doing on the user's behalf — the one thing that looks like a
+    /// bug from outside and is not; nothing else asks.
+    pub fn conversions_by_pid(&self) -> HashMap<u32, HashMap<String, bool>> {
+        let engines = self.engines.lock().unwrap_or_else(|e| e.into_inner());
+        engines
+            .iter()
+            .map(|(pid, engine)| {
+                (
+                    *pid,
+                    engine
+                        .mirrors
+                        .iter()
+                        .map(|m| (m.device_id.clone(), m.converted.load(Ordering::Relaxed)))
+                        .collect(),
+                )
+            })
+            .collect()
     }
 }
 

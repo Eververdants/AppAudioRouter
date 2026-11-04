@@ -285,36 +285,82 @@ fn open_render_session(
     };
     let guard = EventGuard(event);
     // SAFETY: format is a complete WAVEFORMATEX(EXTENSIBLE) copied from the
-    // default device's mix format; auto-convert adapts it to this device.
+    // route's primary device's mix format; auto-convert adapts it to this
+    // device when the device does not speak it itself.
     let format = unsafe { &*(shared.format.as_ptr() as *const WAVEFORMATEX) };
+    // Ask the endpoint first: a device that accepts the engine's format
+    // natively is opened without the conversion flags, so Windows does no
+    // sample translation behind the user's back — and the diagnosis has
+    // nothing to apologize for. Whether the translation ended up running is
+    // decided by the path that actually opened, not by the probe alone: a
+    // device that lied to the probe is still heard, through the other path.
+    let probe_native =
+        crate::audio::capabilities::accepts_shared_format(&client, &device_id, format);
+    let convert = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+    let (bare, with_convert) = (
+        AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+        AUDCLNT_STREAMFLAGS_EVENTCALLBACK | convert,
+    );
     // SAFETY: shared-mode event-driven render; periodicity must be 0.
     // AUTOCONVERTPCM lets the shared capture format stand in for this device's
     // own engine mix; an endpoint that rejects the conversion path still works
-    // without it, so fall back exactly as the capture side does — a mirror that
-    // fails to initialize is a device the user hears nothing from.
-    unsafe {
-        client
-            .Initialize(
+    // without it, so the fallback is the opposite flags exactly as the capture
+    // side does — a mirror that fails to initialize is a device the user hears
+    // nothing from.
+    let (native, initialized) = unsafe {
+        if probe_native {
+            match client.Initialize(
                 AUDCLNT_SHAREMODE_SHARED,
-                AUDCLNT_STREAMFLAGS_EVENTCALLBACK
-                    | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
-                    | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
+                bare,
                 STREAM_BUFFER_DURATION,
                 0,
                 format,
                 None,
-            )
-            .or_else(|_| {
-                client.Initialize(
-                    AUDCLNT_SHAREMODE_SHARED,
-                    AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
-                    STREAM_BUFFER_DURATION,
-                    0,
-                    format,
-                    None,
-                )
-            })
-            .map_err(|e| com_err("Initialize(render)", e))?;
+            ) {
+                Ok(()) => (true, Ok(())),
+                Err(e) => (
+                    false,
+                    client
+                        .Initialize(
+                            AUDCLNT_SHAREMODE_SHARED,
+                            with_convert,
+                            STREAM_BUFFER_DURATION,
+                            0,
+                            format,
+                            None,
+                        )
+                        .map_err(|_| e),
+                ),
+            }
+        } else {
+            match client.Initialize(
+                AUDCLNT_SHAREMODE_SHARED,
+                with_convert,
+                STREAM_BUFFER_DURATION,
+                0,
+                format,
+                None,
+            ) {
+                Ok(()) => (false, Ok(())),
+                Err(e) => (
+                    true,
+                    client
+                        .Initialize(
+                            AUDCLNT_SHAREMODE_SHARED,
+                            bare,
+                            STREAM_BUFFER_DURATION,
+                            0,
+                            format,
+                            None,
+                        )
+                        .map_err(|_| e),
+                ),
+            }
+        }
+    };
+    initialized.map_err(|e| com_err("Initialize(render)", e))?;
+    mirror.converted.store(!native, Ordering::Relaxed);
+    unsafe {
         client
             .SetEventHandle(event)
             .map_err(|e| com_err("SetEventHandle(render)", e))?;

@@ -62,7 +62,8 @@ pub async fn diagnose_path(
     // keeps the spawn below free of a borrowed state, and a snapshot that is a
     // breath older than the sessions list is still a snapshot.
     let routes = duplications.active_routes();
-    tokio::task::spawn_blocking(move || diagnose_path_blocking(pid, routes))
+    let conversions = duplications.conversions_by_pid();
+    tokio::task::spawn_blocking(move || diagnose_path_blocking(pid, routes, conversions))
         .await
         .map_err(|e| e.to_string())
 }
@@ -70,6 +71,7 @@ pub async fn diagnose_path(
 fn diagnose_path_blocking(
     pid: Option<u32>,
     routes: Vec<crate::audio::duplication::ActiveRoute>,
+    conversions: std::collections::HashMap<u32, std::collections::HashMap<String, bool>>,
 ) -> Vec<PathStage> {
     // Everything below is a read; each one may refuse, and a refusal is that
     // stage's `unknown`, never a chain aborting.
@@ -222,7 +224,21 @@ fn diagnose_path_blocking(
                             .and_then(|l| *l)
                             .map(|l| format!(" · {l} ms"))
                             .unwrap_or_default();
-                        lines.push(format!("{name}{latency}"));
+                        // The translation Windows is doing on the user's
+                        // behalf, named where it happens: a copy whose device
+                        // declined the engine's format is being converted on
+                        // the way out, which sounds like a bug and is not.
+                        let converts = conversions
+                            .get(&route.pid)
+                            .and_then(|by_device| by_device.get(id))
+                            .copied()
+                            .unwrap_or(false);
+                        let note = if converts {
+                            " · Windows converts to this device's own format"
+                        } else {
+                            ""
+                        };
+                        lines.push(format!("{name}{latency}{note}"));
                     }
                     None => {
                         missing += 1;
@@ -258,23 +274,22 @@ fn diagnose_path_blocking(
         .or(default.as_ref());
     match output {
         Some(device) => {
-            // The one conversion that happens behind the user's back: the
-            // capture format is the system default's, and a mirror running at
-            // another rate is being translated on the way out. Say it, or the
-            // first person who measures the two will report a bug.
-            let converting = match (&device.caps, default.as_ref().and_then(|d| d.caps.as_ref())) {
-                (Some(out), Some(cap)) => out.sample_rate != cap.sample_rate,
-                _ => false,
-            };
+            // The primary is played by Windows itself, and — since the capture
+            // follows this route's primary device — nothing of ours translates
+            // on this leg at all. Per-copy translation is the mirrors' story,
+            // told one device at a time in the stage above; comparing the
+            // primary's rate against the system default's here would warn
+            // about a conversion that no longer exists.
             let mut output_stage = stage(
                 "output",
-                if converting { "warn" } else { "ok" },
+                "ok",
                 format!("Output · {}", device.name),
-                if converting {
-                    "Windows converts the capture rate to this device's rate. Sound is unaffected."
+                if route.is_some() {
+                    "Plays as captured — the engine records in this device's own format."
                         .to_string()
                 } else {
-                    "Plays as captured".to_string()
+                    "Windows plays this program directly; there is no capture to convert."
+                        .to_string()
                 },
             );
             output_stage.meta = device.caps.as_ref().map(|c| c.label());

@@ -68,6 +68,12 @@ pub(super) struct MirrorChannel {
     /// total that belongs to the device rather than to this engine, and it is
     /// where a hardware codec or a Bluetooth link adds on top without saying so.
     pub(super) stream_latency_ms: AtomicU32,
+    /// Whether Windows is translating for this device: set when the endpoint
+    /// declined the engine's canonical format and the render client was opened
+    /// with the conversion flags. The diagnosis reads it to say what Windows is
+    /// doing on the user's behalf — the one thing happening behind the user's
+    /// back that looks like a bug from outside and is not.
+    pub(super) converted: AtomicBool,
     /// The render thread that owns this mirror, published for as long as it
     /// runs so the capture side can wake it out of an idle park. `None` until
     /// that thread reaches its render loop, and a wake for a thread that is not

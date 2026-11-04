@@ -194,6 +194,7 @@ impl DuplicationManager {
                     enabled: AtomicBool::new(true),
                     wakeups: AtomicU64::new(0),
                     stream_latency_ms: AtomicU32::new(0),
+                    converted: AtomicBool::new(false),
                     worker: Mutex::new(None),
                 })
             })

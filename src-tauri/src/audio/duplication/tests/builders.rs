@@ -35,6 +35,7 @@ pub(super) fn channel(capacity: usize) -> MirrorChannel {
         enabled: AtomicBool::new(true),
         wakeups: AtomicU64::new(0),
         stream_latency_ms: AtomicU32::new(0),
+        converted: AtomicBool::new(false),
         worker: Mutex::new(None),
     }
 }
@@ -64,6 +65,7 @@ pub(super) fn engine(mirror_delays: &[i32], primary_ms: i32, sync: bool) -> Engi
                     enabled: AtomicBool::new(true),
                     wakeups: AtomicU64::new(0),
                     stream_latency_ms: AtomicU32::new(0),
+                    converted: AtomicBool::new(false),
                     worker: Mutex::new(None),
                 })
             })
