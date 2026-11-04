@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WorkView } from '@/lib/types';
 
-/** The four places the window can be. Five once diagnostics lands. */
+/** The six places the window can be. */
 type NavKey =
   | 'shell.nav.home'
   | 'shell.nav.routing'

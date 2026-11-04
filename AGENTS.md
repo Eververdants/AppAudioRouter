@@ -37,6 +37,7 @@ Windows 平台「每应用音频路由」工具。Tauri v2 + React + TypeScript 
 | [background.md](docs/agents/background.md) | 改托盘 / 单实例 / 自启 / 启动提示、`notifications.rs`、`duplication.rs`、`routing.rs`（端点分配） |
 | [board-ui.md](docs/agents/board-ui.md) | 改 `NodeStage` / `ProgramRail` / `BriefingPage` / `RoutedCapsule`、调音条、看板几何、设置页布局 |
 | [theme.md](docs/agents/theme.md) | 改颜色、圆角、阴影、`Ring`、任何视觉与动效 |
+| [processing.md](docs/agents/processing.md) | 给处理链加任何东西（stage / chain / 作用域 / 延迟 / 电平的词都定义在这里），或写 2.5.0 起的处理器 |
 | [acceptance.md](docs/agents/acceptance.md) | 发版前、或大改动后自查 |
 
 ---
@@ -51,20 +52,24 @@ AppAudioRouter/
 │       ├── main.rs             # 入口：注册命令 + 关闭拦截（托盘常驻）+ 显示看门狗 + 退出前交还端点分配与主输出音量
 │       ├── commands.rs         # Tauri 命令（invoke handler）的模块根 + commands/ 子模块：
 │       │                       #   discovery / routes / release / feeds / tuning / taps / calibration /
-│       │                       #   memory / identity / outcomes / shell（main.rs 的 generate_handler! 按这个路径写）
+│       │                       #   memory / identity / outcomes / shell / diagnostics（信号路径快照 +
+│       │                       #   报告落盘）/ profile（配置打包）（main.rs 的 generate_handler! 按这个路径写）
 │       ├── tray.rs             # 托盘图标 + 菜单（菜单标签由前端下发以跟随语言）
 │       ├── autostart.rs        # 开机自启：HKCU\...\Run，启动带 --hidden
 │       ├── install.rs          # 启动提示判定（建窗口之前）+ install-state.json
 │       ├── single_instance.rs  # 单实例：命名互斥 + 命名事件（第二次启动唤出已有窗口）
+│       ├── platform.rs         # 这台 Windows 是什么：注册表读 OS build，20348 门槛的运行时判断
 │       ├── config.rs           # 配置持久化（app_data_dir 下各 json）的模块根 + config/ 子模块：
 │       │                       #   file_io / route_memory / delays / device_volumes / source_volumes /
-│       │                       #   primary_volumes / feed_memory / feed_carrier / app_settings
+│       │                       #   primary_volumes / feed_memory / feed_carrier / app_settings /
+│       │                       #   profile（全部记忆与调音打成一个带 schema_version 的包，导入先备份）
 │       │                       #   （与 TS 配对的四枚常量仍**声明在根文件**，types.test.ts 按这个路径读它）：
 │       │                       #   route-memory（exe→设备列表）/ device-delays / device-volumes（设备份额）/
 │       │                       #   primary-volumes（主输出音量）/ source-volumes（源电平）/ feed-memory / feed-carrier /
 │       │                       #   app-settings（close_to_tray 等 Rust 侧设置）
 │       └── audio/
 │           ├── devices.rs       # 设备枚举（渲染 + 捕获两个数据流共用走法）
+│           ├── capabilities.rs  # 端点能力：混音格式（采样率/声道/掩码/样本格式）+ 共享格式探测，按设备缓存
 │           ├── sessions.rs      # 会话枚举 + 显示名装配（窗口标题 → FileDescription）
 │           ├── process_meta.rs  # 窗口标题 / FileDescription / 图标提取（按路径缓存命中，miss 不缓存）
 │           ├── routing.rs       # 每应用端点槽 25/26 读写 + PinnedRoutes（渲染/捕获两本账）的模块根 + routing/：
@@ -119,7 +124,8 @@ AppAudioRouter/
 │   ├── lib/                  # invoke / delay / routes（程序级归属查询）/ stage（看板几何）/ motion（共享动效曲线）/
 │   │                         #   icons / carrierDetect（回环驱动探测）/ productionGuards / types / window
 │   └── styles/index.css      # Tailwind 入口 + CSS variables（色板唯一事实来源）
-├── docs/agents/              # 专题规范（state / background / theme / board-ui / acceptance，按需读）
+├── docs/agents/              # 专题规范（state / background / theme / board-ui / processing / acceptance，按需读）
+├── docs/roadmap.md           # 路线图（§7 有 2.4.0 外壳选定的追记）；docs/g1-spike.md 是 G1 spike memo
 ├── docs/images/              # README 截图
 ├── e2e/                      # Playwright E2E（假 Tauri IPC 桥 + README 截图脚本）：spec 按问题分文件
 │                              #   （routing / inspector / capsule / failures / keyboard / liveness / programme …），
@@ -193,6 +199,7 @@ AppAudioRouter/
 
 **音量与延迟**（[state.md](docs/agents/state.md)）
 - 两个音量轴不许混：**设备份额**（副本响度，只能衰减）≠ **主输出音量**（会话音量 5–100，停止/退出时归还原值）。禁止绕过 `update_primary_volume` 写会话音量、给未路由的程序调会话音量、拿会话音量做设备间平衡。
+- **延迟与份额都是两层（2.4.0 的作用域决定）**：设备层是这台设备自己的值（设置页与校准向导写它），路由层是"这条路由的这份副本"的覆盖（调音条写它）；生效值 = 覆盖 ?? 设备值，**UI 永远显示当前值来自哪一层**（调音条的层词、设置页的覆盖计数）。写回设备值时覆盖必须**消失**而不是存成第二份——两份同一个数字迟早各漂各的。引擎读生效值；设备层改动按每条路由的生效值推送，不许把覆盖踩掉。
 - 控件按角色出现，结构说了算：主输出没有延迟行、单设备路由没有任何控件，「变淡地画」也算违规；`lib/engineRole.ts` 已删，别搬回来。
 - 成对字面量**只有 `src/lib/types.ts` 一个家**，别再"记住两个文件"：`src/lib/types.test.ts` 直接读 Rust 源码逐条比对
   （TS ↔ Rust：`SOURCE_LEVEL_MAX` 400 ↔ `config::SOURCE_VOLUME_MAX`、`PRIMARY_VOLUME_MIN` 5 ↔ `config::PRIMARY_VOLUME_MIN_PERCENT`、
