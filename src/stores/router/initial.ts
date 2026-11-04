@@ -36,6 +36,7 @@ export const initialState: RouterData = {
   feedTapFailures: {},
   captureDevices: [],
   windowApps: [],
+  osLoopback: null,
   closeToTray: false,
   autostart: false,
   startupNotice: null,

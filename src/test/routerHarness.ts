@@ -147,6 +147,10 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
         return backend.sessions;
       case 'get_default_device':
         return backend.devices.find((d) => d.id === backend.defaultDeviceId) ?? backend.devices[0];
+      case 'os_support':
+        // The fake machine is a current Windows 11: the loopback notices at
+        // the multi-device and feed entry points stay quiet.
+        return { build: 26200, loopback: true };
       case 'apply_route': {
         const pid = args.pid as number;
         const deviceIds = [...(args.deviceIds as string[])];

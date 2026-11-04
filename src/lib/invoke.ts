@@ -9,6 +9,7 @@ import type {
   DeviceDelay,
   FeedCarrier,
   FeedOutcome,
+  OsSupport,
   PathStage,
   ProcessIcon,
   RememberedFeed,
@@ -75,6 +76,13 @@ export async function getProcessIcon(pid: number): Promise<ProcessIcon | null> {
 
 export async function getDefaultDevice(): Promise<AudioDevice> {
   return invoke<AudioDevice>('get_default_device');
+}
+
+/** What this Windows can carry: the build number and whether process loopback —
+ * multi-device output and feeds — is available. Read once at boot; the entry
+ * points read the answer instead of every user discovering it in an error. */
+export async function getOsSupport(): Promise<OsSupport> {
+  return invoke<OsSupport>('os_support');
 }
 
 /** Route a process to an ordered device list; first id is the primary. */

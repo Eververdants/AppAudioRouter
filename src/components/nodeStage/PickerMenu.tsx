@@ -48,6 +48,7 @@ export function AddDestinationPicker({
   pickerOpen,
   addMenuRef,
   closePicker,
+  osLoopback,
   switchableDevices,
   addableDevices,
   devicePickerEmpty,
@@ -67,6 +68,10 @@ export function AddDestinationPicker({
   /** Closes both pickers; `true` puts the keyboard back on the button they
    *  came out of. */
   closePicker: (toTrigger: boolean) => void;
+  /** Whether this Windows can carry copies and feeds at all. `null` (the
+   *  read has not answered) stays quiet: an unknown machine is not a refused
+   *  one, and the diagnosis page is where an actual failure gets explained. */
+  osLoopback: boolean | null;
   switchableDevices: AudioDevice[];
   addableDevices: AudioDevice[];
   devicePickerEmpty: string;
@@ -105,6 +110,11 @@ export function AddDestinationPicker({
           }}
         >
           <div className="overflow-y-auto" style={{ maxHeight: addPickerCap - 14 }}>
+            {osLoopback === false && (
+              <p className="border-b border-line px-2.5 py-1.5 text-[11px] leading-snug text-type-feed">
+                {t('stage.loopbackNotice')}
+              </p>
+            )}
             <PickerSection label={t('stage.pickSwitch')} section="switch">
               {switchableDevices.length === 0 && <PickerEmpty text={devicePickerEmpty} />}
               {switchableDevices.map((d) => (

@@ -81,6 +81,9 @@ export function NodeStage() {
   const feeds = useRouterStore((s) => s.feeds);
   const feedCarrier = useRouterStore((s) => s.feedCarrier);
   const feedTapFailures = useRouterStore((s) => s.feedTapFailures);
+  // Whether this Windows can carry copies and feeds at all — the notice at the
+  // top of the destination picker reads it; null (not answered) stays quiet.
+  const osLoopback = useRouterStore((s) => s.osLoopback);
   const applying = useRouterStore((s) => s.applying);
   const toggleDeviceSelection = useRouterStore((s) => s.toggleDeviceSelection);
   const appendDeviceTarget = useRouterStore((s) => s.appendDeviceTarget);
@@ -377,6 +380,7 @@ export function NodeStage() {
             pickerOpen={pickerOpen}
             addMenuRef={addMenuRef}
             closePicker={closePicker}
+            osLoopback={osLoopback}
             switchableDevices={switchableDevices}
             addableDevices={addableDevices}
             devicePickerEmpty={devicePickerEmpty}

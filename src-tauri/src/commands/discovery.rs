@@ -8,10 +8,35 @@
 //! `audio::notifications` says the graph or a session moved.
 
 use log::{debug, info};
+use serde::Serialize;
 use tauri::State;
 
 use crate::audio;
 use crate::audio::duplication::{ActiveRoute, DuplicationManager};
+
+/// What this Windows can carry: the build number (`winver`'s own number) and
+/// whether process loopback — the thing multi-device output and feeds are built
+/// on — is available on it. The interface reads it once at boot and says at the
+/// entry points what this machine cannot do, instead of in an error card after.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OsSupport {
+    /// The OS build, or `None` when the registry would not say — which is not
+    /// a refusal: an unreadable build stays eligible until it fails for real.
+    pub build: Option<u32>,
+    pub loopback: bool,
+}
+
+/// Read the platform once. No COM, no blocking walk: the number is already in
+/// memory after the first ask.
+#[tauri::command]
+pub fn os_support() -> OsSupport {
+    let build = crate::platform::os_build();
+    OsSupport {
+        build,
+        loopback: crate::platform::build_supports_loopback(build),
+    }
+}
 
 /// One process's executable icon, decoded to RGBA for the frontend's canvas.
 ///

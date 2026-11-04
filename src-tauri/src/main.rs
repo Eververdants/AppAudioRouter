@@ -186,6 +186,7 @@ fn main() {
             commands::memory::forget_previous_settings,
             commands::release::release_stale_routes,
             commands::discovery::get_active_duplications,
+            commands::discovery::os_support,
             commands::tuning::set_device_delay,
             commands::tuning::get_device_delays,
             commands::calibration::calibration_start,

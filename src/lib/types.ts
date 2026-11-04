@@ -9,6 +9,15 @@ export interface AudioDevice {
   caps?: { sample_rate: number; channels: number };
 }
 
+/** What this Windows can carry, read once from the registry (`platform.rs`):
+ *  the build number `winver` shows, and whether process loopback — the
+ *  mechanism multi-device output and feeds stand on — is available on it.
+ *  `build` is null when the machine would not say, which is not a refusal. */
+export interface OsSupport {
+  build: number | null;
+  loopback: boolean;
+}
+
 /** One stage of the signal path, as the diagnostics page shows it. */
 export interface PathStage {
   id: 'session' | 'endpoint' | 'engine' | 'mirrors' | 'output';

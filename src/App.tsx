@@ -63,6 +63,7 @@ export default function App() {
   const loadFeedCarrier = useRouterStore((s) => s.loadFeedCarrier);
   const loadCaptureDevices = useRouterStore((s) => s.loadCaptureDevices);
   const loadWindowApps = useRouterStore((s) => s.loadWindowApps);
+  const loadOsSupport = useRouterStore((s) => s.loadOsSupport);
   const reconcileActiveDuplications = useRouterStore((s) => s.reconcileActiveDuplications);
   const loadStartupNotice = useRouterStore((s) => s.loadStartupNotice);
   const startupNotice = useRouterStore((s) => s.startupNotice);
@@ -180,6 +181,9 @@ export default function App() {
       // Recording endpoints back the carrier picker in settings; they never
       // block anything on the board.
       void loadCaptureDevices();
+      // What this Windows can carry — read once, so the multi-device and feed
+      // entry points can say what the machine cannot do before a route fails.
+      void loadOsSupport();
       // The windowed-app pool backs the feed picker's second tier, and lets a
       // remembered feed whose target runs silently resolve at boot. One read,
       // event-driven like the rest.
@@ -198,6 +202,7 @@ export default function App() {
     loadFeedCarrier,
     loadCaptureDevices,
     loadWindowApps,
+    loadOsSupport,
     loadShellSettings,
   ]);
 

@@ -53,6 +53,9 @@ export function RoutingSection({
   const setFeedCarrier = useRouterStore((s) => s.setFeedCarrier);
   const captureDevices = useRouterStore((s) => s.captureDevices);
   const raiseError = useRouterStore((s) => s.raiseError);
+  // Feeds stand on process loopback; the notice under this block is where a
+  // Windows that cannot carry them is told, before any rule is written.
+  const osLoopback = useRouterStore((s) => s.osLoopback);
 
   // Which known loopback driver, if any, is on the two lists right now. Both
   // lists follow the audio-changed event, so a driver installed while the app
@@ -147,6 +150,11 @@ export function RoutingSection({
                       ships no driver, so the pair is picked here; without one,
                       feeds are remembered and shown on the board, but silent. */}
       <Block title={t('settings.feedCarrier')} desc={t('settings.feedCarrierDesc')}>
+        {osLoopback === false && (
+          <p className="mb-2 text-[11px] leading-snug text-type-feed">
+            {t('settings.loopbackNotice')}
+          </p>
+        )}
         <div className="flex flex-col gap-2">
           <label className="flex items-center gap-3">
             <span className="w-[130px] flex-none text-[11px] text-text-muted">

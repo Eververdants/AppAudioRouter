@@ -99,6 +99,10 @@ export function registerDiscoveryCommands(): void {
   );
   handlers.set('list_capture_devices', () => state.captureDevices);
   handlers.set('list_window_apps', () => state.windowApps);
+  // The fake machine is a current Windows 11: loopback — multi-device output
+  // and feeds — is available, so the entry points stay quiet. `platform.rs`
+  // reads the real registry; the fake has nothing to read.
+  handlers.set('os_support', () => ({ build: 26200, loopback: true }));
   handlers.set('get_active_duplications', () => {
     // The real command lists *engines*, so single-device routes — which
     // have none — never appear here. Parallel arrays, same order as the
