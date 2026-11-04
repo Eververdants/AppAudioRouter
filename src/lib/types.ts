@@ -29,9 +29,10 @@ export interface OsSupport {
   loopback: boolean;
 }
 
-/** One stage of the signal path, as the diagnostics page shows it. */
+/** One stage of the signal path, as the diagnostics page shows it. A route's
+ *  copies are one stage each, so `mirror` can repeat. */
 export interface PathStage {
-  id: 'session' | 'endpoint' | 'engine' | 'mirrors' | 'output';
+  id: 'session' | 'endpoint' | 'engine' | 'mirror' | 'feed' | 'output';
   state: 'ok' | 'warn' | 'fail' | 'unknown';
   title: string;
   detail: string;

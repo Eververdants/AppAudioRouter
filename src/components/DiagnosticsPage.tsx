@@ -110,7 +110,9 @@ export function DiagnosticsPage() {
         <ol className="aar-fade-x mt-7 grid auto-cols-max grid-flow-col grid-rows-1 gap-0 overflow-x-auto pb-2">
           {stages.map((stage, i) => (
             <li
-              key={stage.id}
+              // A route's copies are one stage each, so the id repeats: the
+              // position is what makes the key unique.
+              key={`${stage.id}-${i}`}
               className={`aar-glass relative w-[212px] flex-none p-4 ${i > 0 ? '-ml-[26px] pl-[42px]' : ''}`}
               data-stage={stage.id}
             >

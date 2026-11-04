@@ -37,14 +37,15 @@ export function registerDiscoveryCommands(): void {
   handlers.set('diagnose_path', () => {
     // The real command walks Core Audio; the fake answers from the books the
     // specs wrote, in the same shape, so the page can be exercised without a
-    // sound card.
+    // sound card. One stage per copy and a feeds stage, same as the real walk;
+    // the format line rides `meta`, the way the backend's payload carries it.
     const devices = state.devices as Array<{
       id: string;
       name: string;
       caps?: { sample_rate: number; channels: number };
     }>;
-    const caps = (d: { caps?: { sample_rate: number; channels: number } }) =>
-      d.caps ? ' · ' + d.caps.sample_rate / 1000 + ' kHz · ' + d.caps.channels + ' ch' : '';
+    const label = (d: { caps?: { sample_rate: number; channels: number } }) =>
+      d.caps ? d.caps.sample_rate / 1000 + ' kHz · ' + d.caps.channels + ' ch' : undefined;
     const session = state.sessions[0];
     const playing = session?.playing === true;
     return [
@@ -62,7 +63,8 @@ export function registerDiscoveryCommands(): void {
         id: 'endpoint',
         state: 'ok',
         title: 'Capture · ' + (devices[0]?.name ?? 'system default'),
-        detail: 'Process loopback from the system default' + (devices[0] ? caps(devices[0]) : ''),
+        detail: 'Process loopback from the system default',
+        meta: devices[0] ? label(devices[0]) : undefined,
       },
       {
         id: 'engine',
@@ -70,12 +72,14 @@ export function registerDiscoveryCommands(): void {
         title: 'Engine · not running',
         detail: 'Windows plays this program directly; there is nothing to duplicate.',
       },
-      { id: 'mirrors', state: 'ok', title: 'Mirrors', detail: 'No copies on this route.' },
+      { id: 'mirror', state: 'ok', title: 'Copies', detail: 'No copies on this route.' },
+      { id: 'feed', state: 'ok', title: 'Feeds', detail: 'No feeds on this program.' },
       {
         id: 'output',
         state: 'ok',
         title: 'Output · ' + (devices[0]?.name ?? 'system default'),
-        detail: 'Plays as captured' + (devices[0] ? caps(devices[0]) : ''),
+        detail: 'Windows plays this program directly; there is no capture to convert.',
+        meta: devices[0] ? label(devices[0]) : undefined,
       },
     ];
   });

@@ -466,7 +466,8 @@
       "session": "会话",
       "endpoint": "捕获",
       "engine": "引擎",
-      "mirrors": "副本",
+      "mirror": "副本",
+      "feed": "送入",
       "output": "输出"
     }
   }

@@ -1,10 +1,10 @@
 //! The signal path, explained.
 //!
 //! One read-only command that walks the path sound takes — session, capture
-//! endpoint, engine, mirrors, output — and answers in sentences, not in codes.
-//! The frontend shows it wherever a person asks "why is this silent" or "what
-//! is this route actually doing"; it is a snapshot, taken when asked, never
-//! polled.
+//! endpoint, engine, each copy, the feeds, the output — and answers in
+//! sentences, not in codes. The frontend shows it wherever a person asks "why
+//! is this silent" or "what is this route actually doing"; it is a snapshot,
+//! taken when asked, never polled.
 //!
 //! Every stage answers `ok / warn / fail / unknown`. `unknown` is not a failure:
 //! it is a read that did not come back, which is a different fact and gets its
@@ -17,11 +17,14 @@ use tauri::State;
 
 use crate::audio::duplication::DuplicationManager;
 use crate::audio::{self, AudioDevice};
+use crate::config::{FeedCarrier, FeedCarrierConfig, FeedConfig};
 
 /// One stage of the path, as the UI shows it.
 #[derive(Debug, Clone, Serialize)]
 pub struct PathStage {
-    /// Stable identifier the UI keys on: `session | endpoint | engine | mirrors | output`.
+    /// Stable identifier the UI keys on:
+    /// `session | endpoint | engine | mirror | feed | output`. A route's copies
+    /// are one stage *each*, so `mirror` can repeat.
     pub id: &'static str,
     /// `ok | warn | fail | unknown`.
     pub state: &'static str,
@@ -56,6 +59,8 @@ fn stage(id: &'static str, state: &'static str, title: String, detail: String) -
 pub async fn diagnose_path(
     pid: Option<u32>,
     duplications: State<'_, DuplicationManager>,
+    feeds: State<'_, FeedConfig>,
+    carrier: State<'_, FeedCarrierConfig>,
 ) -> Result<Vec<PathStage>, String> {
     log::debug!("cmd: diagnose_path pid={pid:?}");
     // The engine registry is a lock and a copy, not a walk: reading it here
@@ -63,15 +68,23 @@ pub async fn diagnose_path(
     // breath older than the sessions list is still a snapshot.
     let routes = duplications.active_routes();
     let conversions = duplications.conversions_by_pid();
-    tokio::task::spawn_blocking(move || diagnose_path_blocking(pid, routes, conversions))
-        .await
-        .map_err(|e| e.to_string())
+    let taps = duplications.feed_taps_by_pid();
+    let rules = feeds.all();
+    let pair = carrier.get();
+    tokio::task::spawn_blocking(move || {
+        diagnose_path_blocking(pid, routes, conversions, taps, rules, pair)
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 fn diagnose_path_blocking(
     pid: Option<u32>,
     routes: Vec<crate::audio::duplication::ActiveRoute>,
     conversions: std::collections::HashMap<u32, std::collections::HashMap<String, bool>>,
+    taps: std::collections::HashMap<u32, String>,
+    rules: Vec<(String, String)>,
+    carrier: FeedCarrier,
 ) -> Vec<PathStage> {
     // Everything below is a read; each one may refuse, and a refusal is that
     // stage's `unknown`, never a chain aborting.
@@ -105,7 +118,10 @@ fn diagnose_path_blocking(
         .or_else(|| chosen_pid.map(|p| format!("pid {p}")))
         .unwrap_or_else(|| "no program".to_string());
 
-    let mut stages = Vec::with_capacity(5);
+    // Session, capture endpoint, engine, one stage per copy, the feeds, the
+    // output: the count moves with the route, so the hint is a floor.
+    let mut stages =
+        Vec::with_capacity(5 + routes.iter().map(|r| r.device_ids.len()).sum::<usize>());
 
     // ── 1 · the session ─────────────────────────────────────────────────────
     if sessions.is_none() {
@@ -205,61 +221,109 @@ fn diagnose_path_blocking(
         }
     };
 
-    // ── 4 · the mirrors ─────────────────────────────────────────────────────
+    // ── 4 · the copies, one stage each ──────────────────────────────────────
+    // A copy is its own stage, because a copy is its own device with its own
+    // clock and its own conversion: merging them into one line made the second
+    // device's warning read like a footnote to the first.
     match &route {
-        Some(route) => {
-            // The engine's copies: name each one, and say what the clock is doing.
-            let mut lines = Vec::with_capacity(route.device_ids.len().saturating_sub(1));
-            let mut missing = 0usize;
+        Some(route) if route.device_ids.len() > 1 => {
             for (i, id) in route.device_ids.iter().enumerate().skip(1) {
                 let name = devices
                     .as_ref()
                     .and_then(|list| list.iter().find(|d| d.id == *id))
                     .map(|d| d.name.clone());
+                // The translation Windows is doing on the user's behalf, named
+                // where it happens: a copy whose device declined the engine's
+                // format is being converted on the way out, which sounds like
+                // a bug and is not.
+                let converts = conversions
+                    .get(&route.pid)
+                    .and_then(|by_device| by_device.get(id))
+                    .copied()
+                    .unwrap_or(false);
+                let conversion_note = if converts {
+                    "Windows converts to this device's own format; sound is unaffected."
+                } else {
+                    "Plays as captured."
+                };
                 match name {
                     Some(name) => {
                         let latency = route
                             .latency_ms
                             .get(i)
                             .and_then(|l| *l)
-                            .map(|l| format!(" · {l} ms"))
-                            .unwrap_or_default();
-                        // The translation Windows is doing on the user's
-                        // behalf, named where it happens: a copy whose device
-                        // declined the engine's format is being converted on
-                        // the way out, which sounds like a bug and is not.
-                        let converts = conversions
-                            .get(&route.pid)
-                            .and_then(|by_device| by_device.get(id))
-                            .copied()
-                            .unwrap_or(false);
-                        let note = if converts {
-                            " · Windows converts to this device's own format"
-                        } else {
-                            ""
-                        };
-                        lines.push(format!("{name}{latency}{note}"));
+                            .map(|l| format!("{l} ms"))
+                            .unwrap_or_else(|| "not measured".to_string());
+                        let mut mirror = stage(
+                            "mirror",
+                            if converts { "warn" } else { "ok" },
+                            name,
+                            format!("Software delay {latency} · {conversion_note}"),
+                        );
+                        // A copy's device keeps its own mix format; its
+                        // figures go on their own line.
+                        mirror.meta = devices
+                            .as_ref()
+                            .and_then(|list| list.iter().find(|d| d.id == *id))
+                            .and_then(|d| d.caps.as_ref())
+                            .map(|c| c.label());
+                        stages.push(mirror);
                     }
-                    None => {
-                        missing += 1;
-                        lines.push(format!("{} · device not present", &id[..id.len().min(12)]));
-                    }
+                    None => stages.push(stage(
+                        "mirror",
+                        "warn",
+                        id[..id.len().min(12)].to_string(),
+                        "The device is not present; its copy is silent.".to_string(),
+                    )),
                 }
             }
-            let detail = if lines.is_empty() {
-                "No copies on this route.".to_string()
-            } else {
-                lines.join(" · ")
-            };
-            let state = if missing > 0 { "warn" } else { "ok" };
-            stages.push(stage("mirrors", state, "Mirrors".to_string(), detail));
         }
-        None => stages.push(stage(
-            "mirrors",
+        _ => stages.push(stage(
+            "mirror",
             "ok",
-            "Mirrors".to_string(),
+            "Copies".to_string(),
             "No copies on this route.".to_string(),
         )),
+    }
+
+    // ── 5 · the feeds ───────────────────────────────────────────────────────
+    // One stage for the program's rules: recorded rules are the user's
+    // decision and stay regardless of delivery, so the stage's job is to say
+    // which of the three honest states this pair is in right now.
+    {
+        let exe = session.as_ref().map(|s| s.exe_name.clone());
+        let targets: Vec<String> = exe
+            .map(|e| {
+                rules
+                    .iter()
+                    .filter(|(s, _)| s.eq_ignore_ascii_case(&e))
+                    .map(|(_, t)| t.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let (state, detail) = if targets.is_empty() {
+            ("ok", "No feeds on this program.".to_string())
+        } else if carrier.render.is_none() || carrier.capture.is_none() {
+            (
+                "warn",
+                "Recorded but silent: no carrier pair is configured — pick one in Settings."
+                    .to_string(),
+            )
+        } else if taps.contains_key(&chosen_pid.unwrap_or(0)) {
+            (
+                "ok",
+                "Writing into the carrier's playback side; each target records from the \
+                 recording side, its input replaced. The program's own output is unaffected."
+                    .to_string(),
+            )
+        } else {
+            (
+                "warn",
+                "The write into the carrier is down; selecting the feed again restores it."
+                    .to_string(),
+            )
+        };
+        stages.push(stage("feed", state, "Feeds".to_string(), detail));
     }
 
     // ── 5 · the output ──────────────────────────────────────────────────────

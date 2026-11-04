@@ -157,6 +157,23 @@ impl DuplicationManager {
             })
             .collect()
     }
+
+    /// The endpoint each engine's feed tap writes into, per pid — one entry per
+    /// engine that carries a tap. The diagnosis reads it to say whether the
+    /// carrier is actually being written; nothing else asks.
+    pub fn feed_taps_by_pid(&self) -> HashMap<u32, String> {
+        let engines = self.engines.lock().unwrap_or_else(|e| e.into_inner());
+        engines
+            .iter()
+            .filter_map(|(pid, engine)| {
+                engine
+                    .mirrors
+                    .iter()
+                    .find(|m| m.feed_tap)
+                    .map(|m| (*pid, m.device_id.clone()))
+            })
+            .collect()
+    }
 }
 
 /// The route one engine is serving right now, if it is serving one.

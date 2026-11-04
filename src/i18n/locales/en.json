@@ -466,7 +466,8 @@
       "session": "Session",
       "endpoint": "Capture",
       "engine": "Engine",
-      "mirrors": "Mirrors",
+      "mirror": "Copy",
+      "feed": "Feeds",
       "output": "Output"
     }
   }
