@@ -295,19 +295,23 @@ struct StartGate {
     opened: bool,
 }
 
-/// Open the start gate once every mirror is initialized and holds one base
-/// pipeline of pre-roll, or after the timeout (a silent app never fills it, and
+/// Open the start gate once every mirror is initialized and holds one pipeline
+/// of pre-roll, or after the timeout (a silent app never fills it, and
 /// starting un-synced while silence plays is harmless).
 ///
-/// Only the *base* latency is required, not each mirror's full target: a
-/// delay is realized by silence placed ahead of the mirror's audio (see
-/// `pump_render`), which needs no captured history, so a large configured
-/// delay never stalls the start.
+/// The pre-roll is the *shared* pipeline — the base latency plus the source
+/// chain's depth, the one part of the ledger every branch carries. Everything
+/// else a mirror's full target adds over it (the user's delay, the difference
+/// between branch chains) is realized by silence placed ahead of the mirror's
+/// audio (see `pump_render`), which needs no captured history, so a large
+/// configured delay never stalls the start. The source chain is different: its
+/// depth is the chain physically holding frames, not silence ahead of them, so
+/// the captured history has to cover it.
 fn open_gate_when_ready(shared: &Arc<EngineShared>, gate: &mut StartGate) {
     if gate.opened {
         return;
     }
-    let pre_roll = shared.latency_frames;
+    let pre_roll = shared.latency_frames + shared.capture_chain_latency_frames;
     let all_ready = shared.ready_count.load(Ordering::Relaxed) == shared.mirrors.len();
     let all_filled = all_ready
         && shared
