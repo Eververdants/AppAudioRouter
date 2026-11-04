@@ -13,7 +13,7 @@
 //! like bugs from outside and are not.
 
 use serde::Serialize;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 use crate::audio::duplication::DuplicationManager;
 use crate::audio::{self, AudioDevice};
@@ -76,6 +76,34 @@ pub async fn diagnose_path(
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+/// Write one diagnosis report under `app_data_dir/diagnostics/` and return the
+/// path, so a report can be attached to a ticket or kept beside the notes that
+/// asked for it. The text is assembled by the page that shows it — this
+/// command is the filesystem's door, not a second formatter.
+#[tauri::command]
+pub async fn export_diagnosis(app: AppHandle, text: String) -> Result<String, String> {
+    log::info!("cmd: export_diagnosis");
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?
+        .join("diagnostics");
+    tokio::task::spawn_blocking(move || {
+        std::fs::create_dir_all(&dir).map_err(|e| format!("create_dir failed: {e}"))?;
+        // The same naming the profile exports use: a moment, so a second save
+        // never overwrites a first.
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let path = dir.join(format!("diagnosis-{stamp}.txt"));
+        std::fs::write(&path, &text).map_err(|e| format!("write failed: {e}"))?;
+        Ok(path.display().to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 fn diagnose_path_blocking(

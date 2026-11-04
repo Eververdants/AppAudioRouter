@@ -22,4 +22,11 @@ export function registerShellCommands(): void {
   handlers.set('get_autostart', () => false);
   handlers.set('is_silent_launch', () => false);
   handlers.set('get_startup_notice', () => null);
+  // The report's door: the fake answers with a path shaped like the real one
+  // (`commands/diagnostics.rs` names the file it writes) and locates nothing.
+  handlers.set('export_diagnosis', () => {
+    const stamp = Math.floor(Date.now() / 1000);
+    return `C:\\\\Users\\\\you\\\\AppData\\\\Roaming\\\\com.eververdants.aar\\\\diagnostics\\\\diagnosis-${stamp}.txt`;
+  });
+  handlers.set('reveal_in_explorer', () => null);
 }

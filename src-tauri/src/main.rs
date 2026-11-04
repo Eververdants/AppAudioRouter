@@ -172,6 +172,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::diagnostics::diagnose_path,
+            commands::diagnostics::export_diagnosis,
             commands::profile::export_profile,
             commands::profile::import_profile,
             commands::profile::latest_profile,
@@ -216,6 +217,7 @@ fn main() {
             commands::feeds::remove_feed_target,
             commands::shell::open_carrier_download,
             commands::shell::open_help_page,
+            commands::shell::reveal_in_explorer,
         ])
         .build(context)
     {

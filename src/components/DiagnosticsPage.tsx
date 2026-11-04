@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { diagnosePath } from '@/lib/invoke';
+import { diagnosePath, exportDiagnosis, revealInExplorer } from '@/lib/invoke';
 import type { PathStage } from '@/lib/types';
 import { useRouterStore } from '@/stores/routerStore';
 
@@ -12,6 +12,23 @@ const STATE_DOT: Record<PathStage['state'], string> = {
   fail: 'bg-error shadow-[0_0_9px_var(--error)]',
   unknown: 'bg-text-muted',
 };
+
+/** The report one copy or one save writes out: the stages as the page shows
+ *  them, numbered, figures on their own line — a file a person reads, not a
+ *  payload dump. */
+function reportText(stages: PathStage[]): string {
+  const lines: string[] = [
+    `App Audio Router ${__APP_VERSION__} — signal path`,
+    new Date().toISOString(),
+    '',
+  ];
+  stages.forEach((stage, i) => {
+    lines.push(`${String(i + 1).padStart(2, '0')} · ${stage.id} · ${stage.title}`);
+    lines.push(`    ${stage.detail}`);
+    if (stage.meta !== undefined) lines.push(`    ${stage.meta}`);
+  });
+  return lines.join('\n');
+}
 
 /**
  * The signal path, explained.
@@ -27,6 +44,10 @@ export function DiagnosticsPage() {
   const routedPids = useRouterStore((s) => s.routedPids);
   const sessions = useRouterStore((s) => s.sessions);
   const soundingExes = useRouterStore((s) => s.soundingExes);
+  const addLog = useRouterStore((s) => s.addLog);
+  const raiseError = useRouterStore((s) => s.raiseError);
+  // The copy button's one-word answer, the way the activity record's does.
+  const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle');
 
   // The path to walk: a routed program first — that is whose sound someone is
   // asking about — then the first program that is sounding, then anything at
@@ -58,6 +79,30 @@ export function DiagnosticsPage() {
     void run();
   }, [run]);
 
+  const copyReport = async () => {
+    if (stages === null) return;
+    try {
+      await navigator.clipboard.writeText(reportText(stages));
+      setCopied('done');
+    } catch {
+      // A clipboard the webview refuses (no permission, no focus) is a copy
+      // that did not happen, and the button has to say so rather than pretend.
+      setCopied('failed');
+    }
+    window.setTimeout(() => setCopied('idle'), 1600);
+  };
+
+  const saveReport = async () => {
+    if (stages === null) return;
+    try {
+      const path = await exportDiagnosis(reportText(stages));
+      await revealInExplorer(path);
+      addLog(t('diag.saved', { path }), 'success');
+    } catch (e) {
+      raiseError(t('diag.saveFailed', { error: String(e) }));
+    }
+  };
+
   const worst = stages?.reduce<PathStage['state']>((acc, s) => {
     const rank: PathStage['state'][] = ['ok', 'unknown', 'warn', 'fail'];
     return rank.indexOf(s.state) > rank.indexOf(acc) ? s.state : acc;
@@ -88,6 +133,26 @@ export function DiagnosticsPage() {
               {t(`diag.state.${worst}`)}
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => void copyReport()}
+            disabled={stages === null}
+            className="pressable h-8 rounded-[10px] border border-line-strong bg-surface px-3.5 text-[11.5px] text-text-secondary outline-none hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
+          >
+            {copied === 'done'
+              ? t('diag.copied')
+              : copied === 'failed'
+                ? t('diag.copyFailed')
+                : t('diag.copy')}
+          </button>
+          <button
+            type="button"
+            onClick={() => void saveReport()}
+            disabled={stages === null}
+            className="pressable h-8 rounded-[10px] border border-line-strong bg-surface px-3.5 text-[11.5px] text-text-secondary outline-none hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
+          >
+            {t('diag.save')}
+          </button>
           <button
             type="button"
             onClick={() => void run()}

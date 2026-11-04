@@ -454,6 +454,12 @@
     "subject": "Spotify · {{program}}",
     "nothingSelected": "nothing selected",
     "recheck": "Re-check",
+    "copy": "Copy report",
+    "copied": "Copied",
+    "copyFailed": "Copy failed",
+    "save": "Save report",
+    "saved": "Diagnosis report saved: {{path}}",
+    "saveFailed": "Failed to save the diagnosis report: {{error}}",
     "failed": "The path could not be read.",
     "note": "This snapshot is taken when the page is opened and never polled. A paused program is a warning, not a failure; a sample-rate conversion is Windows doing work on our behalf, and it is said out loud rather than discovered.",
     "state": {

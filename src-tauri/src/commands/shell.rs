@@ -14,12 +14,47 @@
 //! would.
 
 use log::info;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use crate::config::AppSettings;
 use crate::install::{StartupNotice, StartupNoticeState};
 
 // ---------------------------------------------------------------- shell
+
+/// Open the file manager with `path` selected.
+///
+/// The bargain is the same one the page commands make: this side decides what
+/// may be handed to the shell, and the frontend never passes anything it was
+/// not given. Here the allowlist is structural — the path must exist and must
+/// sit inside this app's own data directory, the only place anything of ours is
+/// written — so a report can be located again, and nothing else can be asked
+/// for by name.
+#[tauri::command]
+pub fn reveal_in_explorer(app: AppHandle, path: String) -> Result<(), String> {
+    info!("cmd: reveal_in_explorer {path}");
+    let anchor = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    // Canonicalize both sides: it resolves symlinks and the `\\?\` spelling, so
+    // a lookalike path cannot slip past a string comparison.
+    let target = std::path::PathBuf::from(&path)
+        .canonicalize()
+        .map_err(|e| format!("the file is not there: {e}"))?;
+    let anchor = anchor
+        .canonicalize()
+        .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    if !target.starts_with(&anchor) {
+        return Err("only files under this app's data directory can be located".to_string());
+    }
+    std::process::Command::new("explorer")
+        // The selection argument takes the path as it was written; the
+        // canonical `\\?\` form is for the comparison above.
+        .arg(format!("/select,{path}"))
+        .spawn()
+        .map_err(|e| format!("explorer failed: {e}"))?;
+    Ok(())
+}
 
 /// Whether closing the window hides it to the tray instead of quitting.
 #[tauri::command]

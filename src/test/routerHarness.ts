@@ -151,6 +151,10 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
         // The fake machine is a current Windows 11: the loopback notices at
         // the multi-device and feed entry points stay quiet.
         return { build: 26200, loopback: true };
+      case 'export_diagnosis':
+        return 'C:\\\\Users\\\\you\\\\AppData\\\\Roaming\\\\com.eververdants.aar\\\\diagnostics\\\\diagnosis-1.txt';
+      case 'reveal_in_explorer':
+        return null;
       case 'apply_route': {
         const pid = args.pid as number;
         const deviceIds = [...(args.deviceIds as string[])];
