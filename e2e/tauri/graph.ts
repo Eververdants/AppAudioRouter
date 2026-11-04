@@ -18,6 +18,8 @@ export const DEFAULT_STATE: BridgeState = {
   remembered: [],
   delays: [],
   volumes: [],
+  routeDelays: [],
+  routeVolumes: [],
   primaryVolumes: [],
   sourceVolumes: [],
   captureDevices: [{ id: 'cable-out', name: 'CABLE Output' }],

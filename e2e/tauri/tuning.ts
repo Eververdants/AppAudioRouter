@@ -45,6 +45,55 @@ export function registerTuningCommands(): void {
     state.volumes = percent === 100 ? rest : [...rest, [deviceId, percent]];
     return null;
   });
+  handlers.set('get_route_delays', () => state.routeDelays);
+  handlers.set('set_route_delay', (payload) => {
+    const exeName = String(payload.exeName);
+    const deviceId = String(payload.deviceId);
+    const delayMs = Number(payload.delayMs);
+    // `set_route_delay`'s rules, in its own words: the bound is the same rail
+    // the device layer keeps, and writing the device's own value — or 0 over
+    // an unset device — removes the override, because inheriting is the
+    // absence. A blank program name is a key nothing can read back.
+    if (exeName.trim().length === 0) {
+      throw new Error('a route delay needs the program it applies to');
+    }
+    if (Math.abs(delayMs) > DELAY_MAX_MS) {
+      throw new Error(`delay ${delayMs} ms is outside the supported ±${DELAY_MAX_MS} ms bound`);
+    }
+    const rest = state.routeDelays.filter(
+      ([e, d]) => !(e.toLowerCase() === exeName.toLowerCase() && d === deviceId),
+    );
+    // The fake cannot compare against the device's own value (it does not
+    // model the two layers collapsing), so the drop-at-inherited rule it can
+    // keep honestly is the 0-over-nothing one; any other value is stored.
+    state.routeDelays =
+      delayMs === 0 ? rest : [...rest, [exeName, deviceId, delayMs] as [string, string, number]];
+    return null;
+  });
+  handlers.set('get_route_volumes', () => state.routeVolumes);
+  handlers.set('set_route_volume', (payload) => {
+    const exeName = String(payload.exeName);
+    const deviceId = String(payload.deviceId);
+    const percent = Number(payload.percent);
+    if (percent > 100) throw new Error('volume out of range 0-100');
+    if (exeName.trim().length === 0) {
+      throw new Error('a route share needs the program it applies to');
+    }
+    // The neutral 100 removes the override, the same rule the device layer
+    // keeps; the fake cannot know the device's own value to compare against,
+    // so the drop-at-neutral rule is what it replicates.
+    if (percent < 100) {
+      const rest = state.routeVolumes.filter(
+        ([e, d]) => !(e.toLowerCase() === exeName.toLowerCase() && d === deviceId),
+      );
+      state.routeVolumes = [...rest, [exeName, deviceId, percent]];
+    } else {
+      state.routeVolumes = state.routeVolumes.filter(
+        ([e, d]) => !(e.toLowerCase() === exeName.toLowerCase() && d === deviceId),
+      );
+    }
+    return null;
+  });
   handlers.set('get_primary_volumes', () => state.primaryVolumes);
   handlers.set('set_primary_volume', (payload) => {
     const exeName = String(payload.exeName);

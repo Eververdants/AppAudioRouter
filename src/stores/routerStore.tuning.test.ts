@@ -183,6 +183,53 @@ describe('settings and log', () => {
   });
 });
 
+describe('route tunings', () => {
+  it('writes a route delay override, and yields it back when it repeats the device value', async () => {
+    installBackend({ delays: [['tv', 120]] });
+    reset({ devices: [SPEAKERS, TV] });
+    await state().loadDelaySettings();
+    await state().loadRouteTunings();
+
+    expect(await state().setRouteDelayValue('music.exe', 'tv', 300)).toBe(true);
+    expect(state().routeDelays['music.exe|tv']).toBe(300);
+
+    // Writing the device's own value drops the override: inheriting is the
+    // absence, so the strip's layer word returns to the device layer without a
+    // second copy of the number waiting to drift.
+    expect(await state().setRouteDelayValue('music.exe', 'tv', 120)).toBe(true);
+    expect(state().routeDelays['music.exe|tv']).toBeUndefined();
+  });
+
+  it('keeps two routes of one device apart', async () => {
+    installBackend();
+    reset({ devices: [SPEAKERS, TV] });
+
+    await state().setRouteDelayValue('music.exe', 'tv', 300);
+    await state().setRouteDelayValue('game.exe', 'tv', 80);
+
+    expect(state().routeDelays['music.exe|tv']).toBe(300);
+    expect(state().routeDelays['game.exe|tv']).toBe(80);
+  });
+
+  it('drops a route share at the neutral 100, and reads both layers back', async () => {
+    installBackend({
+      routeDelays: [['game.exe', 'tv', 80]],
+      routeVolumes: [['game.exe', 'tv', 40]],
+    });
+    reset({ devices: [SPEAKERS, TV] });
+
+    await state().setRouteVolume('music.exe', 'tv', 60);
+    expect(state().routeVolumes['music.exe|tv']).toBe(60);
+    await state().setRouteVolume('music.exe', 'tv', 100);
+    expect(state().routeVolumes['music.exe|tv']).toBeUndefined();
+
+    // The boot read: one trip fills both layers, exe keys lower-cased.
+    await state().loadRouteTunings();
+    expect(state().routeDelays['game.exe|tv']).toBe(80);
+    expect(state().routeVolumes['game.exe|tv']).toBe(40);
+  });
+});
+
 describe('primary volume', () => {
   it('leaves a newer number standing when an older click is refused', async () => {
     // The step buttons fire without waiting on the write, so two can be in the

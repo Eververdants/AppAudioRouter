@@ -1,5 +1,6 @@
 import { mockIPC } from '@tauri-apps/api/mocks';
 
+import { DELAY_MAX_MS } from '@/lib/delay';
 import type {
   AudioDevice,
   AudioSession,
@@ -61,6 +62,10 @@ export interface Backend {
   remembered: [string, string[]][];
   delays: [string, number][];
   volumes: [string, number][];
+  /** `(exe, device, ms)` — the route delay overrides. */
+  routeDelays: [string, string, number][];
+  /** `(exe, device, percent)` — the route share overrides. */
+  routeVolumes: [string, string, number][];
   /** The remembered feed rules, as `(source_exe, target_exe)` pairs. */
   feeds: [string, string][];
   /** Running apps with a visible window but no audio session — the feed
@@ -112,6 +117,8 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
     remembered: [],
     delays: [],
     volumes: [],
+    routeDelays: [],
+    routeVolumes: [],
     feeds: [],
     windowApps: [],
     carrier: { render: 'speakers', capture: 'cable-out' },
@@ -293,10 +300,38 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
         return backend.delays;
       case 'set_device_delay':
         return null;
+      case 'get_route_delays':
+        return backend.routeDelays;
+      case 'set_route_delay': {
+        const exe = String(args.exeName);
+        const device = String(args.deviceId);
+        const delay = Number(args.delayMs);
+        if (Math.abs(delay) > DELAY_MAX_MS) {
+          throw new Error(`delay ${delay} ms is outside the supported ±${DELAY_MAX_MS} ms bound`);
+        }
+        backend.routeDelays = [
+          ...backend.routeDelays.filter(([e, d]) => e !== exe || d !== device),
+          ...(delay === 0 ? [] : [[exe, device, delay] as [string, string, number]]),
+        ];
+        return null;
+      }
       case 'get_device_volumes':
         return backend.volumes;
       case 'set_device_volume':
         return null;
+      case 'get_route_volumes':
+        return backend.routeVolumes;
+      case 'set_route_volume': {
+        const exe = String(args.exeName);
+        const device = String(args.deviceId);
+        const percent = Number(args.percent);
+        if (percent > 100) throw new Error('volume out of range 0-100');
+        backend.routeVolumes = [
+          ...backend.routeVolumes.filter(([e, d]) => e !== exe || d !== device),
+          ...(percent >= 100 ? [] : [[exe, device, percent] as [string, string, number]]),
+        ];
+        return null;
+      }
       case 'get_source_volumes':
         return [];
       case 'release_stale_routes':
@@ -345,8 +380,10 @@ export function reset(overrides: Partial<StoreState> = {}): void {
     engineGenerations: {},
     deviceLatencyMs: {},
     deviceDelays: {},
+    routeDelays: {},
     delayStepMs: 10,
     deviceVolumes: {},
+    routeVolumes: {},
     sourceVolumes: {},
     soundingPids: {},
     soundingExes: {},

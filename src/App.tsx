@@ -64,6 +64,7 @@ export default function App() {
   const loadCaptureDevices = useRouterStore((s) => s.loadCaptureDevices);
   const loadWindowApps = useRouterStore((s) => s.loadWindowApps);
   const loadOsSupport = useRouterStore((s) => s.loadOsSupport);
+  const loadRouteTunings = useRouterStore((s) => s.loadRouteTunings);
   const reconcileActiveDuplications = useRouterStore((s) => s.reconcileActiveDuplications);
   const loadStartupNotice = useRouterStore((s) => s.loadStartupNotice);
   const startupNotice = useRouterStore((s) => s.startupNotice);
@@ -184,6 +185,9 @@ export default function App() {
       // What this Windows can carry — read once, so the multi-device and feed
       // entry points can say what the machine cannot do before a route fails.
       void loadOsSupport();
+      // The route layers of the delay and share numbers: the board's strip
+      // shows which layer every value came from, so both arrive at boot.
+      void loadRouteTunings();
       // The windowed-app pool backs the feed picker's second tier, and lets a
       // remembered feed whose target runs silently resolve at boot. One read,
       // event-driven like the rest.
@@ -203,6 +207,7 @@ export default function App() {
     loadCaptureDevices,
     loadWindowApps,
     loadOsSupport,
+    loadRouteTunings,
     loadShellSettings,
   ]);
 

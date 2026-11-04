@@ -151,6 +151,37 @@ export async function setDeviceDelay(deviceId: string, delayMs: number): Promise
   await invoke('set_device_delay', { deviceId, delayMs });
 }
 
+/** Every route delay override as `(exe_name, device_id, delay_ms)` triples —
+ * the layer a route's tuning strip writes over the device's own value. */
+export async function getRouteDelays(): Promise<[string, string, number][]> {
+  return invoke<[string, string, number][]>('get_route_delays');
+}
+
+/** Set one route's delay override for a device. Writing the device's own value
+ * removes the override — inheriting is the absence. */
+export async function setRouteDelay(
+  exeName: string,
+  deviceId: string,
+  delayMs: number,
+): Promise<void> {
+  await invoke('set_route_delay', { exeName, deviceId, delayMs });
+}
+
+/** Every route share override as `(exe_name, device_id, percent)` triples. */
+export async function getRouteVolumes(): Promise<[string, string, number][]> {
+  return invoke<[string, string, number][]>('get_route_volumes');
+}
+
+/** Set one route's share override for a device. The 100 % neutral removes the
+ * override, the same rule the device layer keeps. */
+export async function setRouteVolume(
+  exeName: string,
+  deviceId: string,
+  percent: number,
+): Promise<void> {
+  await invoke('set_route_volume', { exeName, deviceId, percent });
+}
+
 /** Play the delay wizard's test tone on one device: `reps` short bursts, each
  * bracketed by `calibration-tone` events. The wizard's round-robin passes one
  * burst per call, a fresh random `leadMs` each time so the pace stays

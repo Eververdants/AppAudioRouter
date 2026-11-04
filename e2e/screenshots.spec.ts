@@ -68,6 +68,10 @@ const STATE: BridgeState = {
     ['hdmi', 70],
     ['usb', 85],
   ],
+  // The copies' numbers on the strip come from the device layer here: no
+  // route override stands, so the strip's layer words read "device".
+  routeDelays: [] as [string, string, number][],
+  routeVolumes: [] as [string, string, number][],
   sourceVolumes: [['Music.exe', 80]],
   primaryVolumes: [],
   captureDevices: [{ id: 'cable-out', name: 'CABLE Output (VB-Audio)' }],

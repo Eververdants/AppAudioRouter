@@ -4,6 +4,12 @@ import * as api from '@/lib/invoke';
 import { deviceName } from '../pure/targets';
 import type { GetRouterState, SetRouterState, TuningActions } from '../types';
 
+/** The key an override is stored under in `routeDelays` / `routeVolumes`:
+ *  lower-cased exe, the pipe, the device id. The backend's key is the same
+ *  pair with a control separator; the frontend never parses it back, so the
+ *  two spellings never have to agree. */
+const routeKey = (exeName: string, deviceId: string) => `${exeName.toLowerCase()}|${deviceId}`;
+
 /** The tuning surface, kept on its three separate axes:
  *
  *  - **device share** (`setDeviceVolume`) attenuates a copy, 100 = as produced;
@@ -46,6 +52,27 @@ export function createTuningSlice(set: SetRouterState, get: GetRouterState): Tun
         set({ deviceVolumes });
       } catch (e) {
         get().addLog(i18next.t('log.deviceVolumesFailed', { error: String(e) }), 'error');
+      }
+    },
+
+    loadRouteTunings: async () => {
+      // The two override layers arrive together: a strip shows both numbers
+      // and which layer each came from, so a load that got only one would show
+      // a delay from this route beside a share from the device, neither
+      // marked. One failed read logs quietly — the layers degrade to
+      // "inherited", which is the honest reading of a value nobody wrote.
+      try {
+        const routeDelays: Record<string, number> = {};
+        for (const [exeName, deviceId, delayMs] of await api.getRouteDelays()) {
+          routeDelays[routeKey(exeName, deviceId)] = delayMs;
+        }
+        const routeVolumes: Record<string, number> = {};
+        for (const [exeName, deviceId, percent] of await api.getRouteVolumes()) {
+          routeVolumes[routeKey(exeName, deviceId)] = percent;
+        }
+        set({ routeDelays, routeVolumes });
+      } catch (e) {
+        get().addLog(i18next.t('log.routeTuningsFailed', { error: String(e) }), 'error');
       }
     },
 
@@ -280,6 +307,81 @@ export function createTuningSlice(set: SetRouterState, get: GetRouterState): Tun
           detail: String(e),
         });
         return false;
+      }
+    },
+
+    setRouteDelayValue: async (exeName, deviceId, delayMs) => {
+      const key = routeKey(exeName, deviceId);
+      const current = get().routeDelays[key] ?? get().deviceDelays[deviceId] ?? 0;
+      const next = clampDelay(delayMs);
+      if (current === next) return true;
+      set((s) => {
+        const routeDelays = { ...s.routeDelays };
+        // The backend drops an override that repeats the device's own value —
+        // inheriting is the absence. This side mirrors that rule so the strip's
+        // layer word flips in the same breath the number settles.
+        if (next === (s.deviceDelays[deviceId] ?? 0)) delete routeDelays[key];
+        else routeDelays[key] = next;
+        return { routeDelays };
+      });
+      try {
+        await api.setRouteDelay(exeName, deviceId, next);
+        get().addLog(
+          i18next.t('log.routeDelaySet', {
+            device: deviceName(deviceId, get().devices),
+            n: next,
+          }),
+          'info',
+        );
+        await get().reconcileActiveDuplications();
+        return true;
+      } catch (e) {
+        // The backend rejected the value; roll this override back, the same
+        // only-while-still-on-screen rule every tuning write keeps.
+        set((s) => {
+          if ((s.routeDelays[key] ?? s.deviceDelays[deviceId] ?? 0) !== next) return {};
+          const routeDelays = { ...s.routeDelays };
+          if (current === (s.deviceDelays[deviceId] ?? 0)) delete routeDelays[key];
+          else routeDelays[key] = current;
+          return { routeDelays };
+        });
+        get().raiseError(i18next.t('log.routeDelaySetFailed', { error: String(e) }), {
+          detail: String(e),
+        });
+        return false;
+      }
+    },
+
+    setRouteVolume: async (exeName, deviceId, percent) => {
+      const key = routeKey(exeName, deviceId);
+      const current = get().routeVolumes[key] ?? get().deviceVolumes[deviceId] ?? 100;
+      if (current === percent) return;
+      set((s) => {
+        const routeVolumes = { ...s.routeVolumes };
+        if (percent >= 100) delete routeVolumes[key];
+        else routeVolumes[key] = percent;
+        return { routeVolumes };
+      });
+      try {
+        await api.setRouteVolume(exeName, deviceId, percent);
+        get().addLog(
+          i18next.t('log.routeVolumeSet', {
+            device: deviceName(deviceId, get().devices),
+            n: percent,
+          }),
+          'info',
+        );
+      } catch (e) {
+        set((s) => {
+          if ((s.routeVolumes[key] ?? s.deviceVolumes[deviceId] ?? 100) !== percent) return {};
+          const routeVolumes = { ...s.routeVolumes };
+          if (current >= 100) delete routeVolumes[key];
+          else routeVolumes[key] = current;
+          return { routeVolumes };
+        });
+        get().raiseError(i18next.t('log.routeVolumeSetFailed', { error: String(e) }), {
+          detail: String(e),
+        });
       }
     },
 

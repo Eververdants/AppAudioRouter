@@ -16,13 +16,29 @@ export interface TuningState {
    * mirrored loses its reading instead of keeping a stale one.
    */
   deviceLatencyMs: Record<string, number>;
-  /** Per-device delay compensation in milliseconds (signed). */
+  /** Per-device delay compensation in milliseconds (signed) — the device's
+   * own layer, what the settings page and the calibration wizard write. */
   deviceDelays: Record<string, number>;
+  /**
+   * Route delay overrides, keyed "`exe`|`device`" (exe lower-cased): the delay
+   * one route's copy of a device plays at when it asked for a different number
+   * than the device's own. An absent key is the "inherited" answer — the
+   * effective value is `routeDelays[key] ?? deviceDelays[device] ?? 0`, and the
+   * interface says which layer every shown value came from.
+   */
+  routeDelays: Record<string, number>;
   /** How much one −/+ click changes a delay, in milliseconds. A UI preference
    * (persisted to localStorage, like the theme), not an engine setting. */
   delayStepMs: number;
-  /** Per-device volume in percent (100 = the level the app produced). */
+  /** Per-device volume in percent (100 = the level the app produced) — the
+   * device's own layer. */
   deviceVolumes: Record<string, number>;
+  /**
+   * Route share overrides, keyed like `routeDelays`: the share one route's
+   * copy of a device plays at when it differs from the device's own. Absent is
+   * "inherited", effective = `routeVolumes[key] ?? deviceVolumes[device] ?? 100`.
+   */
+  routeVolumes: Record<string, number>;
   /**
    * Per-program primary volume in percent, keyed by executable name — the
    * program's session volume, which is what its primary device plays at and
@@ -61,5 +77,15 @@ export interface TuningActions {
    * in one action, and re-read the values that wrote. */
   alignSourceLevels: () => Promise<void>;
   setDeviceDelayValue: (deviceId: string, delayMs: number) => Promise<boolean>;
+  /** Read the two override layers (route delays, route shares). */
+  loadRouteTunings: () => Promise<void>;
+  /**
+   * Set one route's delay override for a device — the layer the board's tuning
+   * strip writes. Writing the device's own value drops the override, so the
+   * strip returns to the inherited number and says so.
+   */
+  setRouteDelayValue: (exeName: string, deviceId: string, delayMs: number) => Promise<boolean>;
+  /** Set one route's share override for a device; the neutral 100 drops it. */
+  setRouteVolume: (exeName: string, deviceId: string, percent: number) => Promise<void>;
   setDelayStep: (stepMs: number) => void;
 }

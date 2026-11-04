@@ -178,12 +178,15 @@ impl DuplicationManager {
                     delay_ms: AtomicI32::new(if feed_tap {
                         0
                     } else {
-                        self.delays.get(&device_id)
+                        // The copy's own numbers: the route's override for this
+                        // device when one stands, the device's own value when
+                        // not (see `config::delays` — the two layers).
+                        self.delays.get_for_route(exe_name, &device_id)
                     }),
                     volume_percent: AtomicU32::new(if feed_tap {
                         100
                     } else {
-                        self.volumes.get(&device_id)
+                        self.volumes.get_for_route(exe_name, &device_id)
                     }),
                     feed_tap,
                     chain_latency_frames: chain_latency,

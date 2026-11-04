@@ -3,7 +3,8 @@
 //! [`DuplicationManager`] is one map of pid → engine plus the persisted per-device
 //! and per-program values an engine is built from. This file is the ownership
 //! half: [`DuplicationManager::new`], the live pushes that only store an atomic
-//! ([`DuplicationManager::update_delay`], [`DuplicationManager::update_volume`],
+//! ([`DuplicationManager::update_primary_delay`],
+//! [`DuplicationManager::update_delay_for`], [`DuplicationManager::update_volume_for`],
 //! [`DuplicationManager::update_source_volume`]), and the four steps that decide
 //! who is seated — [`DuplicationManager::stop`], [`DuplicationManager::evict`],
 //! [`DuplicationManager::begin_start`] and [`DuplicationManager::unregister`].
@@ -70,10 +71,12 @@ impl DuplicationManager {
         }
     }
 
-    /// Push a new delay value to any live engine using `device_id`, regardless
-    /// of whether the device is a mirror or the primary one. Persisting the
-    /// value is the caller's job (see `DelayConfig`).
-    pub fn update_delay(&self, device_id: &str, delay_ms: i32) {
+    /// Push a new device-layer delay to the engines where `device_id` is the
+    /// primary: the baseline number the group aligns against has no route
+    /// override, because the primary has no copy of its own to override for.
+    /// Mirror pushes go through [`Self::update_delay_for`], one route at a
+    /// time. Persisting the value is the caller's job (see `DelayConfig`).
+    pub fn update_primary_delay(&self, device_id: &str, delay_ms: i32) {
         for engine in self
             .engines
             .lock()
@@ -83,6 +86,24 @@ impl DuplicationManager {
             if engine.primary_device_id == device_id {
                 engine.primary_delay_ms.store(delay_ms, Ordering::Relaxed);
             }
+        }
+    }
+
+    /// Push a new delay value to the one route that owns it: the engines
+    /// running for `exe`, for this device only. This is the route layer's
+    /// write — `update_delay` below is the device layer's, and a route that
+    /// overrides the device must not be stomped by it (the command decides
+    /// which push a change needs; see `commands/tuning.rs`).
+    pub fn update_delay_for(&self, exe: &str, device_id: &str, delay_ms: i32) {
+        for engine in self
+            .engines
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+        {
+            if engine.exe_name != exe {
+                continue;
+            }
             for mirror in &engine.mirrors {
                 if mirror.device_id == device_id {
                     mirror.delay_ms.store(delay_ms, Ordering::Relaxed);
@@ -91,22 +112,23 @@ impl DuplicationManager {
         }
     }
 
-    /// Push a new volume value to any live engine using `device_id` as a
-    /// mirror. Persisting the value is the caller's job (see `VolumeConfig`).
-    ///
-    /// The primary device takes no share anymore: its loudness is the
-    /// program's session volume (`update_primary_volume`), which is a
-    /// property of the program rather than of the device. A value stored for
-    /// a device applies whenever that device plays as a copy — including for
-    /// an engine where it is the primary of one route and a mirror of
-    /// another.
-    pub fn update_volume(&self, device_id: &str, percent: u32) {
+    /// Push a new share value to the one route that owns it: the engines
+    /// running for `exe`, for this device only — the route layer's write, the
+    /// twin of [`Self::update_delay_for`]. Persisting the value is the
+    /// caller's job (see `VolumeConfig`). The primary device takes no share:
+    /// its loudness is the program's session volume
+    /// (`update_primary_volume`), a property of the program rather than of
+    /// the device.
+    pub fn update_volume_for(&self, exe: &str, device_id: &str, percent: u32) {
         for engine in self
             .engines
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .values()
         {
+            if engine.exe_name != exe {
+                continue;
+            }
             for mirror in &engine.mirrors {
                 if mirror.device_id == device_id {
                     mirror.volume_percent.store(percent, Ordering::Relaxed);

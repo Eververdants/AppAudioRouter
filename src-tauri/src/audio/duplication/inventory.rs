@@ -174,6 +174,25 @@ impl DuplicationManager {
             })
             .collect()
     }
+
+    /// The programs whose live engines use `device_id` — as a mirror or as the
+    /// primary — named by executable, once each. The tuning commands read this
+    /// to push a device-layer change to every route that does not override it;
+    /// a route that does override keeps its own number.
+    pub fn exe_names_using_device(&self, device_id: &str) -> Vec<String> {
+        let engines = self.engines.lock().unwrap_or_else(|e| e.into_inner());
+        let mut names: Vec<String> = engines
+            .values()
+            .filter(|engine| {
+                engine.primary_device_id == device_id
+                    || engine.mirrors.iter().any(|m| m.device_id == device_id)
+            })
+            .map(|engine| engine.exe_name.clone())
+            .collect();
+        names.sort();
+        names.dedup();
+        names
+    }
 }
 
 /// The route one engine is serving right now, if it is serving one.

@@ -25,12 +25,14 @@ export function Inspector({
   const sessions = useRouterStore((s) => s.sessions);
   const selectedPids = useRouterStore((s) => s.selectedPids);
   const deviceDelays = useRouterStore((s) => s.deviceDelays);
+  const routeDelays = useRouterStore((s) => s.routeDelays);
   const delayStepMs = useRouterStore((s) => s.delayStepMs);
   const deviceVolumes = useRouterStore((s) => s.deviceVolumes);
+  const routeVolumes = useRouterStore((s) => s.routeVolumes);
   const primaryVolumes = useRouterStore((s) => s.primaryVolumes);
   const setPrimaryVolume = useRouterStore((s) => s.setPrimaryVolume);
-  const setDeviceVolume = useRouterStore((s) => s.setDeviceVolume);
-  const setDeviceDelayValue = useRouterStore((s) => s.setDeviceDelayValue);
+  const setRouteVolume = useRouterStore((s) => s.setRouteVolume);
+  const setRouteDelayValue = useRouterStore((s) => s.setRouteDelayValue);
 
   const exeName = sessions.find((s) => s.pid === selectedPids[0])?.exe_name;
   const deviceId = inspectorKey.slice(4);
@@ -44,6 +46,14 @@ export function Inspector({
   // is a copy. A device whose delay is not the group's smallest is still a
   // mirror; the role words below follow the plan's own order.
   const isPrimary = drawn.indexOf(deviceId) === 0;
+  // What this route's copy of the device plays at, and which layer said so:
+  // the route's override when one stands, the device's own value when not.
+  // The two scopes (device = the hardware's number, route = this route's copy
+  // of it) are the config's layers, and the strip is the only place a route
+  // may write its own.
+  const routeKey = exeName !== undefined ? `${exeName.toLowerCase()}|${deviceId}` : null;
+  const delayOverridden = routeKey !== null && routeDelays[routeKey] !== undefined;
+  const shareOverridden = routeKey !== null && routeVolumes[routeKey] !== undefined;
 
   let body: React.ReactNode;
   if (isPrimary) {
@@ -86,9 +96,17 @@ export function Inspector({
       </>
     );
   } else {
-    const delay = deviceDelays[deviceId] ?? 0;
-    const share = deviceVolumes[deviceId] ?? 100;
+    const delayOverride = routeKey !== null ? routeDelays[routeKey] : undefined;
+    const shareOverride = routeKey !== null ? routeVolumes[routeKey] : undefined;
+    const delay = delayOverride ?? deviceDelays[deviceId] ?? 0;
+    const share = shareOverride ?? deviceVolumes[deviceId] ?? 100;
     const latency = deviceLatencyMs[deviceId];
+    const stepRouteDelay = (next: number) => {
+      // A program that left the list has no route to tune — the same guard the
+      // primary volume's step keeps.
+      if (exeName === undefined) return;
+      void setRouteDelayValue(exeName, deviceId, clampDelay(next));
+    };
     body = (
       <>
         <div className="flex items-center gap-2.5">
@@ -118,8 +136,14 @@ export function Inspector({
             up: t('deviceDelay.stepUp', { step: formatStep(delayStepMs) }),
             down: t('deviceDelay.stepDown', { step: formatStep(delayStepMs) }),
           }}
-          onCommit={(next) => void setDeviceDelayValue(deviceId, clampDelay(next))}
+          onCommit={stepRouteDelay}
         />
+        <span
+          className="flex-none self-center font-mono text-[9.5px] uppercase tracking-[0.08em] text-text-muted"
+          title={delayOverridden ? t('stage.layerRouteTitle') : t('stage.layerDeviceTitle')}
+        >
+          {delayOverridden ? t('stage.layerRoute') : t('stage.layerDevice')}
+        </span>
         <StripValue
           kind="share"
           label={t('stage.stripShare')}
@@ -136,8 +160,17 @@ export function Inspector({
             up: t('deviceVolume.stepUp', { step: '5%' }),
             down: t('deviceVolume.stepDown', { step: '5%' }),
           }}
-          onCommit={(next) => void setDeviceVolume(deviceId, next)}
+          onCommit={(next) => {
+            if (exeName === undefined) return;
+            void setRouteVolume(exeName, deviceId, next);
+          }}
         />
+        <span
+          className="flex-none self-center font-mono text-[9.5px] uppercase tracking-[0.08em] text-text-muted"
+          title={shareOverridden ? t('stage.layerRouteTitle') : t('stage.layerDeviceTitle')}
+        >
+          {shareOverridden ? t('stage.layerRoute') : t('stage.layerDevice')}
+        </span>
       </>
     );
   }

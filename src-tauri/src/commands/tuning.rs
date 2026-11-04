@@ -57,7 +57,17 @@ pub fn set_device_delay(
     // about what a device id is.
     audio::routing::validate_device_id(&device_id).map_err(|e| e.to_string())?;
     delays.set(&device_id, delay_ms)?;
-    duplications.update_delay(&device_id, delay_ms);
+    // The primary's baseline has no route override to get in its way — it is
+    // the number the group aligns against.
+    duplications.update_primary_delay(&device_id, delay_ms);
+    // The device layer changed, but what a route plays at is the *effective*
+    // value — its override where one stands, this new default where not. Each
+    // route is pushed its own number, so a change here can never stomp the
+    // override a route asked for.
+    for exe in duplications.exe_names_using_device(&device_id) {
+        let effective = delays.get_for_route(&exe, &device_id);
+        duplications.update_delay_for(&exe, &device_id, effective);
+    }
     Ok(())
 }
 
@@ -65,6 +75,38 @@ pub fn set_device_delay(
 #[tauri::command]
 pub fn get_device_delays(delays: State<'_, Arc<DelayConfig>>) -> Vec<(String, i32)> {
     delays.all()
+}
+
+/// Set one route's delay for a device — the **override** layer the board's
+/// tuning strip writes — and push it to the engines running for that program.
+///
+/// The value covers the device's own delay for *this route only*; other routes
+/// of the same device keep the device's number. Writing the device's own value
+/// removes the override: inheriting is the absence, and a second copy of the
+/// same number under another name is a drift waiting to happen.
+#[tauri::command]
+pub fn set_route_delay(
+    exe_name: String,
+    device_id: String,
+    delay_ms: i32,
+    delays: State<'_, Arc<DelayConfig>>,
+    duplications: State<'_, DuplicationManager>,
+) -> Result<(), String> {
+    info!("cmd: set_route_delay exe={exe_name} device={device_id} delay={delay_ms}ms");
+    require_exe_name("a route delay", &exe_name)?;
+    audio::routing::validate_device_id(&device_id).map_err(|e| e.to_string())?;
+    delays.set_route(&exe_name, &device_id, delay_ms)?;
+    let effective = delays.get_for_route(&exe_name, &device_id);
+    duplications.update_delay_for(&exe_name, &device_id, effective);
+    Ok(())
+}
+
+/// Every route delay override as `(exe_name, device_id, delay_ms)` triples —
+/// the triples that decide, for a routed copy, whether the number on the strip
+/// comes from this route or from the device.
+#[tauri::command]
+pub fn get_route_delays(delays: State<'_, Arc<DelayConfig>>) -> Vec<(String, String, i32)> {
+    delays.overrides_all()
 }
 
 /// Set a device's volume (percent, 0–100) and push it to any live engine using
@@ -91,7 +133,12 @@ pub fn set_device_volume(
     // and read back by it for as long as the file lives.
     audio::routing::validate_device_id(&device_id).map_err(|e| e.to_string())?;
     volumes.set(&device_id, percent)?;
-    duplications.update_volume(&device_id, percent);
+    // The device layer changed; each route is pushed its own *effective* share,
+    // so a route holding an override keeps the number it asked for.
+    for exe in duplications.exe_names_using_device(&device_id) {
+        let effective = volumes.get_for_route(&exe, &device_id);
+        duplications.update_volume_for(&exe, &device_id, effective);
+    }
     Ok(())
 }
 
@@ -99,6 +146,35 @@ pub fn set_device_volume(
 #[tauri::command]
 pub fn get_device_volumes(volumes: State<'_, Arc<VolumeConfig>>) -> Vec<(String, u32)> {
     volumes.all()
+}
+
+/// Set one route's share for a device — the **override** layer the board's
+/// tuning strip writes — and push it to the engines running for that program.
+/// Writing the device's own share (or the 100 % neutral) removes the override.
+#[tauri::command]
+pub fn set_route_volume(
+    exe_name: String,
+    device_id: String,
+    percent: u32,
+    volumes: State<'_, Arc<VolumeConfig>>,
+    duplications: State<'_, DuplicationManager>,
+) -> Result<(), String> {
+    info!("cmd: set_route_volume exe={exe_name} device={device_id} volume={percent}%");
+    require_exe_name("a route share", &exe_name)?;
+    if percent > 100 {
+        return Err("volume out of range 0-100".to_string());
+    }
+    audio::routing::validate_device_id(&device_id).map_err(|e| e.to_string())?;
+    volumes.set_route(&exe_name, &device_id, percent)?;
+    let effective = volumes.get_for_route(&exe_name, &device_id);
+    duplications.update_volume_for(&exe_name, &device_id, effective);
+    Ok(())
+}
+
+/// Every route share override as `(exe_name, device_id, percent)` triples.
+#[tauri::command]
+pub fn get_route_volumes(volumes: State<'_, Arc<VolumeConfig>>) -> Vec<(String, String, u32)> {
+    volumes.overrides_all()
 }
 
 /// Set one program's own level (0–[`config::SOURCE_VOLUME_MAX`], where 100 is
