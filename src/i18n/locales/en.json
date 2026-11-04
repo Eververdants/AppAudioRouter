@@ -326,6 +326,8 @@
     "emptyHint": "Every sound follows the system default device, {{device}}.",
     "emptyNoDevice": "Every sound follows the system default device.",
     "openBoard": "Open {{name}}'s board",
+    "diagnose": "Diagnose",
+    "diagnoseTitle": "Open {{name}}'s signal-path diagnosis",
     "rolePrimary": "Main",
     "roleCopy": "Copy",
     "roleFeed": "Input",
@@ -351,7 +353,9 @@
     "routedManyMore": "{{n}} apps → {{device}} +{{m}}",
     "undo": "Undo",
     "dismiss": "Dismiss",
-    "openLog": "See the record"
+    "openLog": "See the record",
+    "why": "Why",
+    "whyTitle": "Open the diagnostics page and see what happened along the path"
   },
   "log": {
     "deviceRefreshed": "Device list refreshed ({{n}})",

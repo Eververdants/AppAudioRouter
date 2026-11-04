@@ -39,6 +39,7 @@ export function Toast() {
   const dismissError = useRouterStore((s) => s.dismissError);
   const setTab = useRouterStore((s) => s.setTab);
   const setView = useRouterStore((s) => s.setView);
+  const openDiagnostics = useRouterStore((s) => s.openDiagnostics);
   // Held while the pointer or the keyboard is on *that* card, so a user reaching
   // for the button does not have it taken away mid-reach. Which card is held,
   // not whether one is: two cards can stand at once, and freezing both
@@ -168,6 +169,20 @@ export function Toast() {
                 an error nobody asked for still has to be dismissable by hand,
                 and a sticky one has nothing else to take it away. */}
             <div className="flex flex-none items-center gap-0.5">
+              {/* The "why" door: the diagnostics page walks the path this
+                  failure happened on and answers in sentences. The record
+                  below keeps the whole story; this one reads the present. */}
+              <button
+                type="button"
+                onClick={() => {
+                  openDiagnostics();
+                  dismissError();
+                }}
+                title={t('toast.whyTitle')}
+                className="pressable h-5 rounded-full px-2 text-[11px] font-semibold text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
+              >
+                {t('toast.why')}
+              </button>
               {/* The record keeps the whole story — every line this failure
                   wrote, and everything that came before it — so the card says
                   where it is rather than being the only place the reason

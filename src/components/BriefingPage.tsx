@@ -293,6 +293,7 @@ function BriefingCard({ card, liveness }: { card: Card; liveness: boolean }) {
   const selectProcess = useRouterStore((s) => s.selectProcess);
   const setTab = useRouterStore((s) => s.setTab);
   const setView = useRouterStore((s) => s.setView);
+  const openDiagnostics = useRouterStore((s) => s.openDiagnostics);
   const exeKey = card.exeName.toLowerCase();
   const sounding = useRouterStore((s) => s.soundingExes[exeKey] === true);
 
@@ -352,6 +353,18 @@ function BriefingCard({ card, liveness }: { card: Card; liveness: boolean }) {
       {!sounding && (
         <span className="flex-none text-xs text-text-muted">{t('briefingPage.quiet')}</span>
       )}
+      {/* The row's way into the diagnostics page, naming this program: the
+          page reports; the diagnosis explains. Still no operation here —
+          walking to a read-only page is not one. */}
+      <button
+        type="button"
+        onClick={() => openDiagnostics(card.pid)}
+        title={t('briefingPage.diagnoseTitle', { name: card.name })}
+        aria-label={t('briefingPage.diagnoseTitle', { name: card.name })}
+        className="pressable flex-none rounded-seg px-1.5 py-0.5 text-[11px] text-text-muted outline-none hover:text-accent focus-visible:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+      >
+        {t('briefingPage.diagnose')}
+      </button>
     </motion.div>
   );
 }

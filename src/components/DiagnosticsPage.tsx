@@ -44,20 +44,24 @@ export function DiagnosticsPage() {
   const routedPids = useRouterStore((s) => s.routedPids);
   const sessions = useRouterStore((s) => s.sessions);
   const soundingExes = useRouterStore((s) => s.soundingExes);
+  const diagnosticsPid = useRouterStore((s) => s.diagnosticsPid);
   const addLog = useRouterStore((s) => s.addLog);
   const raiseError = useRouterStore((s) => s.raiseError);
   // The copy button's one-word answer, the way the activity record's does.
   const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle');
 
-  // The path to walk: a routed program first — that is whose sound someone is
-  // asking about — then the first program that is sounding, then anything at
-  // all, so the page is never a shrug on a machine that is playing music.
-  const pid = (() => {
-    const routed = Object.entries(routedPids).find(([, ids]) => ids.length > 0);
-    if (routed !== undefined) return Number(routed[0]);
-    const sounding = sessions.find((s) => soundingExes[s.exe_name.toLowerCase()] === true);
-    return sounding?.pid ?? sessions[0]?.pid;
-  })();
+  // The path to walk: a program a door named first (the error card's "why",
+  // a briefing row's action), then the page's own pick — a routed program,
+  // then the first program that is sounding, then anything at all, so the
+  // page is never a shrug on a machine that is playing music.
+  const pid =
+    diagnosticsPid ??
+    (() => {
+      const routed = Object.entries(routedPids).find(([, ids]) => ids.length > 0);
+      if (routed !== undefined) return Number(routed[0]);
+      const sounding = sessions.find((s) => soundingExes[s.exe_name.toLowerCase()] === true);
+      return sounding?.pid ?? sessions[0]?.pid;
+    })();
 
   const [stages, setStages] = useState<PathStage[] | null>(null);
   const [error, setError] = useState<string | null>(null);

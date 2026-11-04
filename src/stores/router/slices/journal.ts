@@ -54,5 +54,8 @@ export function createJournalSlice(set: SetRouterState, get: GetRouterState): Jo
     setView: (view) => set(view === 'activity' ? { view, unreadErrors: 0 } : { view }),
 
     setTab: (tab) => set(tab === 'activity' ? { tab, unreadErrors: 0 } : { tab }),
+
+    openDiagnostics: (pid) =>
+      set({ view: 'diagnostics', diagnosticsPid: pid === undefined ? null : pid }),
   };
 }

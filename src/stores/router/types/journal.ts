@@ -21,6 +21,13 @@ export interface JournalState {
    */
   view: WorkView;
   tab: WorkTab;
+  /**
+   * The program a diagnostics visit is about, when a door named one. `null`
+   * leaves the page its own pick — the first routed program, then the first
+   * sounding one, then anything — which is the program a person asking "why is
+   * this silent" would have picked in.
+   */
+  diagnosticsPid: number | null;
 }
 
 /** The two channels, which are not interchangeable (AGENTS.md red line):
@@ -45,4 +52,10 @@ export interface JournalActions {
   /** Which surface the window shows, and which tab the work area is on. */
   setView: (view: WorkView) => void;
   setTab: (tab: WorkTab) => void;
+  /**
+   * Walk to the diagnostics page, optionally naming the program the visit is
+   * about. The door the error card's "why" and the briefing page's per-row
+   * action share — navigation, never a diagnosis of its own.
+   */
+  openDiagnostics: (pid?: number) => void;
 }

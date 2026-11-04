@@ -326,6 +326,8 @@
     "emptyHint": "所有声音都跟着系统默认设备「{{device}}」走。",
     "emptyNoDevice": "所有声音都跟着系统默认设备走。",
     "openBoard": "打开「{{name}}」的看板",
+    "diagnose": "诊断",
+    "diagnoseTitle": "打开「{{name}}」的信号路径诊断",
     "rolePrimary": "主输出",
     "roleCopy": "副本",
     "roleFeed": "输入",
@@ -351,7 +353,9 @@
     "routedManyMore": "{{n}} 个程序 → {{device}} +{{m}}",
     "undo": "撤销",
     "dismiss": "不再显示",
-    "openLog": "看记录"
+    "openLog": "看记录",
+    "why": "为什么",
+    "whyTitle": "打开诊断页，看这条路径上发生了什么"
   },
   "log": {
     "deviceRefreshed": "设备列表已刷新（{{n}} 项）",
