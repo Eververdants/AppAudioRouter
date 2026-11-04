@@ -75,14 +75,16 @@ jobs:
           # The release page is an indexed landing page, so it carries the
           # same description and links as the README instead of a placeholder.
           releaseBody: |
-            Per-app audio routing for Windows 10 and 11 — send one program to several output devices at once, each with its own delay compensation and its own volume; since 2.3.0, send one program's output into another program's input. Routing calls Core Audio directly from one native binary: no helper process, and no driver bundled or installed by the app. Feeds run through a loopback endpoint pair you install and name once in Settings.
+            Per-app audio routing for Windows 11 — send one program to several output devices at once, each with its own delay compensation and its own volume, or into another program's input. On Windows 10, single-device routing is the supported surface: multi-device output and feeds need Windows 11 build 20348+, and the app checks at the entry points and says so. Routing calls Core Audio directly from one native binary: no helper process, and no driver bundled or installed by the app. Feeds run through a loopback endpoint pair you install and name once in Settings.
 
             ### What's in this release
 
-            - **Send one program into another's input** — the destination picker lists every program that can take sound in; selecting one connects it on the spot, with undo in the toast. The loopback pair is picked in Settings, and an unconfigured pair is named on the board rather than pretended past.
-            - **Delay calibration wizard** — each device plays a short tone in turn, you tap when you hear it, and the measured differences are written as the compensation.
-            - **A tray menu that does the whole job** — settings, start-with-Windows, stop all routes, quit; in the interface's own language.
-            - **The first run is a tour** — four screens on a new machine; an upgrade answers one question first, what to do with the previous version's settings.
+            - **A shell with room for what comes next** — a sidebar carries six surfaces: home, the routing board, status, diagnostics, activity and settings; the home surface answers "where does this program's sound go" at a glance.
+            - **The system explains itself** — a diagnostics page reads the signal path as a one-time snapshot (session → endpoint assignment → engine → each copy → feeds → primary output), every segment a plain-language verdict, and the report can be copied or kept as a file.
+            - **Devices introduce themselves; the engine speaks their format** — pickers and diagnostics show each endpoint's mix format (48 kHz · 2 ch), capture follows the route's primary device as canonical float32, and a latency ledger books every chain's depth so a future processor cannot desync the copies.
+            - **One file carries every memory** — Settings → About exports the whole configuration as a versioned JSON; restoring backs the current state up first and refuses a schema it does not know.
+            - **Feeds tell the truth about inputs** — a rule that would close a loop is refused before it is recorded, and the wording says the target's input is replaced, not mixed.
+            - **A device that comes back rejoins** — replugging a copy's device restores that copy once from the remembered route; nothing polls.
 
             ### Install
 
