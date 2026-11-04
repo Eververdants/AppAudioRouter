@@ -168,6 +168,12 @@ impl DuplicationManager {
             .map(|(device_id, feed_tap)| {
                 let branch_chain = chain::branch_chain(feed_tap);
                 let chain_latency = branch_chain.latency_frames();
+                // The ring is sized once, here, from the same worst case the
+                // capacity field books: the queue's first growth must not wait
+                // for the first packet — a reallocation inside the capture
+                // path is exactly the allocation the real-time rules forbid.
+                let ring_samples =
+                    (ring_capacity + capture_chain_latency + chain_latency) * channels;
                 Arc::new(MirrorChannel {
                     delay_ms: AtomicI32::new(if feed_tap {
                         0
@@ -183,8 +189,8 @@ impl DuplicationManager {
                     chain_latency_frames: chain_latency,
                     branch_chain: Mutex::new(branch_chain),
                     device_id,
-                    ring: Mutex::new(VecDeque::new()),
-                    capacity: (ring_capacity + capture_chain_latency + chain_latency) * channels,
+                    ring: Mutex::new(VecDeque::with_capacity(ring_samples)),
+                    capacity: ring_samples,
                     enabled: AtomicBool::new(true),
                     wakeups: AtomicU64::new(0),
                     stream_latency_ms: AtomicU32::new(0),
