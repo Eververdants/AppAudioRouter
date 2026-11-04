@@ -17,21 +17,52 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use log::debug;
-use windows::Win32::Media::Audio::{IAudioClient, IMMDevice, WAVEFORMATEX};
+use windows::Win32::Media::Audio::{IAudioClient, IMMDevice, WAVEFORMATEX, WAVEFORMATEXTENSIBLE};
+use windows::Win32::Media::Multimedia::KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
 use windows::Win32::System::Com::{CoTaskMemFree, CLSCTX_ALL};
+use windows::core::GUID;
+
+/// The tags and subtypes the sample-format word names, as the ABI fixes them.
+const WAVE_FORMAT_PCM_TAG: u16 = 1;
+const WAVE_FORMAT_IEEE_FLOAT_TAG: u16 = 3;
+const EXTENSIBLE_TAG: u16 = 0xFFFE;
 
 /// The mix-format facts a route cares about, as the UI prints them.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeviceCaps {
     /// The endpoint's shared-mode sample rate, in Hz.
     pub sample_rate: u32,
     /// Channels in the endpoint's mix format.
     pub channels: u16,
+    /// The endpoint's channel mask (`WAVEFORMATEXTENSIBLE::dwChannelMask`),
+    /// or 0 when the endpoint speaks a plain `WAVEFORMATEX` that names no
+    /// positions. The speaker-layout work reads it; nothing displays it yet.
+    pub mask: u32,
+    /// Bits per sample as the endpoint's mix format stores them.
+    pub bits: u16,
+    /// The sample format in one short word — `f32` / `s24` / … — or `?` when
+    /// the endpoint speaks a tag this module does not name.
+    pub sample_format: String,
+}
+
+impl serde::Serialize for DeviceCaps {
+    /// Hand-rolled so the one-line spelling travels with the numbers: `label`
+    /// is computed, not stored, so it cannot drift from what `label()` prints.
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let mut st = serializer.serialize_struct("DeviceCaps", 5)?;
+        st.serialize_field("sample_rate", &self.sample_rate)?;
+        st.serialize_field("channels", &self.channels)?;
+        st.serialize_field("mask", &self.mask)?;
+        st.serialize_field("bits", &self.bits)?;
+        st.serialize_field("label", &self.label())?;
+        st.end()
+    }
 }
 
 impl DeviceCaps {
     /// The one line the interface shows. Kept here, next to the numbers, so the
-    /// spelling cannot drift between the settings page and the diagnostics.
+    /// spelling cannot drift between the pickers and the diagnostics.
     pub fn label(&self) -> String {
         let khz = self.sample_rate as f64 / 1000.0;
         let rate = if khz.fract() == 0.0 {
@@ -88,6 +119,27 @@ fn read_caps(device: &IMMDevice) -> Option<DeviceCaps> {
     result
 }
 
+/// The sample-format word for an extensible format: the subtype GUID says
+/// float or integer, the stored bits say the width.
+fn sample_format_of(sub: &GUID, bits: u16) -> String {
+    if *sub == KSDATAFORMAT_SUBTYPE_IEEE_FLOAT {
+        format!("f{bits}")
+    } else {
+        // PCM is the only other subtype a shared-mode mix format speaks in
+        // practice; anything rarer is named, not guessed at.
+        format!("s{bits}")
+    }
+}
+
+/// The same word for a plain (non-extensible) format, from the tag alone.
+fn sample_format_of_tag(tag: u16, bits: u16) -> String {
+    match tag {
+        WAVE_FORMAT_IEEE_FLOAT_TAG => format!("f{bits}"),
+        WAVE_FORMAT_PCM_TAG => format!("s{bits}"),
+        _ => "?".to_string(),
+    }
+}
+
 fn read_caps_inner(device: &IMMDevice) -> Option<DeviceCaps> {
     let client: IAudioClient = match unsafe { device.Activate(CLSCTX_ALL, None) } {
         Ok(client) => client,
@@ -106,9 +158,29 @@ fn read_caps_inner(device: &IMMDevice) -> Option<DeviceCaps> {
     let caps = unsafe {
         // SAFETY: wfx is a valid WAVEFORMATEX owned by this read.
         let fmt: &WAVEFORMATEX = &*wfx;
+        // A mix format is almost always WAVEFORMATEXTENSIBLE — the tag that
+        // carries the channel mask and the true subtype — but a plain
+        // WAVEFORMATEX is legal, and one that names no positions gets a mask
+        // of zero rather than a guess.
+        let (mask, sample_format) = if fmt.wFormatTag == EXTENSIBLE_TAG {
+            // The GUID's natural alignment can exceed the buffer's, so the
+            // extensible fields are read by value rather than through a
+            // reference to the wider struct. Already inside the block that
+            // covers this read: the tag guarantees the buffer holds a full
+            // WAVEFORMATEXTENSIBLE, and the reads are by-value and unaligned.
+            let ext = (fmt as *const WAVEFORMATEX).cast::<WAVEFORMATEXTENSIBLE>();
+            let mask = core::ptr::addr_of!((*ext).dwChannelMask).read_unaligned();
+            let sub = core::ptr::addr_of!((*ext).SubFormat).read_unaligned();
+            (mask, sample_format_of(&sub, fmt.wBitsPerSample))
+        } else {
+            (0, sample_format_of_tag(fmt.wFormatTag, fmt.wBitsPerSample))
+        };
         DeviceCaps {
             sample_rate: fmt.nSamplesPerSec,
             channels: fmt.nChannels,
+            mask,
+            bits: fmt.wBitsPerSample,
+            sample_format,
         }
     };
     // SAFETY: balances GetMixFormat's allocation.
@@ -127,29 +199,34 @@ mod tests {
     /// and never a decimal the endpoint did not say.
     #[test]
     fn the_label_says_what_the_endpoint_said() {
-        assert_eq!(
-            DeviceCaps {
-                sample_rate: 48000,
-                channels: 2
-            }
-            .label(),
-            "48 kHz · 2 ch"
-        );
-        assert_eq!(
-            DeviceCaps {
-                sample_rate: 44100,
-                channels: 6
-            }
-            .label(),
-            "44.1 kHz · 6 ch"
-        );
-        assert_eq!(
-            DeviceCaps {
-                sample_rate: 96000,
-                channels: 2
-            }
-            .label(),
-            "96 kHz · 2 ch"
-        );
+        let caps = |rate: u32, ch: u16| DeviceCaps {
+            sample_rate: rate,
+            channels: ch,
+            mask: 0,
+            bits: 32,
+            sample_format: "f32".to_string(),
+        };
+        assert_eq!(caps(48000, 2).label(), "48 kHz · 2 ch");
+        assert_eq!(caps(44100, 6).label(), "44.1 kHz · 6 ch");
+        assert_eq!(caps(96000, 2).label(), "96 kHz · 2 ch");
+    }
+
+    /// The serialized shape the pickers read: the computed label travels with
+    /// the numbers, so the frontend never grows its own formatting.
+    #[test]
+    fn the_payload_carries_the_label_it_prints() {
+        let caps = DeviceCaps {
+            sample_rate: 48000,
+            channels: 2,
+            mask: 3,
+            bits: 32,
+            sample_format: "f32".to_string(),
+        };
+        let json = serde_json::to_value(&caps).unwrap();
+        assert_eq!(json["label"], "48 kHz · 2 ch");
+        assert_eq!(json["sample_rate"], 48000);
+        assert_eq!(json["channels"], 2);
+        assert_eq!(json["mask"], 3);
+        assert_eq!(json["bits"], 32);
     }
 }

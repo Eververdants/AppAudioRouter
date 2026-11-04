@@ -3,10 +3,21 @@
 export interface AudioDevice {
   id: string;
   name: string;
-  /** What the endpoint says it can do, read off its mix format. Absent when
-   *  the endpoint refused to say, and absent on backends that do not read it
-   *  (the e2e fake) — both read as "unlabelled", never as "broken". */
-  caps?: { sample_rate: number; channels: number };
+  /** What the endpoint says it can do, read off its mix format: the numbers,
+   *  and the one-line spelling (`48 kHz · 2 ch`) the backend computes from
+   *  them — one formatter, never two. Absent when the endpoint refused to
+   *  say, and absent on backends that do not read it (the e2e fake) — both
+   *  read as "unlabelled", never as "broken". */
+  caps?: {
+    sample_rate: number;
+    channels: number;
+    /** The channel mask (positions the endpoint names), 0 when it names none. */
+    mask: number;
+    /** Bits per sample, and the sample format in one short word (f32, s24…). */
+    bits: number;
+    sample_format: string;
+    label: string;
+  };
 }
 
 /** What this Windows can carry, read once from the registry (`platform.rs`):
@@ -24,6 +35,9 @@ export interface PathStage {
   state: 'ok' | 'warn' | 'fail' | 'unknown';
   title: string;
   detail: string;
+  /** A line of figures (a format, a build) printed in monospace under the
+   *  detail. Absent when the stage has none. */
+  meta?: string;
 }
 
 export interface AudioSession {

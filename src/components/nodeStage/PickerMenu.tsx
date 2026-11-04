@@ -33,6 +33,25 @@ function PickerEmpty({ text }: { text: string }) {
   return <div className="px-2.5 py-1.5 text-[11px] text-text-muted">{text}</div>;
 }
 
+/** The endpoint's own format line — `48 kHz · 2 ch` — in the one spelling the
+ *  backend computes (`capabilities.rs`). A device that would not say (the fake,
+ *  or an endpoint that refused the read) shows no line rather than a guess. */
+function CapsLine({ caps }: { caps: AudioDevice['caps'] }) {
+  if (!caps) return null;
+  return <span className="font-mono text-[10px] tabular-nums text-text-muted">{caps.label}</span>;
+}
+
+/** A device row's name with its format line under it — the two facts a picker
+ *  row carries, name first. */
+function DeviceNameWithCaps({ device }: { device: AudioDevice }) {
+  return (
+    <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+      <span className="truncate">{device.name}</span>
+      <CapsLine caps={device.caps} />
+    </span>
+  );
+}
+
 /**
  * The add-destination picker: play here instead, also play here, and feed this
  * programme's input — three questions the board asks one menu at a time.
@@ -133,7 +152,7 @@ export function AddDestinationPicker({
                   }}
                   className="pressable w-full rounded-seg px-2.5 py-1.5 text-left text-[12px] text-text-secondary hover:bg-surface-hover hover:text-text-primary"
                 >
-                  {d.name}
+                  <DeviceNameWithCaps device={d} />
                 </motion.button>
               ))}
             </PickerSection>
@@ -156,7 +175,7 @@ export function AddDestinationPicker({
                   }}
                   className="pressable w-full rounded-seg px-2.5 py-1.5 text-left text-[12px] text-text-secondary hover:bg-surface-hover hover:text-text-primary"
                 >
-                  {d.name}
+                  <DeviceNameWithCaps device={d} />
                 </motion.button>
               ))}
             </PickerSection>
@@ -319,7 +338,7 @@ export function ChangePrimaryPicker({
                       >
                         ✓
                       </span>
-                      <span className="min-w-0 flex-1 truncate">{d.name}</span>
+                      <DeviceNameWithCaps device={d} />
                     </motion.button>
                   );
                 })}

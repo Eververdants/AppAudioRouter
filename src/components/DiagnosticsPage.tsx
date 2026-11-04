@@ -137,6 +137,11 @@ export function DiagnosticsPage() {
                 <span className="truncate">{stage.title}</span>
               </div>
               <p className="mt-1.5 text-[10.5px] leading-relaxed text-text-muted">{stage.detail}</p>
+              {stage.meta !== undefined && (
+                <p className="mt-1 font-mono text-[10px] tabular-nums text-text-secondary">
+                  {stage.meta}
+                </p>
+              )}
             </li>
           ))}
         </ol>

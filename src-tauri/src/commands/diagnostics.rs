@@ -30,6 +30,11 @@ pub struct PathStage {
     pub title: String,
     /// The one line of evidence behind the headline.
     pub detail: String,
+    /// An optional line of figures (a format, a build number) the UI prints in
+    /// monospace under the detail. Absent when the stage has none; the field is
+    /// skipped so the payload stays honest about that.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<String>,
 }
 
 fn stage(id: &'static str, state: &'static str, title: String, detail: String) -> PathStage {
@@ -38,6 +43,7 @@ fn stage(id: &'static str, state: &'static str, title: String, detail: String) -
         state,
         title,
         detail,
+        meta: None,
     }
 }
 
@@ -131,20 +137,21 @@ fn diagnose_path_blocking(
     // ── 2 · the capture endpoint ────────────────────────────────────────────
     match &default {
         Some(device) => {
-            let caps_line = device
-                .caps
-                .as_ref()
-                .map(|c| format!(" · {}", c.label()))
-                .unwrap_or_default();
-            stages.push(stage(
+            let mut endpoint = stage(
                 "endpoint",
                 "ok",
                 format!("Capture · {}", device.name),
                 match crate::platform::os_build() {
-                    Some(build) => format!("Process loopback from the system default{caps_line} · Windows build {build}"),
-                    None => format!("Process loopback from the system default{caps_line}"),
+                    Some(build) => {
+                        format!("Process loopback from the system default · Windows build {build}")
+                    }
+                    None => "Process loopback from the system default".to_string(),
                 },
-            ));
+            );
+            // The endpoint's own figures get their own line: a format is read
+            // as figures, not as prose.
+            endpoint.meta = device.caps.as_ref().map(|c| c.label());
+            stages.push(endpoint);
         }
         None => stages.push(stage(
             "endpoint",
@@ -251,11 +258,6 @@ fn diagnose_path_blocking(
         .or(default.as_ref());
     match output {
         Some(device) => {
-            let caps_line = device
-                .caps
-                .as_ref()
-                .map(|c| format!(" · {}", c.label()))
-                .unwrap_or_default();
             // The one conversion that happens behind the user's back: the
             // capture format is the system default's, and a mirror running at
             // another rate is being translated on the way out. Say it, or the
@@ -264,19 +266,19 @@ fn diagnose_path_blocking(
                 (Some(out), Some(cap)) => out.sample_rate != cap.sample_rate,
                 _ => false,
             };
-            stages.push(stage(
+            let mut output_stage = stage(
                 "output",
                 if converting { "warn" } else { "ok" },
                 format!("Output · {}", device.name),
                 if converting {
-                    format!(
-                        "Windows converts the capture rate to this device's {}. Sound is unaffected.",
-                        device.caps.as_ref().map(|c| c.label()).unwrap_or_default()
-                    )
+                    "Windows converts the capture rate to this device's rate. Sound is unaffected."
+                        .to_string()
                 } else {
-                    format!("Plays as captured{caps_line}")
+                    "Plays as captured".to_string()
                 },
-            ));
+            );
+            output_stage.meta = device.caps.as_ref().map(|c| c.label());
+            stages.push(output_stage);
         }
         None => stages.push(stage(
             "output",
