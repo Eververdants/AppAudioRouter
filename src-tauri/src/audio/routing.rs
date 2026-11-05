@@ -1,16 +1,26 @@
 //! Audio device routing.
 //!
-//! One channel, verified on Windows 11 24H2 (build 26100):
+//! One channel, verified on Windows 11 24H2 (build 26100); the Windows 10 half
+//! (1809–22H2) rides the same vtable arrangement as attested by EarTrumpet's
+//! declarations for the same class, pending confirmation on a real machine:
 //!
 //! 1. Per-app routing — the undocumented WinRT activatable class
 //!    `Windows.Media.Internal.AudioPolicyConfig` (implemented inside
-//!    AudioSes.dll), the same channel the Windows 11 Settings volume mixer
+//!    AudioSes.dll), the same channel the Windows 10/11 Settings volume mixer
 //!    uses for "app volume and device preferences":
 //!    - Activation: `AudioSes.dll!DllGetActivationFactory(HSTRING(classId))`.
 //!    - The factory QIs to `IAudioPolicyConfigFactory`; its IID changes across
 //!      Windows builds, so it is discovered at runtime via
-//!      `IInspectable::GetIids` (known values: `AB3D4648-…` Win11 21H2+,
-//!      `2A59116D-…` / `32AA8E18-…` older Win10/11).
+//!      `IInspectable::GetIids` and answered only with the two layouts this
+//!      module can vouch for: `AB3D4648-…` (Win11 21H2+) and `2A59116D-…`
+//!      (Win10 1809–22H2). Both share the same vtable arrangement — 19 stub
+//!      methods ahead of the persisted-endpoint pair — as attested by
+//!      EarTrumpet's interop declarations for this same class. Any other IID
+//!      (`32AA8E18-…`, an "older Win10" layout nobody has verified) is refused,
+//!      never called into: the slots are addressed by position, and a blind
+//!      call is how one reaches the wrong method. Builds older than 1809
+//!      (`platform::ROUTING_BUILD`) are refused before the activation is even
+//!      attempted.
 //!    - Vtable slot 25 (0-based incl. IUnknown/IInspectable) is
 //!      `SetPersistedDefaultAudioEndpoint(processId: u32, flow: i32,
 //!      role: i32, deviceId: HSTRING)`.

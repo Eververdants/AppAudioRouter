@@ -46,6 +46,24 @@ pub fn supports_process_loopback() -> bool {
     build_supports_loopback(os_build())
 }
 
+/// The build the per-app routing channel is attested from: Windows 10 1809,
+/// the oldest one whose `IAudioPolicyConfigFactory` (IID `2a59116d-…`) is known
+/// to carry the persisted-endpoint slots at 25/26 with the documented
+/// signatures. Below it the class may exist in a layout nobody has read, and
+/// the slots are addressed by position — so the valve refuses rather than call.
+pub const ROUTING_BUILD: u32 = 17763;
+
+/// Whether a build can carry the per-app routing channel.
+///
+/// Same philosophy as [`build_supports_loopback`]: an unreadable build is not a
+/// refusal — the factory activation will answer for itself soon enough.
+pub fn build_supports_routing(build: Option<u32>) -> bool {
+    match build {
+        Some(build) => build >= ROUTING_BUILD,
+        None => true,
+    }
+}
+
 fn read_build() -> Option<u32> {
     let value = reg_string(
         r"SOFTWARE\Microsoft\Windows NT\CurrentVersion",
@@ -143,5 +161,20 @@ mod tests {
         );
         // A machine that would not say is not a machine that is refused.
         assert!(build_supports_loopback(None));
+    }
+
+    #[test]
+    fn the_routing_line_is_drawn_at_the_attested_factory() {
+        // 1809 is the oldest build whose downlevel factory (IID `2a59116d-…`)
+        // is attested to carry the persisted-endpoint slots at 25/26.
+        assert!(build_supports_routing(Some(17763)));
+        assert!(build_supports_routing(Some(19045)));
+        assert!(build_supports_routing(Some(26100)));
+        assert!(
+            !build_supports_routing(Some(17134)),
+            "Windows 10 1803 predates the attested factory"
+        );
+        // A machine that would not say is not a machine that is refused.
+        assert!(build_supports_routing(None));
     }
 }

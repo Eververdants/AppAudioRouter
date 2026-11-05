@@ -17,12 +17,19 @@ use crate::audio::Role;
 
 const AUDIO_POLICY_CONFIG_CLASS: &str = "Windows.Media.Internal.AudioPolicyConfig";
 
-// Known IAudioPolicyConfigFactory IIDs, preferred over the raw GetIids
-// fallback when present.
-const KNOWN_FACTORY_IIDS: [GUID; 3] = [
+// The factory IIDs whose vtable layout this module can vouch for. Both
+// generations put `SetPersistedDefaultAudioEndpoint` at slot 25 and
+// `GetPersistedDefaultAudioEndpoint` at slot 26 behind the same signatures:
+// attested by EarTrumpet's interop declarations for this same activatable
+// class, which declare the identical 19 stub methods ahead of the two slots
+// for `2a59116d` (Windows 10 1809 through 22H2) and `ab3d4648` (Win11 21H2+).
+// An IID outside this list names a layout nobody has read — the slots are
+// addressed by position, so calling into it is how a slot call reaches the
+// wrong method. The old third entry (`32aa8e18`, "older Win10") was dropped
+// for exactly that reason: its layout was never verified anywhere.
+const ATTESTED_FACTORY_IIDS: [GUID; 2] = [
     GUID::from_u128(0xab3d4648_e242_459f_b02f_541c70306324), // Win11 21H2+
-    GUID::from_u128(0x2a59116d_6c4f_45e0_a74f_707e3fef9258), // downlevel
-    GUID::from_u128(0x32aa8e18_6496_4e24_9f94_b800e7eccc45), // older Win10
+    GUID::from_u128(0x2a59116d_6c4f_45e0_a74f_707e3fef9258), // Win10 1809–22H2
 ];
 
 // Device-interface classes the endpoint's symlink is registered under, appended
@@ -75,6 +82,60 @@ fn hstring_handle(h: &HSTRING) -> isize {
 // ---------------------------------------------------------------------------
 // Per-app routing
 // ---------------------------------------------------------------------------
+
+/// A GUID in the hyphenated spelling Windows tools and registry keys use —
+/// the `GUID` of this `windows_core` generation prints only as a struct, and
+/// the refusal names IIDs to be read by a human.
+fn guid_text(iid: &GUID) -> String {
+    format!(
+        "{:08x}-{:04x}-{:04x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
+        iid.data1,
+        iid.data2,
+        iid.data3,
+        iid.data4[0],
+        iid.data4[1],
+        iid.data4[2],
+        iid.data4[3],
+        iid.data4[4],
+        iid.data4[5],
+        iid.data4[6],
+        iid.data4[7]
+    )
+}
+
+/// Pick the factory IID this module may call slots into, from the IIDs the
+/// activation handed back.
+///
+/// A factory whose IIDs name no attested layout is a factory this module
+/// cannot vouch for: the vtable is addressed by position, and a layout that
+/// moved its methods would answer a slot call with a different function —
+/// reported as a refusal naming the IIDs GetIids returned, never guessed at.
+/// (The previous fallback — the last IID GetIids returned — would have called
+/// blind into exactly the interface the discovery could not name.)
+fn select_attested_iid(discovered: &[GUID]) -> Result<GUID, AudioError> {
+    if discovered.is_empty() {
+        return Err(AudioError::Api(
+            "IAudioPolicyConfigFactory IID not discovered (GetIids failed or returned none)"
+                .to_string(),
+        ));
+    }
+    if let Some(attested) = ATTESTED_FACTORY_IIDS
+        .iter()
+        .find(|attested| discovered.contains(attested))
+    {
+        return Ok(*attested);
+    }
+    let seen = discovered
+        .iter()
+        .map(guid_text)
+        .collect::<Vec<_>>()
+        .join(", ");
+    Err(AudioError::Api(format!(
+        "IAudioPolicyConfigFactory carries no attested interface layout \
+         (GetIids: {seen}); the per-app routing channel refuses to call \
+         into an interface it cannot vouch for"
+    )))
+}
 
 /// Release one reference to a raw COM object through its own vtable.
 ///
@@ -135,6 +196,25 @@ fn audio_ses_module() -> Result<isize, AudioError> {
 impl AudioPolicyConfig {
     /// Activate the factory and QI to the build-specific interface.
     pub(super) fn activate() -> Result<Self, AudioError> {
+        // The valve's floor, checked before anything is loaded: below the
+        // attested build the class may exist in a layout nobody has read, and
+        // every path that touches the factory — writes, releases, the reset —
+        // gets one legible answer instead of whatever the slots turn out to
+        // mean there. An unreadable build passes: not knowing is not refusing,
+        // and the discovery below still refuses an unattested IID.
+        let build = crate::platform::os_build();
+        if !crate::platform::build_supports_routing(build) {
+            let reported = build
+                .map(|b| b.to_string())
+                .unwrap_or_else(|| "an unreadable build".to_string());
+            return Err(AudioError::Api(format!(
+                "the per-app routing channel needs Windows 10 1809 (build {}) or newer; \
+                 this machine reports {}",
+                crate::platform::ROUTING_BUILD,
+                reported
+            )));
+        }
+
         extern "system" {
             fn GetProcAddress(module: isize, name: *const u8) -> isize;
         }
@@ -181,7 +261,7 @@ impl AudioPolicyConfig {
     }
 
     /// Discover the build-specific factory IID via `IInspectable::GetIids`,
-    /// preferring known IIDs; falls back to the last discovered IID.
+    /// answering only with an interface this module can vouch for.
     fn discover_interface_iid(
         raw: *mut core::ffi::c_void,
         vtable: usize,
@@ -212,17 +292,7 @@ impl AudioPolicyConfig {
             };
         }
 
-        for known in KNOWN_FACTORY_IIDS {
-            if discovered.contains(&known) {
-                return Ok(known);
-            }
-        }
-        if let Some(last) = discovered.last() {
-            return Ok(*last);
-        }
-        Err(AudioError::Api(
-            "IAudioPolicyConfigFactory IID not discovered (GetIids failed)".to_string(),
-        ))
+        select_attested_iid(&discovered)
     }
 
     /// QueryInterface the activation factory for `iid`.
@@ -407,6 +477,34 @@ pub(super) fn role_values(role: Role) -> &'static [i32] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The discovery answers only with a layout this module can vouch for.
+    /// `32aa8e18` ("older Win10") is the case the old fallback existed for:
+    /// an IID whose layout was never read anywhere, which a slot call would
+    /// have addressed blind.
+    #[test]
+    fn the_factory_iid_is_selected_only_from_attested_layouts() {
+        let win11 = ATTESTED_FACTORY_IIDS[0];
+        let downlevel = ATTESTED_FACTORY_IIDS[1];
+        let unattested = GUID::from_u128(0x32aa8e18_6496_4e24_9f94_b800e7eccc45);
+        let unknown = GUID::from_u128(0x01234567_89ab_cdef_0123_456789abcdef);
+
+        assert_eq!(select_attested_iid(&[win11]).unwrap(), win11);
+        assert_eq!(select_attested_iid(&[downlevel]).unwrap(), downlevel);
+        // A factory may expose several IIDs; the attested one wins wherever it
+        // stands in the list, Win11's first as the list is ordered.
+        assert_eq!(select_attested_iid(&[downlevel, win11]).unwrap(), win11);
+
+        assert!(select_attested_iid(&[]).is_err(), "no IIDs is not a guess");
+        assert!(
+            select_attested_iid(&[unattested]).is_err(),
+            "a layout nobody has read is refused, not called into"
+        );
+        // The refusal spells the IIDs the way they are looked up, so the log
+        // line answers "which interface was this?" without a decoder ring.
+        let refusal = select_attested_iid(&[unknown]).unwrap_err().to_string();
+        assert!(refusal.contains("01234567-89ab-cdef-0123-456789abcdef"));
+    }
 
     /// The capture half of a feed pair is only registered under the capture
     /// class: wrapping it in the render class is exactly the write that came
