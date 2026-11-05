@@ -84,6 +84,9 @@ export function NodeStage() {
   // Whether this Windows can carry copies and feeds at all — the notice at the
   // top of the destination picker reads it; null (not answered) stays quiet.
   const osLoopback = useRouterStore((s) => s.osLoopback);
+  // Whether the per-app routing channel is attested on this build at all —
+  // the second notice in the same menu, for a Windows too old to route.
+  const osRouting = useRouterStore((s) => s.osRouting);
   const applying = useRouterStore((s) => s.applying);
   const toggleDeviceSelection = useRouterStore((s) => s.toggleDeviceSelection);
   const appendDeviceTarget = useRouterStore((s) => s.appendDeviceTarget);
@@ -381,6 +384,7 @@ export function NodeStage() {
             addMenuRef={addMenuRef}
             closePicker={closePicker}
             osLoopback={osLoopback}
+            osRouting={osRouting}
             switchableDevices={switchableDevices}
             addableDevices={addableDevices}
             devicePickerEmpty={devicePickerEmpty}

@@ -21,12 +21,15 @@ export interface AudioDevice {
 }
 
 /** What this Windows can carry, read once from the registry (`platform.rs`):
- *  the build number `winver` shows, and whether process loopback — the
- *  mechanism multi-device output and feeds stand on — is available on it.
- *  `build` is null when the machine would not say, which is not a refusal. */
+ *  the build number `winver` shows, whether process loopback — the mechanism
+ *  multi-device output and feeds stand on — is available on it, and whether
+ *  the build is new enough for the per-app routing channel to be attested
+ *  (Windows 10 1809+). `build` is null when the machine would not say, which
+ *  is not a refusal. */
 export interface OsSupport {
   build: number | null;
   loopback: boolean;
+  routing: boolean;
 }
 
 /** One stage of the signal path, as the diagnostics page shows it. A route's

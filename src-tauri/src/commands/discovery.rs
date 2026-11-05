@@ -15,9 +15,11 @@ use crate::audio;
 use crate::audio::duplication::{ActiveRoute, DuplicationManager};
 
 /// What this Windows can carry: the build number (`winver`'s own number) and
-/// whether process loopback — the thing multi-device output and feeds are built
-/// on — is available on it. The interface reads it once at boot and says at the
-/// entry points what this machine cannot do, instead of in an error card after.
+/// the two capability floors read off it — whether process loopback (the thing
+/// multi-device output and feeds are built on) is available, and whether the
+/// per-app routing channel is old enough to be attested. The interface reads
+/// it once at boot and says at the entry points what this machine cannot do,
+/// instead of in an error card after.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OsSupport {
@@ -25,6 +27,7 @@ pub struct OsSupport {
     /// a refusal: an unreadable build stays eligible until it fails for real.
     pub build: Option<u32>,
     pub loopback: bool,
+    pub routing: bool,
 }
 
 /// Read the platform once. No COM, no blocking walk: the number is already in
@@ -35,6 +38,7 @@ pub fn os_support() -> OsSupport {
     OsSupport {
         build,
         loopback: crate::platform::build_supports_loopback(build),
+        routing: crate::platform::build_supports_routing(build),
     }
 }
 

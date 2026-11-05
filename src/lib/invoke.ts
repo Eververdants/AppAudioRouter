@@ -91,8 +91,9 @@ export async function getDefaultDevice(): Promise<AudioDevice> {
 }
 
 /** What this Windows can carry: the build number and whether process loopback —
- * multi-device output and feeds — is available. Read once at boot; the entry
- * points read the answer instead of every user discovering it in an error. */
+ * multi-device output and feeds — is available, plus whether the build is new
+ * enough for the per-app routing channel to be attested. Read once at boot; the
+ * entry points read the answer instead of every user discovering it in an error. */
 export async function getOsSupport(): Promise<OsSupport> {
   return invoke<OsSupport>('os_support');
 }

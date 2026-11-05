@@ -286,12 +286,12 @@ export function createAudioSlice(set: SetRouterState, get: GetRouterState): Audi
     },
 
     loadOsSupport: async () => {
-      // A background read: the answer only decides whether two notices show,
+      // A background read: the answer only decides whether the notices show,
       // so a machine that would not say keeps its quiet entry points rather
       // than a complaint at boot — the diagnosis page reads the build itself.
       try {
         const support = await api.getOsSupport();
-        set({ osLoopback: support.loopback });
+        set({ osLoopback: support.loopback, osRouting: support.routing });
       } catch (e) {
         get().addLog(i18next.t('log.osSupportFailed', { error: String(e) }), 'error');
       }

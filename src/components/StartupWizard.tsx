@@ -584,49 +584,59 @@ function CarrierStep({
 }) {
   const { t } = useTranslation();
   const raiseError = useRouterStore((s) => s.raiseError);
+  // A Windows without process loopback can never carry a feed, driver or no
+  // driver — so the pitch to install one is a dead end here, and the step says
+  // so instead. `null` (the read has not answered) keeps the normal copy.
+  const osLoopback = useRouterStore((s) => s.osLoopback);
   const paired = carrierMatch !== null && matchesCarrier(carrierMatch, feedCarrier);
   return (
     <StepText title={t('wizard.carrierTitle')}>
-      <StepProse text={t('wizard.carrierBody')} />
-      <StepBlock>
-        {carrierMatch && !paired && (
-          <div className="mt-5 flex items-center justify-between gap-3 rounded-card border border-line px-3.5 py-2.5">
-            <span className="text-[11.5px] text-text-secondary">
-              {t('settings.feedCarrierDetected', { driver: carrierMatch.driver.display })}
-            </span>
-            <button
-              type="button"
-              onClick={onPair}
-              className="pressable shrink-0 rounded-ctl bg-accent px-3 py-1.5 text-[11px] font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60"
-            >
-              {t('settings.feedCarrierApply')}
-            </button>
-          </div>
-        )}
-        {paired && (
-          <div className="mt-5 rounded-card border border-line px-3.5 py-2.5 text-[11.5px] text-accent">
-            {t('settings.feedCarrierPaired', { driver: carrierMatch!.driver.display })}
-          </div>
-        )}
-        {!carrierMatch && (
-          <div className="mt-5 flex items-center justify-between gap-3 rounded-card border border-line px-3.5 py-2.5">
-            <span className="text-[11.5px] leading-relaxed text-text-secondary">
-              {t('wizard.carrierMissing')}
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                void openCarrierDownload('vb-cable').catch(() => {
-                  raiseError(t('settings.feedCarrierDownloadFailed'));
-                })
-              }
-              className="pressable shrink-0 rounded-ctl border border-line px-3 py-1.5 text-[11px] font-medium text-text-secondary outline-none hover:border-accent/50 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
-            >
-              {t('settings.feedCarrierDownload')}
-            </button>
-          </div>
-        )}
-      </StepBlock>
+      {osLoopback === false ? (
+        <StepProse text={t('wizard.carrierUnsupported')} />
+      ) : (
+        <>
+          <StepProse text={t('wizard.carrierBody')} />
+          <StepBlock>
+            {carrierMatch && !paired && (
+              <div className="mt-5 flex items-center justify-between gap-3 rounded-card border border-line px-3.5 py-2.5">
+                <span className="text-[11.5px] text-text-secondary">
+                  {t('settings.feedCarrierDetected', { driver: carrierMatch.driver.display })}
+                </span>
+                <button
+                  type="button"
+                  onClick={onPair}
+                  className="pressable shrink-0 rounded-ctl bg-accent px-3 py-1.5 text-[11px] font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60"
+                >
+                  {t('settings.feedCarrierApply')}
+                </button>
+              </div>
+            )}
+            {paired && (
+              <div className="mt-5 rounded-card border border-line px-3.5 py-2.5 text-[11.5px] text-accent">
+                {t('settings.feedCarrierPaired', { driver: carrierMatch!.driver.display })}
+              </div>
+            )}
+            {!carrierMatch && (
+              <div className="mt-5 flex items-center justify-between gap-3 rounded-card border border-line px-3.5 py-2.5">
+                <span className="text-[11.5px] leading-relaxed text-text-secondary">
+                  {t('wizard.carrierMissing')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void openCarrierDownload('vb-cable').catch(() => {
+                      raiseError(t('settings.feedCarrierDownloadFailed'));
+                    })
+                  }
+                  className="pressable shrink-0 rounded-ctl border border-line px-3 py-1.5 text-[11px] font-medium text-text-secondary outline-none hover:border-accent/50 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+                >
+                  {t('settings.feedCarrierDownload')}
+                </button>
+              </div>
+            )}
+          </StepBlock>
+        </>
+      )}
     </StepText>
   );
 }

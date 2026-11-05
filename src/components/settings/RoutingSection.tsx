@@ -54,8 +54,10 @@ export function RoutingSection({
   const captureDevices = useRouterStore((s) => s.captureDevices);
   const raiseError = useRouterStore((s) => s.raiseError);
   // Feeds stand on process loopback; the notice under this block is where a
-  // Windows that cannot carry them is told, before any rule is written.
+  // Windows that cannot carry them is told, before any rule is written. The
+  // routing notice beside it is for a Windows too old to route at all.
   const osLoopback = useRouterStore((s) => s.osLoopback);
+  const osRouting = useRouterStore((s) => s.osRouting);
 
   // Which known loopback driver, if any, is on the two lists right now. Both
   // lists follow the audio-changed event, so a driver installed while the app
@@ -153,6 +155,11 @@ export function RoutingSection({
         {osLoopback === false && (
           <p className="mb-2 text-[11px] leading-snug text-type-feed">
             {t('settings.loopbackNotice')}
+          </p>
+        )}
+        {osRouting === false && (
+          <p className="mb-2 text-[11px] leading-snug text-type-feed">
+            {t('settings.routingNotice')}
           </p>
         )}
         <div className="flex flex-col gap-2">

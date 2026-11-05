@@ -70,6 +70,13 @@ export interface AudioState {
    * diagnosis page says what actually happened.
    */
   osLoopback: boolean | null;
+  /**
+   * Whether the build is new enough for the per-app routing channel to be
+   * attested (Windows 10 1809+; older builds may carry the factory in a layout
+   * nobody has read, and the channel refuses rather than call into one). Same
+   * `null` semantics as `osLoopback`: unanswered stays quiet.
+   */
+  osRouting: boolean | null;
 }
 
 /** The reads that fill them, and the one notification fold that drives them. */
@@ -90,8 +97,8 @@ export interface AudioActions {
    *  Also re-derives the live feed map, whose targets may resolve through this
    *  pool alone, and asks for the restore like every other arriving input. */
   loadWindowApps: () => Promise<void>;
-  /** Read once what this Windows can carry (the loopback build check), so the
-   *  multi-device and feed entry points can say what this machine cannot do
-   *  before a route fails. */
+  /** Read once what this Windows can carry (the loopback and routing build
+   *  checks), so the routing, multi-device and feed entry points can say what
+   *  this machine cannot do before a route fails. */
   loadOsSupport: () => Promise<void>;
 }
