@@ -52,6 +52,19 @@ export interface BridgeState {
   /** Running apps with a visible window but no audio session — the feed
    *  picker's second tier, answered by `list_window_apps`. */
   windowApps: BridgeSession[];
+  /** What the fake machine reports about itself (`os_support`): the build and
+   *  the two capability floors read off it. Unset means a current Windows 11;
+   *  a spec staging an older machine overrides it at install time. */
+  osSupport?: BridgeOsSupport;
+}
+
+/** The `os_support` answer, mirrored from `commands/discovery.rs` — the build
+ *  `winver` shows, and the floors the per-app routing channel and process
+ *  loopback sit on. */
+export interface BridgeOsSupport {
+  build: number | null;
+  loopback: boolean;
+  routing: boolean;
 }
 
 /** Commands the fake backend should reject, by name. */
@@ -130,6 +143,9 @@ export interface BridgeCall {
  *  wrote into it. The page-side core builds this object once and every other
  *  page-side module reaches the same instance through `window.__AAR_BRIDGE__`. */
 export interface BridgeRuntimeState extends BridgeState {
+  /** The machine's capability floors (`os_support`), with the core's default
+   *  current-Windows-11 answer filled in when the spec installed none. */
+  osSupport: BridgeOsSupport;
   /** Live routes by pid, in the plan's device order. */
   routes: Record<string, string[]>;
   /** Per-route engine generation, as `apply_route` handed it out. */

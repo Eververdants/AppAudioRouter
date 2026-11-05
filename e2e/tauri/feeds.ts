@@ -81,6 +81,16 @@ export function registerFeedCommands(): void {
     }
     const configured = state.feedCarrier.render !== null && state.feedCarrier.capture !== null;
     if (!configured) return { delivered: false, reason: 'no_carrier' };
+    // The engine door's valve (`duplication/start.rs`), mirrored at the command
+    // boundary: delivering a feed is the engine's tap into the carrier, and on
+    // a machine without process loopback the real command refuses here — its
+    // rollback takes the rule and the capture pin back off, so nothing stands.
+    if (!state.osSupport.loopback) {
+      throw new Error(
+        `feeding a program's input needs process loopback (Windows 11, build 20348 or ` +
+          `newer); this machine reports ${state.osSupport.build ?? 'an unreadable build'}`,
+      );
+    }
     // A feed is the engine's tap into the carrier, so a device route
     // alongside it changes nothing: only a missing carrier blocks delivery.
     return { delivered: true, reason: null };

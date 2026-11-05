@@ -26,6 +26,16 @@ export function registerRouteCommands(): void {
     if (exeName.trim() === '') throw new Error('a route needs the program it applies to');
     if (requested.length === 0) throw new Error('no devices selected');
     const deviceIds = requested.filter((id, index) => requested.indexOf(id) === index);
+    // The engine door's valve (`duplication/start.rs`), mirrored at the command
+    // boundary: copies ride on process loopback, and on a machine without it
+    // the real command refuses here — its caller rolls the per-app endpoint
+    // back, so nothing was routed and the proposal stands unanswered.
+    if (deviceIds.length > 1 && !state.osSupport.loopback) {
+      throw new Error(
+        `multi-device output needs process loopback (Windows 11, build 20348 or newer); ` +
+          `this machine reports ${state.osSupport.build ?? 'an unreadable build'}`,
+      );
+    }
     state.routes[String(pid)] = deviceIds;
     // The real command starts an engine only when there are copies; a
     // single-device route is just the per-app endpoint and reports 0.
