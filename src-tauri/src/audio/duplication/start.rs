@@ -40,6 +40,48 @@ use crate::audio::process_creation_time;
 /// newer engine that replaced it for the same PID.
 static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 
+/// The engine door's valve: why a start that needs process loopback cannot be
+/// carried on this Windows, or `None` when it can.
+///
+/// Every copy and every tap is built on the process-loopback activation, which
+/// an operating system below the documented build simply does not have — and
+/// the activation runs on the engine thread, so without this gate the start
+/// would report success, seat a route on the board, and die seconds later with
+/// a raw HRESULT. Refusing here lands on every path that starts an engine
+/// (`apply_route`'s copies, a feed's tap, a restored rule's re-sync) in one
+/// place, where the callers' existing rollback undoes whatever a route had
+/// already written. Pure, so the refusal can be rehearsed without a machine.
+fn loopback_gate_error(
+    mirror_count: usize,
+    tap_count: usize,
+    build: Option<u32>,
+) -> Option<AudioError> {
+    if crate::platform::build_supports_loopback(build) || mirror_count + tap_count == 0 {
+        return None;
+    }
+    let reported = build
+        .map(|b| b.to_string())
+        .unwrap_or_else(|| "an unreadable build".to_string());
+    // With copies in the start the multi-device need is the one to name, even
+    // when a tap rides along; a tap-only start is a feed and says so.
+    let need = if mirror_count > 0 {
+        format!(
+            "multi-device output needs process loopback \
+             (Windows 11, build {} or newer); this machine reports {}",
+            crate::platform::LOOPBACK_BUILD,
+            reported
+        )
+    } else {
+        format!(
+            "feeding a program's input needs process loopback \
+             (Windows 11, build {} or newer); this machine reports {}",
+            crate::platform::LOOPBACK_BUILD,
+            reported
+        )
+    };
+    Some(AudioError::Api(need))
+}
+
 impl DuplicationManager {
     /// Start duplicating `pid`'s audio to `mirror_device_ids`, replacing any
     /// engine already running for the process.
@@ -90,6 +132,16 @@ impl DuplicationManager {
             .collect();
         if mirror_device_ids.is_empty() && taps.is_empty() {
             return Ok(0);
+        }
+        // The valve stands after the empty start's early exit: an engine with
+        // nothing to carry needs no loopback, and a single-device route —
+        // Windows' own endpoint write, no engine at all — never reaches here.
+        if let Some(refusal) = loopback_gate_error(
+            mirror_device_ids.len(),
+            taps.len(),
+            crate::platform::os_build(),
+        ) {
+            return Err(refusal);
         }
 
         // The engine speaks the format of the endpoint the programme is routed
@@ -371,5 +423,26 @@ impl DuplicationManager {
             return Err(AudioError::Api(format!("spawn capture thread failed: {e}")));
         }
         Ok(generation)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_engine_door_refuses_a_machine_without_process_loopback() {
+        // A multi-device start on Windows 10 22H2.
+        assert!(loopback_gate_error(2, 0, Some(19045)).is_some());
+        // A tap-only start — a feed whose program is routed nowhere.
+        assert!(loopback_gate_error(0, 1, Some(19045)).is_some());
+        // A start that carries both names the multi-device need.
+        assert!(loopback_gate_error(1, 1, Some(19045)).is_some());
+        // A current Windows carries everything.
+        assert!(loopback_gate_error(2, 1, Some(26200)).is_none());
+        // An empty start is not an engine and needs no loopback.
+        assert!(loopback_gate_error(0, 0, Some(19045)).is_none());
+        // An unreadable build is not a refusal: the activation answers for itself.
+        assert!(loopback_gate_error(2, 0, None).is_none());
     }
 }
