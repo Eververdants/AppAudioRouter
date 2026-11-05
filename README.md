@@ -81,7 +81,7 @@ The board is the whole app: the programme making sound in a sidebar on the left,
 
 ## Requirements
 
-- **Windows 11, 64-bit, for multi-device output and app-to-app feeds** (process loopback needs build 20348+; the app checks and says so). On Windows 10, single-device routing is the supported surface.
+- **Windows 11, 64-bit, for multi-device output and app-to-app feeds** (process loopback needs build 20348+; the app checks and says so). On Windows 10 (1809, build 17763+), single-device routing is the supported surface — the app checks that floor too.
 - WebView2 runtime — already present on Windows 11 and on any Windows 10 with Microsoft Edge installed.
 - That is all for the installed build: no audio driver, no service, no third-party executable.
 

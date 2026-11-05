@@ -75,7 +75,7 @@ jobs:
           # The release page is an indexed landing page, so it carries the
           # same description and links as the README instead of a placeholder.
           releaseBody: |
-            Per-app audio routing for Windows 11 — send one program to several output devices at once, each with its own delay compensation and its own volume, or into another program's input. On Windows 10, single-device routing is the supported surface: multi-device output and feeds need Windows 11 build 20348+, and the app checks at the entry points and says so. Routing calls Core Audio directly from one native binary: no helper process, and no driver bundled or installed by the app. Feeds run through a loopback endpoint pair you install and name once in Settings.
+            Per-app audio routing for Windows 11 — send one program to several output devices at once, each with its own delay compensation and its own volume, or into another program's input. On Windows 10 (1809, build 17763+), single-device routing is the supported surface: multi-device output and feeds need Windows 11 build 20348+, and the app checks both floors at the entry points and says so. Routing calls Core Audio directly from one native binary: no helper process, and no driver bundled or installed by the app. Feeds run through a loopback endpoint pair you install and name once in Settings.
 
             ### What's in this release
 
