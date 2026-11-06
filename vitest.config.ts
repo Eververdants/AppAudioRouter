@@ -26,6 +26,18 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['./src/test/setup.ts'],
+    // The dependency optimizer must stay off, and this is not a speed knob.
+    //
+    // Vitest 3 pre-bundles the dependencies a test imports (esbuild, one chunk
+    // per entry) while leaving the rest to Node — so with the optimizer on,
+    // `react` came from the pre-bundled chunk and `react-dom` from the real
+    // package, each with its own copy of React's shared internals. Nothing
+    // throws at import time; what breaks is everything that reads that state:
+    // `act` fills a queue `react-dom` never looks at, so a render lands a
+    // macrotask after the assertion that expected it, and `useState` inside a
+    // mounted component reports "Invalid hook call". Simpler to forbid the
+    // split than to keep two entries in step.
+    deps: { optimizer: { web: { enabled: false } } },
     // Explicit `import { describe, it, expect } from 'vitest'` everywhere, so
     // no global types leak into `tsc --noEmit` over `src`.
     globals: false,
