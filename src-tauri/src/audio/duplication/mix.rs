@@ -133,9 +133,7 @@ pub(super) fn target_frames(shared: &EngineShared, mirror: &MirrorChannel) -> us
     if mirror.feed_tap {
         return shared.latency_frames + shared.capture_chain_latency_frames;
     }
-    let aligned = shared.latency_frames
-        + shared.capture_chain_latency_frames
-        + group_max_chain_latency(shared).saturating_sub(mirror.chain_latency_frames);
+    let aligned = aligned_frames(shared, mirror);
     if !shared.sync_delays.load(Ordering::Relaxed) {
         return aligned;
     }
@@ -159,6 +157,16 @@ pub(super) fn group_max_chain_latency(shared: &EngineShared) -> usize {
         .unwrap_or(0)
 }
 
+/// The depth every device branch is buffered to before its delay value, in
+/// frames: the base pipeline, the source chain, and the alignment to the
+/// group's deepest branch chain — the three terms of [`target_frames`] that no
+/// delay setting moves.
+fn aligned_frames(shared: &EngineShared, mirror: &MirrorChannel) -> usize {
+    shared.latency_frames
+        + shared.capture_chain_latency_frames
+        + group_max_chain_latency(shared).saturating_sub(mirror.chain_latency_frames)
+}
+
 /// The software-side latency `mirror` is playing at, in milliseconds: the
 /// pipeline it holds between the capture tap and the endpoint, which is the
 /// engine's base latency plus this device's delay compensation (see
@@ -175,5 +183,29 @@ pub(super) fn total_latency_ms(shared: &EngineShared, mirror: &MirrorChannel) ->
     }
     let rate = shared.sample_rate.max(1) as u64;
     let pipeline_ms = (target_frames(shared, mirror) as u64 * 1000 / rate) as u32;
+    Some(pipeline_ms.saturating_add(stream_ms))
+}
+
+/// The depth a *copy* carries before its own delay value, in milliseconds: the
+/// base pipeline, the source chain, the alignment to the group's deepest branch
+/// chain, and what the endpoint reports as its own — everything it arrives late
+/// by that no delay setting can remove.
+///
+/// This is the number the calibration wizard deducts from a measured offset:
+/// a routed copy plays this much late no matter what the delay feature decides,
+/// so only the remainder of the measurement is the device's own compensation to
+/// hold. Deducting the engine's actual depth (rather than the base constant it
+/// targets) is what keeps the wizard's numbers right once a source chain with
+/// group delay lands.
+///
+/// `None` under the same rule as [`total_latency_ms`]: an endpoint that never
+/// reported a latency is not guessed at.
+pub(super) fn pipeline_latency_ms(shared: &EngineShared, mirror: &MirrorChannel) -> Option<u32> {
+    let stream_ms = mirror.stream_latency_ms.load(Ordering::Relaxed);
+    if stream_ms == 0 {
+        return None;
+    }
+    let rate = shared.sample_rate.max(1) as u64;
+    let pipeline_ms = (aligned_frames(shared, mirror) as u64 * 1000 / rate) as u32;
     Some(pipeline_ms.saturating_add(stream_ms))
 }

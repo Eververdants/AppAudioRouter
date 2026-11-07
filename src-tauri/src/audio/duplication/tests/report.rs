@@ -31,6 +31,31 @@ fn a_route_lists_the_primary_then_the_copies_in_order() {
     assert_eq!(route.latency_ms[0], None);
     assert_eq!(route.latency_ms[1], Some(250));
     assert_eq!(route.latency_ms[2], None);
+    // The third list walks in step with the other two: the same `None` where
+    // the endpoint never measured, and the pipeline depth without the delay
+    // where it did. This copy's delay sits on the group minimum, so nothing of
+    // its lateness is removable and the two readings agree.
+    assert_eq!(route.pipeline_ms.len(), route.device_ids.len());
+    assert_eq!(route.pipeline_ms[0], None);
+    assert_eq!(route.pipeline_ms[1], Some(250));
+    assert_eq!(route.pipeline_ms[2], None);
+}
+
+#[test]
+fn the_pipeline_list_excludes_what_the_delay_feature_adds() {
+    // The calibration wizard deducts the pipeline from what it measured, so
+    // the delay a route already carries must not be inside the number it
+    // deducts: two copies differing only in delay report the same pipeline
+    // depth, and only the total report splits them.
+    let shared = engine(&[0, 250], 0, true);
+    for mirror in &shared.mirrors {
+        mirror.stream_latency_ms.store(10, Ordering::Relaxed);
+    }
+
+    let route = route_of(&shared).expect("an engine with copies is a route");
+
+    assert_eq!(route.pipeline_ms, vec![None, Some(110), Some(110)]);
+    assert_eq!(route.latency_ms, vec![None, Some(110), Some(360)]);
 }
 
 #[test]

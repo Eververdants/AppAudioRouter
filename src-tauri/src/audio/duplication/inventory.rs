@@ -16,7 +16,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use super::mirror::MirrorChannel;
-use super::mix::total_latency_ms;
+use super::mix::{pipeline_latency_ms, total_latency_ms};
 use super::shared::{ActiveRoute, EngineShared};
 use super::DuplicationManager;
 
@@ -223,6 +223,12 @@ pub(super) fn route_of(engine: &EngineShared) -> Option<ActiveRoute> {
         // the one entry this engine cannot answer for.
         latency_ms: std::iter::once(None)
             .chain(mirrors.iter().map(|m| total_latency_ms(engine, m)))
+            .collect(),
+        // The third list in step: the depth each copy plays at before its own
+        // delay value, which is the part of its lateness no delay setting can
+        // remove — what the calibration wizard deducts and nothing else reads.
+        pipeline_ms: std::iter::once(None)
+            .chain(mirrors.iter().map(|m| pipeline_latency_ms(engine, m)))
             .collect(),
     })
 }

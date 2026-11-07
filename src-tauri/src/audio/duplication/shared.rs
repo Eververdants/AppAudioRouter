@@ -351,4 +351,14 @@ pub struct ActiveRoute {
     /// to ask, and a made-up number would be worse than saying so. What a
     /// hardware codec or a Bluetooth link adds on top is invisible from here.
     pub latency_ms: Vec<Option<u32>>,
+    /// The depth each device of `device_ids` plays at *before its own delay
+    /// value*, in milliseconds and in the same order: the base pipeline, the
+    /// source chain, the branch alignment, and the endpoint's own stream
+    /// latency — everything a copy arrives late by that no delay setting can
+    /// remove (see `mix::pipeline_latency_ms`). `None` where `latency_ms` is,
+    /// for the same reason: the primary has no stream of ours, and an endpoint
+    /// that never measured is not guessed at. The calibration wizard deducts
+    /// this from what it measured; the delay it writes is only the part a
+    /// delay value can hold.
+    pub pipeline_ms: Vec<Option<u32>>,
 }
