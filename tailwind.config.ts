@@ -78,22 +78,20 @@ const config: Config = {
           'sans-serif',
         ],
         mono: ['JetBrains Mono', 'Fira Code', 'Consolas', 'monospace'],
-        /* The product's own voice: one didone, used for page titles and the
-           home wordmark and nowhere else. If it ships in body copy the
-           window starts to read like a magazine. */
-        display: ['Bodoni Moda', 'Didot', 'Georgia', 'serif'],
       },
       /* One scale, four steps, and nothing readable below it. The interface
          used to run on thirteen arbitrary sizes from 8 to 19px — 9.5px for a
          delay reading, 10.5px for a share, 11px for body copy — which is not a
          type system, it is a pile. Anything a person has to read is `xs` or
          larger; the only smaller marks left are glyphs inside 16px controls
-         (✕, ⌄) and the letter tile of a program with no icon yet. */
+         (✕, ⌄) and the letter tile of a program with no icon yet. The steps
+         were raised one notch with the 2.4.1 workspace palette: 11px body copy
+         was the floor, now it is the exception. */
       fontSize: {
-        xs: ['11px', { lineHeight: '16px' }],
-        sm: ['12px', { lineHeight: '18px' }],
-        base: ['13px', { lineHeight: '20px' }],
-        lg: ['17px', { lineHeight: '24px' }],
+        xs: ['12px', { lineHeight: '17px' }],
+        sm: ['13px', { lineHeight: '19px' }],
+        base: ['14px', { lineHeight: '21px' }],
+        lg: ['18px', { lineHeight: '26px' }],
       },
     },
   },

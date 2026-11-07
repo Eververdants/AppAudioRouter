@@ -2,16 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Bundled faces. The window is offline by definition, so the display face and
-   the text face travel with the binary instead of asking a CDN at first paint.
-   Both are the latin subsets; CJK still falls back to the system stack. */
-@font-face {
-  font-family: 'Bodoni Moda';
-  font-style: normal;
-  font-weight: 400 600;
-  font-display: swap;
-  src: url('../assets/fonts/bodoni-moda.woff2') format('woff2');
-}
+/* Bundled faces. The window is offline by definition, so the text face travels
+   with the binary instead of asking a CDN at first paint. Latin subset only;
+   CJK still falls back to the system stack. */
 @font-face {
   font-family: 'Inter';
   font-style: normal;
@@ -25,44 +18,48 @@
    the first paint already carries the right colours. Keep both copies in sync
    when adjusting the palette. */
 :root {
-  /* The window's own plane: what everything floats over. Cool and a step below
-     every surface that sits on it, so a solid panel reads as raised. */
-  --bg-primary: #f4f1ea;
-  --bg-tertiary: #ebe6dc;
-  --text-primary: #16181a;
-  --text-secondary: #3a4142;
+  /* The window's own plane: what everything floats over. A cool paper, a step
+     below every surface that sits on it, so a white panel reads as raised. */
+  --bg-primary: #f4f5f6;
+  --bg-tertiary: #ebecee;
+  --text-primary: #17191b;
+  --text-secondary: #3c4145;
   /* Every figure a person reads sits on white, on the sunken panel or on the
-     window's own plane. #71717a cleared the first and missed the other two
-     (4.35 and 4.23 against AA's 4.5); #63636b clears all three at 11px. */
-  --text-muted: #5f6a6b;
+     window's own plane. #666c71 clears all three at 11px (5.3 / 4.6 / 4.9
+     against AA's 4.5). */
+  --text-muted: #666c71;
   /* The readable accent. #0891b2 was a graphics colour — 3.68:1 as text on
      white, and the same as white text on top of it — so anything with words in
      it (the undo button, the wizard's primary button, the apply capsule, the
-     settings rail's chosen row) was below AA. The fill and the words now share
-     one deeper cyan: 5.36:1 both ways. */
+     settings rail's chosen row) was below AA. The fill and the words share one
+     deeper cyan: 5.36:1 both ways. */
   --accent: #0e7490;
   --accent-hover: #155e75;
   --accent-muted: rgba(14, 116, 144, 0.12);
   --success: #047857;
   --error: #dc2626;
+  /* A reading that is off but not a failure (a stage that degraded, a device
+     gone quiet). Its own token, not a role colour: amber is reserved for the
+     feed role, and this is a state, not a role. */
+  --warning: #c2410c;
 
-  --surface: #fbf9f4;
-  --surface-sunken: #eeeae1;
-  --surface-raised: #fdfbf7;
-  --surface-hover: rgba(24, 24, 27, 0.035);
-  --hairline-strong: #d6cfc0;
+  --surface: #ffffff;
+  --surface-sunken: #eceef0;
+  --surface-raised: #ffffff;
+  --surface-hover: rgba(15, 18, 20, 0.045);
+  --hairline-strong: #c9cdd2;
   /* Text on top of the accent fill. */
   --accent-ink: #ffffff;
 
   /* The three roles a device can be in, painted on the stage. One colour paints
-     sentence in the dock, not to the ring. `primary` is the accent because it
-     is the same fact accent already marks — the deeper of the two, since a
-     role word is text and has to clear AA on white (5.36:1); `mirror` is its
-     neighbour hue rather than a second accent, since both describe a route that
-     is live; `idle` is the slate of hardware no route touches, and it gets no
-     spoke at all. There is no violet in either palette, and there is no fourth
-     colour for "picked but not applied": that difference belongs to the
-     sentence in the dock, not to the ring. */
+     the role word and the number badge, nothing else. `primary` is the accent
+     because it is the same fact accent already marks — the deeper of the two,
+     since a role word is text and has to clear AA on white (5.36:1); `mirror`
+     is its neighbour hue rather than a second accent, since both describe a
+     route that is live; `idle` is the slate of hardware no route touches, and
+     it gets no spoke at all. There is no violet in either palette, and there is
+     no fourth colour for "picked but not applied": that difference belongs to
+     the sentence in the dock, not to the ring. */
   --type-primary: #0e7490;
   --type-mirror: #0f766e;
   --type-idle: #93a3a8;
@@ -77,10 +74,11 @@
      channels in sync with the hex/rgba values above. */
   --accent-rgb: 14 116 144;
   --error-rgb: 220 38 38;
-  --bg-tertiary-rgb: 235 230 220;
-  --text-muted-rgb: 95 106 107;
-  --hairline-rgb: 226 220 208;
-  --surface-rgb: 251 249 244;
+  --warning-rgb: 194 65 12;
+  --bg-tertiary-rgb: 235 236 238;
+  --text-muted-rgb: 102 108 113;
+  --hairline-rgb: 217 220 224;
+  --surface-rgb: 255 255 255;
   --type-primary-rgb: 14 116 144;
   --type-mirror-rgb: 15 118 110;
   --type-idle-rgb: 147 163 168;
@@ -97,24 +95,28 @@
 }
 
 .dark {
-  /* The horizon: one plane a step below every surface, cold and slightly
-     green, because a mint accent over a neutral grey reads as a web app. */
-  --bg-primary: #050b0e;
-  --bg-tertiary: #0b1519;
-  --text-primary: #eaf3f3;
-  --text-secondary: #b3c4c6;
-  --text-muted: #7f9396;
+  /* The workspace: one near-neutral plane a step below every surface. The
+     mint accent does the hue work — a tinted ground made every panel fight
+     the background for it; on neutral black the panels separate by value, and
+     colour means signal again. */
+  --bg-primary: #0a0b0d;
+  --bg-tertiary: #131518;
+  --text-primary: #ececee;
+  --text-secondary: #a6abb1;
+  --text-muted: #7d838a;
   --accent: #96f0e3;
   --accent-hover: #b6f7ee;
   --accent-muted: rgba(150, 240, 227, 0.14);
   --success: #6ee7b7;
   --error: #f2777a;
+  /* Off but not a failure; its own token, not the feed role's amber. */
+  --warning: #e8a33d;
 
-  --surface: #0a1317;
-  --surface-sunken: #070f12;
-  --surface-raised: #0d191e;
-  --surface-hover: rgba(255, 255, 255, 0.05);
-  --hairline-strong: #22343a;
+  --surface: #121316;
+  --surface-sunken: #070809;
+  --surface-raised: #16181b;
+  --surface-hover: rgba(255, 255, 255, 0.06);
+  --hairline-strong: #33363b;
   --accent-ink: #06231f;
 
   /* One hue family for the roles: the seat is the accent, a mirror is the same
@@ -126,10 +128,11 @@
 
   --accent-rgb: 150 240 227;
   --error-rgb: 242 119 122;
-  --bg-tertiary-rgb: 11 21 25;
-  --text-muted-rgb: 127 147 150;
-  --hairline-rgb: 34 52 58;
-  --surface-rgb: 10 19 23;
+  --warning-rgb: 232 163 61;
+  --bg-tertiary-rgb: 19 21 24;
+  --text-muted-rgb: 125 131 138;
+  --hairline-rgb: 38 40 44;
+  --surface-rgb: 18 19 22;
   --type-primary-rgb: 150 240 227;
   --type-mirror-rgb: 95 214 198;
   --type-idle-rgb: 92 113 117;
@@ -461,413 +464,30 @@ input[type='number']::-webkit-inner-spin-button {
   }
 }
 
-/* ── The horizon ────────────────────────────────────────────────────────────
-   One planet, painted once, never animated. It sits behind every surface and
-   gives the glass something to refract: without a light source the panels are
-   just dark rectangles. Only in the dark theme — the light palette is paper,
-   and paper does not have a sky. */
-.aar-sky {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-  display: none;
-}
-.dark .aar-sky {
-  display: block;
-}
-.aar-sky__wash {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(
-      64% 52% at 88% -6%,
-      rgba(214, 240, 240, 0.34) 0%,
-      rgba(130, 175, 180, 0.14) 44%,
-      transparent 74%
-    ),
-    radial-gradient(
-      96% 80% at 66% 2%,
-      rgba(48, 88, 94, 0.55) 0%,
-      rgba(18, 38, 42, 0.3) 46%,
-      transparent 78%
-    ),
-    radial-gradient(58% 48% at 2% 106%, rgba(22, 56, 62, 0.4) 0%, transparent 70%),
-    linear-gradient(180deg, #081216 0%, #050d11 44%, #02070a 100%);
-}
-.aar-sky__haze {
-  position: absolute;
-  left: -6%;
-  top: 8%;
-  width: 86%;
-  height: 104%;
-  background:
-    radial-gradient(50% 40% at 42% 42%, rgba(126, 186, 188, 0.09) 0%, transparent 70%),
-    radial-gradient(40% 34% at 20% 72%, rgba(96, 158, 162, 0.06) 0%, transparent 72%);
-  filter: blur(20px);
-}
-/* The planet: one huge disc whose rim crosses half the window. Geometry is
-   deliberate — centre (1290, -340), radius 710 — so the arc enters the top
-   edge just left of its middle and leaves through the right edge under the
-   window controls, the way the reference composition does. */
-.aar-sky__planet,
-.aar-sky__rim,
-.aar-sky__arc,
-.aar-sky__arc-soft {
-  position: absolute;
-  width: 1420px;
-  height: 1420px;
-  right: -560px;
-  top: -1050px;
-  border-radius: 50%;
-}
-.aar-sky__planet {
-  background:
-    radial-gradient(
-      circle closest-side,
-      transparent 55%,
-      rgba(140, 195, 198, 0.05) 84%,
-      rgba(170, 220, 222, 0.1) 97%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle at 30% 78%,
-      #122326 0%,
-      #0b181b 30%,
-      #071013 58%,
-      #030a0c 85%,
-      #020708 100%
-    );
-  box-shadow: 0 0 120px rgba(3, 8, 10, 0.8);
-}
-/* The rim is a BAND, not a line: a wide luminous ring with a soft outer falloff
-   and a brighter crest. Uniform around the circle — the crop does the
-   composition, and the haze above carries the variation. */
-.aar-sky__rim {
-  background: radial-gradient(
-    circle closest-side,
-    transparent 88%,
-    rgba(196, 240, 240, 0.09) 91%,
-    rgba(206, 246, 244, 0.56) 96.2%,
-    rgba(206, 246, 244, 0.14) 98.2%,
-    transparent 100%
-  );
-  filter: blur(11px);
-}
-.aar-sky__arc-soft {
-  background: radial-gradient(
-    circle closest-side,
-    transparent 94.5%,
-    rgba(214, 250, 246, 0.5) 97.2%,
-    rgba(214, 250, 246, 0) 99.2%
-  );
-  filter: blur(16px);
-}
-.aar-sky__arc {
-  background: radial-gradient(
-    circle closest-side,
-    transparent 97.6%,
-    rgba(226, 252, 248, 0.85) 98.9%,
-    rgba(226, 252, 248, 0.12) 99.5%,
-    transparent 100%
-  );
-  filter: blur(1px);
-}
-/* The halo: the light the rim throws into the room. Sits over the visible
-   arc's midpoint, wide enough that the right half of the window is not black. */
-.aar-sky__halo {
-  position: absolute;
-  width: 1360px;
-  height: 1180px;
-  right: -320px;
-  top: -420px;
-  background: radial-gradient(
-    closest-side,
-    rgba(178, 230, 230, 0.34) 0%,
-    rgba(134, 200, 205, 0.15) 42%,
-    rgba(90, 160, 168, 0.06) 62%,
-    transparent 78%
-  );
-  filter: blur(30px);
-}
-.aar-sky__bloom {
-  position: absolute;
-  width: 780px;
-  height: 760px;
-  right: 120px;
-  top: -220px;
-  background: radial-gradient(
-    closest-side,
-    rgba(214, 246, 242, 0.6),
-    rgba(120, 190, 192, 0.16) 50%,
-    transparent 74%
-  );
-  filter: blur(56px);
-  transform: rotate(-14deg);
-}
-.aar-sky__grain {
-  position: absolute;
-  inset: 0;
-  opacity: 0.28;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 0.5px, transparent 0.5px);
-  background-size: 3px 3px;
-  mix-blend-mode: overlay;
-}
-.aar-sky__blob {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(72px);
-}
-.aar-sky__blob--cyan {
-  width: 840px;
-  height: 660px;
-  left: -180px;
-  top: 120px;
-  background: radial-gradient(
-    closest-side,
-    rgba(56, 150, 158, 0.32),
-    rgba(56, 150, 158, 0.1) 58%,
-    transparent 78%
-  );
-}
-.aar-sky__blob--amber {
-  width: 720px;
-  height: 580px;
-  right: 100px;
-  bottom: -180px;
-  background: radial-gradient(
-    closest-side,
-    rgba(178, 134, 66, 0.17),
-    rgba(178, 134, 66, 0.045) 55%,
-    transparent 75%
-  );
-}
-.aar-sky__blob--deep {
-  width: 1000px;
-  height: 780px;
-  right: -260px;
-  top: -200px;
-  background: radial-gradient(closest-side, rgba(30, 92, 98, 0.32), transparent 72%);
-}
 /* The scroll hint for a row wider than the window: whatever the row's last
    card holds dissolves into the page instead of stopping at a hard clip — the
    same half-row-and-fade convention the board's panels follow, written as a
-   mask so it works over the paper and over the sky alike. */
+   mask so it works over either theme's plane. */
 .aar-fade-x {
   mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent);
 }
 
 /* ── The rail ────────────────────────────────────────────────────────────────
-   The window's one navigation column, written once so the two themes read as
-   one design: in the dark it is the same frosted milk the panels are, over the
-   sky it sits in front of; in the light the sky is hidden and the column
-   becomes a paper panel on the plane — a wash of surface, a hairline to the
-   work area, nothing to blur because there is nothing behind it. */
+   The window's one navigation column: it rides the window's own plane and
+   separates from the work area with a single hairline — no wash, no blur.
+   Both themes get the same construction out of the same tokens. */
 .aar-rail {
-  border-right: 1px solid rgba(255, 255, 255, 0.055);
-  background-image: linear-gradient(180deg, rgba(4, 9, 11, 0.55), rgba(3, 7, 9, 0.78));
-  backdrop-filter: blur(24px);
-}
-:root:not(.dark) .aar-rail {
-  border-right-color: rgba(20, 20, 24, 0.08);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(251, 249, 244, 0.42));
-  backdrop-filter: none;
+  border-right: 1px solid rgb(var(--hairline-rgb));
 }
 
 /* ── Glass ──────────────────────────────────────────────────────────────────
-   Frosted milk glass, not crystal. The material is written down once so nobody
-   tunes it by feel again:
-
-   · the body is milky and mostly opaque — it occludes, it does not reveal;
-     the background survives only as outline and colour, never as detail;
-   · the surface is matte: a fine frost grain and a low-contrast sheen, no
-     mirror highlight anywhere;
-   · light comes from inside (a soft scattering glow and one slow highlight
-     that breathes across the slab), not from transparency;
-   · edges are round and thick — the liquid feel lives in the rims and in the
-     slow highlight, both deliberately soft.
-
-   The one animation here (the breathing highlight) is transform-only — a
-   composited layer, no per-frame paint — and folds under reduced motion.*/
+   The shell material, written down once so nobody tunes it by feel again:
+   a solid panel on `--surface` with a 1px `--hairline-strong` outline, one
+   definition for both themes. The frosted milk (backdrop-filter, breathing
+   sheen, frost grain) was retired with the aurora shell — surfaces occlude
+   instead of refracting, and the GPU keeps the difference. */
 .aar-glass {
-  position: relative;
-  isolation: isolate;
   border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  /* Milky body: a white wash over a breath of the theme hue, occluding most
-     of what is behind (the user reads it as ~70% opaque). Two near-identical
-     stops, because a strong vertical ramp reads as glossy, not frosted. */
-  background-color: rgba(214, 236, 238, 0.045);
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.055) 0%,
-    rgba(255, 255, 255, 0.04) 52%,
-    rgba(255, 255, 255, 0.05) 100%
-  );
-  /* Heavy frost: the background may keep its outline and its colour, nothing
-     else. Brightness stays near 1 — a lifted one reads as clear glass. */
-  backdrop-filter: blur(52px) saturate(118%) brightness(1.02);
-  box-shadow:
-    /* soft, thick rims — no crisp specular line */
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.2),
-    inset 0 0 28px rgba(224, 248, 248, 0.03),
-    /* the slab floats, but the shadow is wide and quiet */ 0 20px 48px -26px rgba(0, 0, 0, 0.75);
-}
-.dark .aar-glass {
-  color: var(--text-primary);
-}
-
-/* The breath: one soft highlight drifting across the slab. Transform-only, so
-   it composites without repainting the frost under it. */
-.aar-glass::before {
-  content: '';
-  position: absolute;
-  inset: -45%;
-  z-index: -1;
-  background: radial-gradient(
-    42% 38% at 32% 22%,
-    rgba(255, 255, 255, 0.075),
-    rgba(255, 255, 255, 0.015) 55%,
-    transparent 72%
-  );
-  animation: aar-sheen 26s ease-in-out infinite alternate;
-  will-change: transform;
-  pointer-events: none;
-}
-@keyframes aar-sheen {
-  from {
-    transform: translate3d(-4%, -3%, 0) rotate(0deg);
-  }
-  to {
-    transform: translate3d(5%, 4%, 0) rotate(9deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .aar-glass::before {
-    animation: none;
-  }
-}
-
-/* The frost itself: a fine grain so the surface reads as etched, not polished.
-   A data-URI keeps it a tile, not a request. */
-.aar-glass::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0.5;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.16'/%3E%3C/svg%3E");
-  mix-blend-mode: overlay;
-}
-:root:not(.dark) .aar-glass {
-  background-color: var(--surface);
-  background-image: none;
-  backdrop-filter: none;
-  box-shadow: 0 1px 2px rgba(20, 20, 24, 0.06);
-  border-color: rgba(20, 20, 24, 0.1);
-}
-:root:not(.dark) .aar-glass::before,
-:root:not(.dark) .aar-glass::after {
-  content: none;
-}
-/* ── Legacy surfaces, on frost ──────────────────────────────────────────────
-   The pre-redesign panels ride the same frosted milk material through their
-   utility class: milky body, heavy frost, soft rims, no specular. No grain and
-   no breath on these — a hundred small rows each carrying a layer would cost
-   more than the material is worth at that size; the rims and the milk carry
-   the surface. Light theme untouched. */
-.dark .bg-surface {
-  background-color: rgba(214, 236, 238, 0.04);
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.048) 0%,
-    rgba(255, 255, 255, 0.036) 52%,
-    rgba(255, 255, 255, 0.046) 100%
-  );
-  backdrop-filter: blur(48px) saturate(118%) brightness(1.02);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.11),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.18),
-    inset 0 0 20px rgba(224, 248, 248, 0.04),
-    0 12px 30px -18px rgba(0, 0, 0, 0.65);
-  border-color: rgba(255, 255, 255, 0.1);
-}
-.dark .bg-surface-raised {
-  background-color: rgba(224, 242, 244, 0.055);
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.058),
-    rgba(255, 255, 255, 0.042) 52%,
-    rgba(255, 255, 255, 0.055) 100%
-  );
-  backdrop-filter: blur(52px) saturate(122%) brightness(1.03);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
-    inset 0 0 24px rgba(224, 248, 248, 0.05),
-    0 16px 36px -22px rgba(0, 0, 0, 0.75);
-  border-color: rgba(255, 255, 255, 0.12);
-}
-.dark .bg-surface-sunken {
-  background-color: rgba(6, 13, 16, 0.42);
-  backdrop-filter: blur(20px) saturate(115%);
-  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.22);
-}
-
-/* The program rail is a plane of its own, a step darker than the work area so
-   the two columns read as two surfaces rather than one wide field. */
-.dark [data-rail] {
-  background: linear-gradient(180deg, rgba(8, 16, 19, 0.5), rgba(4, 9, 11, 0.78));
-  backdrop-filter: blur(40px) saturate(115%);
-  border-color: rgba(255, 255, 255, 0.07);
-}
-/* The program rail is a plane of its own, a step darker than the work area so
-   the two columns read as two surfaces rather than one wide field. */
-.dark [data-rail] {
-  background: linear-gradient(180deg, rgba(6, 13, 16, 0.55), rgba(3, 8, 10, 0.8));
-  backdrop-filter: blur(20px) saturate(130%);
-  border-color: rgba(255, 255, 255, 0.07);
-}
-/* The program rail is a plane of its own, a step darker than the work area so
-   the two columns read as two surfaces rather than one wide field. */
-.dark [data-rail] {
-  background: linear-gradient(180deg, rgba(4, 10, 13, 0.62), rgba(3, 8, 10, 0.82));
-  backdrop-filter: blur(18px);
-}
-
-/* ── The board, on glass ────────────────────────────────────────────────────
-   The stage's furniture keeps its geometry (lib/stage.ts owns every number);
-   only the paint moves to the new language: mint line work, glass cards with a
-   lit top edge, and a wire that reads as current rather than as pencil. */
-.dark .nwire {
-  stroke: rgb(var(--type-primary-rgb) / 0.42);
-  opacity: 0.75;
-}
-.dark .nwire.lit {
-  stroke: rgb(var(--type-primary-rgb) / 0.85);
-  opacity: 1;
-}
-.dark .nwire.stage-flow {
-  stroke: rgb(var(--type-primary-rgb) / 0.8);
-  opacity: 1;
-}
-.dark .pin-out {
-  background: rgb(var(--type-primary-rgb) / 0.75);
-  border-color: rgba(5, 11, 14, 0.9);
-}
-.dark .no {
-  background: rgba(255, 255, 255, 0.055);
-  border-color: rgba(255, 255, 255, 0.11);
-  color: var(--text-secondary);
-}
-.dark .con-ring {
-  border-color: rgba(255, 255, 255, 0.16);
-}
-
-.dark .rounded-panel.bg-surface,
-.dark .rounded-ctl.bg-surface {
-  border-color: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface);
 }

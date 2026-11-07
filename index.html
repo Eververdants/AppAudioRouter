@@ -25,9 +25,9 @@
           /* storage may be unavailable; fall through to the system preference */
         }
         if (theme !== 'light' && theme !== 'dark') {
-          // This build is dark-first: the window has a horizon, and there is no
-          // light version of it. The light palette stays reachable for anyone
-          // who chose it on purpose.
+          // This build is dark-first: the workspace palette is designed on the
+          // dark plane, and light stays reachable for anyone who chose it on
+          // purpose.
           theme = 'dark';
         }
         root.classList.toggle('dark', theme === 'dark');
@@ -47,12 +47,12 @@
       /* Critical shell. The two custom properties below are duplicated verbatim
          in styles/index.css, which loads later and simply re-declares them. */
       :root {
-        --bg-primary: #eef0f3;
-        --text-primary: #18181b;
+        --bg-primary: #f4f5f6;
+        --text-primary: #17191b;
       }
       .dark {
-        --bg-primary: #050b0e;
-        --text-primary: #eaf3f3;
+        --bg-primary: #0a0b0d;
+        --text-primary: #ececee;
       }
       html,
       body,
