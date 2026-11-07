@@ -15,13 +15,13 @@
         "title": "App Audio Router",
         "width": 1280,
         "height": 820,
-        "minWidth": 1100,
+        "minWidth": 1140,
         "minHeight": 700,
         "resizable": true,
         "decorations": false,
         "shadow": true,
         "visible": false,
-        "backgroundColor": "#fafafa"
+        "backgroundColor": "#0a0b0d"
       }
     ],
     "security": {
