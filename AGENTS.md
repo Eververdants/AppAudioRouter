@@ -107,7 +107,7 @@ AppAudioRouter/
 │   │   ├── LogPanel.tsx            # 活动记录（下划线标签页第三页）
 │   │   ├── DiagnosticsPage.tsx     # 诊断页：音频从会话到端点的逐段体检（每次到访一次快照，不计时）
 │   │   ├── TitleBar.tsx            # 自定义标题栏（透明；只有最小化/最大化/关闭三个窗口控制——导航在侧栏）
-│   │   ├── shell/                  # 外壳件：Sidebar（侧栏导航，aar-rail 材料）+ AuroraSky（暗色地平线，亮色隐藏）
+│   │   ├── shell/                  # 外壳件：Sidebar（侧栏导航，aar-rail 材料）
 │   │   ├── StartupWizard.tsx       # 启动全屏向导：全新安装四步；升级进 2.3.x 先问「是否继承设置」，旧版可能留下固定端点时再加一屏就地重置
 │   │   ├── ui/                     # Ring（同心圆，全项目一枚）/ ProcessIcon / Switch / UnderlineTabs /
 │   │                               #   SegmentedControl / Select（自研下拉，带 data-owns-escape）/ ScrubReadout /
