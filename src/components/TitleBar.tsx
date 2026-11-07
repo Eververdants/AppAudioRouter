@@ -13,7 +13,7 @@ import {
 let activeResizeToken: unknown = null;
 
 /** Window control button, drawn at the size of a Windows 11 caption button and
- *  quiet enough to sit over the horizon without competing with it. */
+ *  quiet enough not to compete with the work area under it. */
 function WindowControl({
   label,
   onClick,
@@ -31,12 +31,11 @@ function WindowControl({
       onClick={onClick}
       aria-label={label}
       title={label}
-      // Caption buttons read the theme's own muted ink — white over the night
-      // sky, dark over the paper — not a hardcoded white that paper swallows.
-      className={`grid h-7 w-[34px] place-items-center rounded-[7px] text-text-muted transition-colors ${
-        danger
-          ? 'hover:bg-[#c0392b] hover:text-white'
-          : 'hover:bg-[var(--surface-hover)] hover:text-text-primary'
+      // Caption buttons read the theme's own muted ink; the close button says
+      // danger in the theme's own error colour instead of a hardcoded red that
+      // one theme would swallow.
+      className={`grid h-7 w-[34px] place-items-center rounded-[7px] text-text-muted transition-colors hover:bg-[var(--surface-hover)] hover:text-text-primary ${
+        danger ? 'hover:!text-error' : ''
       }`}
     >
       <svg
@@ -59,8 +58,8 @@ function WindowControl({
  *
  * The frameless window has no native chrome, so this strip owns the drag
  * region and the three controls. It carries no brand and no navigation — the
- * sidebar does that — and it is transparent, because the horizon runs under it
- * and a bar with a background would cut the window in two.
+ * sidebar does that — and it is transparent, because the work area runs under
+ * it and a bar with a background would cut the window in two.
  */
 export function TitleBar() {
   const { t } = useTranslation();

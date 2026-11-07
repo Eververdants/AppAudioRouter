@@ -23,7 +23,6 @@ import type {
 } from '@/lib/types';
 import { FADE, MAIN_THREAD_TRANSFORM, SPRING_GLIDE } from '@/lib/motion';
 import { isSilentLaunch, setTrayLabels } from '@/lib/invoke';
-import { AuroraSky } from '@/components/shell/AuroraSky';
 import { Sidebar } from '@/components/shell/Sidebar';
 import { HomePage } from '@/components/HomePage';
 import { DiagnosticsPage } from '@/components/DiagnosticsPage';
@@ -287,11 +286,9 @@ export default function App() {
   }, []);
 
   return (
-    // The window is one plane with a horizon behind it. Nothing here paints a
-    // background of its own except the sky; every surface above it is glass.
+    // The window is one plane. Surfaces above it separate by value and
+    // hairlines — no backdrop, no sky.
     <div className="relative isolate flex h-screen overflow-hidden bg-bg-primary text-text-primary">
-      <AuroraSky />
-
       {!startupNoticeLoaded ? (
         // The work area holds its breath for the one read that decides what
         // belongs in it — a frame or two of nothing beats a flash of the board

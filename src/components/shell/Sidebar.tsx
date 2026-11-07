@@ -90,18 +90,13 @@ export function Sidebar({
       className="aar-rail relative z-10 flex w-[196px] flex-none flex-col px-3 pb-4 pt-5"
     >
       {/* The mark. A rounded frame holding one waveform — the same glyph the
-          reference keeps — lit from inside by a mint bloom behind it. The
-          strokes read the accent tokens, so the glyph is mint in the dark and
-          the deep cyan the light theme writes words in, not a colour that
-          washes out on paper. */}
+          reference keeps. The strokes read the accent tokens, so the glyph is
+          mint in the dark and the deep cyan the light theme writes words in,
+          not a colour that washes out on paper. */}
       <div
         data-tauri-drag-region
         className="relative mb-9 ml-2.5 mt-1 grid h-12 w-12 place-items-center"
       >
-        <span
-          aria-hidden="true"
-          className="absolute inset-[-12px] rounded-[18px] bg-[radial-gradient(closest-side,var(--accent-muted),transparent_74%)] blur-[12px]"
-        />
         <svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true">
           <rect
             x="2.2"
@@ -119,7 +114,6 @@ export function Sidebar({
             strokeWidth="1.7"
             strokeLinecap="round"
             strokeLinejoin="round"
-            style={{ filter: 'drop-shadow(0 0 6px var(--accent-muted))' }}
           />
         </svg>
       </div>
@@ -134,16 +128,14 @@ export function Sidebar({
               data-view={item.id}
               onClick={() => onChange(item.id)}
               aria-current={active ? 'page' : undefined}
-              // The selected row is neutral glass, not accent: the reference
-              // reserves mint for the things that are alive (the mark, the orb,
-              // the spectrum), and "where am I" is not one of them. One white
-              // wash serves both materials — a highlight on the milk in the
-              // dark, a faint lift on the paper in the light — with the
-              // hairline and the shadow doing the rest; only the hover reads
+              // The selected row is a raised surface, not accent: the interface
+              // reserves mint for the things that are alive (the mark, the
+              // rings, the spectrum), and "where am I" is not one of them. The
+              // hairline does the lifting on both themes; only the hover reads
               // a surface token.
-              className={`relative flex h-[38px] items-center gap-3 rounded-[10px] px-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50 ${
+              className={`relative flex h-[38px] items-center gap-3 rounded-seg px-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50 ${
                 active
-                  ? 'border border-line-strong bg-white/[0.075] text-text-primary shadow-[0_10px_24px_-18px_rgba(0,0,0,0.8)]'
+                  ? 'border border-line-strong bg-surface-raised text-text-primary'
                   : 'border border-transparent text-text-muted hover:bg-[var(--surface-hover)] hover:text-text-secondary'
               }`}
             >
@@ -160,7 +152,7 @@ export function Sidebar({
               >
                 {item.icon}
               </svg>
-              <span className="text-[13px] font-normal">{t(item.labelKey)}</span>
+              <span className="text-sm font-normal">{t(item.labelKey)}</span>
               {item.id === 'activity' && unreadErrors > 0 && (
                 <span
                   aria-hidden="true"
@@ -173,21 +165,18 @@ export function Sidebar({
       </nav>
 
       <div className="mt-auto">
-        <div className="aar-glass !rounded-[14px] px-3 py-3">
+        <div className="aar-glass rounded-ctl px-3 py-3">
           <div aria-hidden="true" className="mb-2.5 flex h-6 items-end gap-[3px]">
             {[8, 15, 22, 12, 18, 7, 11].map((h, i) => (
               <i key={i} style={{ height: h }} className="w-[3px] rounded-[2px] bg-accent/55" />
             ))}
           </div>
-          <div className="flex items-center gap-1.5 text-[11.5px] text-text-secondary">
+          <div className="flex items-center gap-1.5 text-sm text-text-secondary">
             <b className="font-medium text-text-primary">AAR</b>
             <span className="font-mono tabular-nums">v{version}</span>
-            <span
-              aria-hidden="true"
-              className="ml-0.5 h-[5px] w-[5px] rounded-full bg-accent shadow-[0_0_8px_var(--accent-muted)]"
-            />
+            <span aria-hidden="true" className="ml-0.5 h-[5px] w-[5px] rounded-full bg-accent" />
           </div>
-          <div className="mt-0.5 text-[10px] text-text-muted">{t('shell.versionLine')}</div>
+          <div className="mt-0.5 text-xs text-text-muted">{t('shell.versionLine')}</div>
         </div>
       </div>
     </aside>
