@@ -1,40 +1,12 @@
 {
   "productName": "App Audio Router",
   "shell": {
-    "tagline": "声音，本该如此。",
-    "versionLine": "Audio, Your Way.",
     "nav": {
-      "home": "首页",
       "routing": "路由",
       "status": "现状",
       "activity": "记录",
       "settings": "设置",
       "diagnostics": "诊断"
-    },
-    "home": {
-      "flow": "音频流向",
-      "flowSub": "把每一路声音送到它该去的地方。",
-      "deviceCount": "{{n}} 台设备",
-      "idle": "空闲",
-      "status": "{{n}} 条路由 · {{m}} 个在响",
-      "empty": "还没有任何路由。",
-      "emptyAction": "去路由页挑一个程序",
-      "unknownDevice": "未知设备",
-      "mirrors": "另外 {{n}} 个去向",
-      "primary": "主输出",
-      "chain": "打开处理链",
-      "openRouting": "打开路由",
-      "devices": "设备",
-      "devicesSub": "这台机器上有 {{n}} 个播放端点。",
-      "activity": "活动记录",
-      "activitySub": "每一次路由变更与设备事件。",
-      "stopAll": "停止全部路由",
-      "footer": "进程回环 · {{n}} 个端点",
-      "signal": "信号路径",
-      "signalSub": "把你正在听的声音走一遍。",
-      "viaWindows": "经 Windows 播放",
-      "noProgram": "没有程序在响",
-      "windowsOutput": "系统默认输出"
     }
   },
   "rail": {
@@ -160,8 +132,6 @@
     "feederAria": "{{process}} 正把声音送进 {{target}}",
     "feederSub": "送入「{{target}}」",
     "stripPrimaryVolume": "主输出音量",
-    "stripPrimaryNote": "这是程序的会话音量——只有主输出这一路变化；副本会被等比补回。",
-    "stripPrimaryLatency": "主输出由系统直接播放，这里没有可实测的延迟读数。",
     "stripDelay": "延迟",
     "layerRoute": "路由",
     "layerDevice": "设备",
@@ -219,7 +189,7 @@
     "sourceLevelsAlign": "对齐电平",
     "sourceLevelsAlignDesc": "将正在播放的程序统一调整至最响一台的电平",
     "sourceLevelsAlignAction": "对齐",
-    "sourceLevelsNote": "多设备路由的程序，电平显示在程序卡下的电平环上；只作用于复制出去的那份声音，不改程序自身音量与 Windows 设置。",
+    "sourceLevelsNote": "路由中的程序，电平环就在看板它卡片下方；100 即原样输出。",
     "noDevices": "暂无音频设备",
     "devicesReadFailed": "没能读取音频设备列表",
     "retry": "重试",
@@ -241,10 +211,10 @@
     "feedCarrierDownloadFailed": "浏览器没有打开——请自行访问 VB-Cable 的官方页面。",
     "about": "关于",
     "replayTour": "重新走一遍导览",
-    "replayTourDesc": "某个版本第一次在这台电脑上运行时会出现的向导：看板怎么读、送入需要装什么、以及两个后台习惯。它只出现一次，走完不会自己再来。",
+    "replayTourDesc": "首启向导——看板怎么读、送入需要什么、两个后台习惯。",
     "replayTourAction": "打开导览",
     "help": "帮助与说明",
-    "helpDesc": "README 讲清看板、送入所经过的回环端点对，以及本应用退出后 Windows 仍留着的那些记录。会在浏览器里打开。",
+    "helpDesc": "README 讲看板与送入的回环对，在浏览器中打开。",
     "helpAction": "打开说明文档",
     "helpFailed": "浏览器没有打开——说明文档在本应用的代码仓库里。",
     "aboutDesc": "Windows 每应用音频路由；Rust 直连 Core Audio，不带辅助进程、不自带驱动。送入用的是你自己安装并在设置里点名的那对回环端点。",
@@ -318,12 +288,6 @@
     "autostart": "开机自动启动",
     "stopAll": "停止全部路由",
     "quit": "退出"
-  },
-  "tabs": {
-    "label": "视图",
-    "router": "路由",
-    "briefing": "现状",
-    "activity": "活动记录"
   },
   "briefingPage": {
     "defaultFallback": "系统默认设备",
@@ -465,7 +429,6 @@
     "feedTapFailed": "「{{source}}」的送入断了：音频没能继续写进载体"
   },
   "diag": {
-    "eyebrow": "诊断",
     "title": "把路径讲清楚。",
     "reading": "正在读取路径…",
     "subject": "{{program}}",
@@ -478,7 +441,7 @@
     "saved": "诊断报告已保存：{{path}}",
     "saveFailed": "保存诊断报告失败：{{error}}",
     "failed": "无法读取信号路径。",
-    "note": "这份快照在打开页面时读取一次，之后不再轮询。程序暂停属于警告而非故障；采样率转换是 Windows 在替我们做的事——把它说出来，而不是让别人自己去发现。",
+    "note": "快照在到访时读取一次，不再轮询。程序暂停是警告，不是故障。",
     "state": {
       "ok": "正常",
       "warn": "一处警告",

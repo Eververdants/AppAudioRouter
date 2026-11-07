@@ -147,7 +147,7 @@ export type WorkTab = 'router' | 'briefing' | 'activity';
 
 /** Which surface is up. The sidebar owns the switch; the tray menu, the error
  *  card and the launch notice all move the user through the same setter. */
-export type WorkView = 'home' | 'router' | 'status' | 'activity' | 'settings' | 'diagnostics';
+export type WorkView = 'router' | 'status' | 'activity' | 'settings' | 'diagnostics';
 
 /** `(exe_name, device_ids)` — ids in route order, first is the primary. */
 export type RememberedRoute = [exeName: string, deviceIds: string[]];

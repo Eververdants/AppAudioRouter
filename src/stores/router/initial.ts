@@ -48,7 +48,7 @@ export const initialState: RouterData = {
   logs: [],
   errorNotice: null,
   applying: false,
-  view: 'home',
+  view: 'router',
   tab: 'router',
   diagnosticsPid: null,
   unreadErrors: 0,

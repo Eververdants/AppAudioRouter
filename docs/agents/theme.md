@@ -30,8 +30,9 @@
     **组件里不要为两个主题各写一遍颜色**：侧栏/标题栏曾在亮色下用暗色玻璃配主题令牌，深字画在深底上（2026-11-01 修）。
     外壳表面一律挂材料类 + 主题令牌（`--surface-hover` / `border-line-strong` / `var(--accent-muted)`），
     随手写的 `bg-white/[0.04]`、`rgba(150,240,227,…)` 就是那次事故的形状。
-    ✅ **HomePage 与 DiagnosticsPage 的手写色欠账已还清**（2026-11-07，随工作台色板定稿）：当初 2026-11-03 的
-    「暂缓令牌化」裁定以「等亮色参考定案」为条件，亮色参考随这次改版落定，两页的 rgba/hex 已全部收进令牌。
+    ✅ **HomePage 与 DiagnosticsPage 的手写色欠账已了结**（2026-11-07，随工作台色板定稿）：当初 2026-11-03 的
+    「暂缓令牌化」裁定以「等亮色参考定案」为条件——亮色参考随这次改版落定，DiagnosticsPage 的 rgba/hex 已收进
+    令牌，HomePage 则整页删除（前门就是看板，见 [board-ui.md](./board-ui.md) ⑪）。
     别再往组件里写裸色值——包括"只是改一点点"。
     分层全靠两样东西，**都是线，没有影**：`--hairline`（贴着底色的分隔，Tailwind 的 `border-line`）与
     `--hairline-strong`（面板与浮层的描边，`border-line-strong`）。

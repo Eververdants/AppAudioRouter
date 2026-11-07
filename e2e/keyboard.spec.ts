@@ -48,16 +48,16 @@ test.describe('a machine with no hover to ask with', () => {
 
 test('the sidebar is walkable, and Enter switches the surface', async ({ page }) => {
   await openApp(page);
-  // The door the last test came in through is behind them; focusing it is how
-  // the walk starts from a known place.
-  const home = page.locator('[data-view="home"]');
-  await home.focus();
-  await page.keyboard.press('Tab');
+  // Routing is the surface the app opens on; focusing its nav row is how the
+  // walk starts from a known place.
   const routing = page.locator('[data-view="router"]');
-  await expect(routing).toBeFocused();
+  await routing.focus();
+  await page.keyboard.press('Tab');
+  const status = page.locator('[data-view="status"]');
+  await expect(status).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(routing).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('heading', { name: 'Apps' })).toBeVisible();
+  await expect(status).toHaveAttribute('aria-current', 'page');
+  await expect(routing).not.toHaveAttribute('aria-current', 'page');
 });
 
 test('the board’s picker answers the arrow keys', async ({ page }) => {

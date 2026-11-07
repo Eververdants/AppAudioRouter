@@ -2,9 +2,8 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WorkView } from '@/lib/types';
 
-/** The six places the window can be. */
+/** The five places the window can be. */
 type NavKey =
-  | 'shell.nav.home'
   | 'shell.nav.routing'
   | 'shell.nav.status'
   | 'shell.nav.diagnostics'
@@ -12,13 +11,6 @@ type NavKey =
   | 'shell.nav.settings';
 
 const ITEMS: { id: WorkView; labelKey: NavKey; icon: ReactNode }[] = [
-  {
-    id: 'home',
-    labelKey: 'shell.nav.home',
-    icon: (
-      <path d="M2.6 6.6 8 2.4l5.4 4.2v6.2a1 1 0 0 1-1 1H3.6a1 1 0 0 1-1-1z M6.3 13.4V9.4h3.4v4" />
-    ),
-  },
   {
     id: 'router',
     labelKey: 'shell.nav.routing',
@@ -171,9 +163,7 @@ export function Sidebar({
           <div className="flex items-center gap-1.5 text-sm text-text-secondary">
             <b className="font-medium text-text-primary">AAR</b>
             <span className="font-mono tabular-nums">v{version}</span>
-            <span aria-hidden="true" className="ml-0.5 h-[5px] w-[5px] rounded-full bg-accent" />
           </div>
-          <div className="mt-0.5 text-xs text-text-muted">{t('shell.versionLine')}</div>
         </div>
       </div>
     </aside>

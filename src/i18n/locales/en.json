@@ -1,40 +1,12 @@
 {
   "productName": "App Audio Router",
   "shell": {
-    "tagline": "Audio Routing, Redefined.",
-    "versionLine": "Audio, Your Way.",
     "nav": {
-      "home": "Home",
       "routing": "Routing",
       "status": "Status",
       "activity": "Activity",
       "settings": "Settings",
       "diagnostics": "Diagnostics"
-    },
-    "home": {
-      "flow": "Audio Flow",
-      "flowSub": "Route your audio with precision.",
-      "deviceCount": "{{n}} devices",
-      "idle": "Idle",
-      "status": "{{n}} routed · {{m}} playing",
-      "empty": "Nothing is routed yet.",
-      "emptyAction": "Pick a program in Routing",
-      "unknownDevice": "Unknown device",
-      "mirrors": "{{n}} more destinations",
-      "primary": "Primary output",
-      "chain": "Open the processing chain",
-      "openRouting": "Open routing",
-      "devices": "Devices",
-      "devicesSub": "{{n}} playback endpoints on this machine.",
-      "activity": "Activity",
-      "activitySub": "Every route change, in plain language.",
-      "stopAll": "Stop all routes",
-      "footer": "Process loopback · {{n}} endpoints",
-      "signal": "Signal",
-      "signalSub": "Walk the path of the sound you are hearing.",
-      "viaWindows": "via Windows",
-      "noProgram": "No program",
-      "windowsOutput": "Windows output"
     }
   },
   "rail": {
@@ -160,8 +132,6 @@
     "feederAria": "{{process}} feeds into {{target}}",
     "feederSub": "feeds into {{target}}",
     "stripPrimaryVolume": "Primary volume",
-    "stripPrimaryNote": "This is the program's session volume — only the main path changes; the copies are compensated.",
-    "stripPrimaryLatency": "The primary is played by Windows directly, so there is no measured latency to show here.",
     "stripDelay": "Delay",
     "layerRoute": "route",
     "layerDevice": "device",
@@ -219,7 +189,7 @@
     "sourceLevelsAlign": "Align levels",
     "sourceLevelsAlignDesc": "Brings every duplicating program that is playing up to the loudest one's level",
     "sourceLevelsAlignAction": "Align",
-    "sourceLevelsNote": "A program on several devices wears its level as the dial under its card on the board. The level is the gain this app applies to its own copy; the program's own volume and what Windows stores are untouched, and 100 leaves it as produced.",
+    "sourceLevelsNote": "The dial for a routing program lives under its card on the board; 100 leaves the level as produced.",
     "noDevices": "No audio devices",
     "devicesReadFailed": "Could not read the audio device list",
     "retry": "Retry",
@@ -241,10 +211,10 @@
     "feedCarrierDownloadFailed": "The browser did not open — copy the address of the VB-Cable page and open it yourself.",
     "about": "About",
     "replayTour": "Walk the tour again",
-    "replayTourDesc": "The guide that runs the first time a version starts on this PC — what the board is, what feeding another program needs, and the two background habits. It is answered once and never comes back on its own.",
+    "replayTourDesc": "The first-run guide — the board, feeding another program, and the two background habits.",
     "replayTourAction": "Show the tour",
     "help": "Help and documentation",
-    "helpDesc": "The README covers the board, the loopback pair a feed runs through, and what Windows keeps after this app closes. It opens in your browser.",
+    "helpDesc": "The README covers the board and the feed's loopback pair; it opens in your browser.",
     "helpAction": "Open the documentation",
     "helpFailed": "The browser did not open — the documentation lives in this app's repository.",
     "aboutDesc": "Per-app audio routing for Windows — Rust on Core Audio directly, with no helper process and no driver bundled. Feeds run through a loopback endpoint pair you install and pick yourself.",
@@ -318,12 +288,6 @@
     "autostart": "Start with Windows",
     "stopAll": "Stop all routes",
     "quit": "Quit"
-  },
-  "tabs": {
-    "label": "Views",
-    "router": "Routing",
-    "briefing": "Status",
-    "activity": "Activity"
   },
   "briefingPage": {
     "defaultFallback": "System default device",
@@ -465,7 +429,6 @@
     "feedTapFailed": "The feed from {{source}} stopped: its audio is no longer reaching the carrier"
   },
   "diag": {
-    "eyebrow": "Diagnostics",
     "title": "The path, explained.",
     "reading": "Reading the path…",
     "subject": "Spotify · {{program}}",
@@ -478,7 +441,7 @@
     "saved": "Diagnosis report saved: {{path}}",
     "saveFailed": "Failed to save the diagnosis report: {{error}}",
     "failed": "The path could not be read.",
-    "note": "This snapshot is taken when the page is opened and never polled. A paused program is a warning, not a failure; a sample-rate conversion is Windows doing work on our behalf, and it is said out loud rather than discovered.",
+    "note": "One snapshot per visit, never polled. A paused program is a warning, not a failure.",
     "state": {
       "ok": "Nominal",
       "warn": "One warning",

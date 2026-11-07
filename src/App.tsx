@@ -24,7 +24,6 @@ import type {
 import { FADE, MAIN_THREAD_TRANSFORM, SPRING_GLIDE } from '@/lib/motion';
 import { isSilentLaunch, setTrayLabels } from '@/lib/invoke';
 import { Sidebar } from '@/components/shell/Sidebar';
-import { HomePage } from '@/components/HomePage';
 import { DiagnosticsPage } from '@/components/DiagnosticsPage';
 import { BriefingPage } from '@/components/BriefingPage';
 import { revealMainWindow } from '@/lib/window';
@@ -76,7 +75,7 @@ export default function App() {
   const startupNoticeLoaded = useRouterStore((s) => s.startupNoticeLoaded);
   // Settings is a push, not a peer: leaving it returns to wherever the user
   // stood when they walked in — never to a fixed page they did not ask for.
-  const backTo = useRef<WorkView>('home');
+  const backTo = useRef<WorkView>('router');
   useEffect(() => {
     if (view !== 'settings') backTo.current = view;
   }, [view]);
@@ -327,9 +326,7 @@ export default function App() {
               transformTemplate={MAIN_THREAD_TRANSFORM}
               className="relative flex min-h-0 flex-1 flex-col"
             >
-              {view === 'home' ? (
-                <HomePage onNavigate={setView} />
-              ) : view === 'settings' ? (
+              {view === 'settings' ? (
                 <div className="min-h-0 flex-1 overflow-auto">
                   <SettingsPage onBack={() => setView(backTo.current)} />
                 </div>

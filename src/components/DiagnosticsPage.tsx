@@ -117,10 +117,7 @@ export function DiagnosticsPage() {
     <div className="flex h-full min-h-0 flex-col overflow-auto px-[clamp(28px,4.1vw,60px)] pb-8 pt-[clamp(28px,4.6vw,56px)]">
       <div className="flex items-end justify-between gap-6">
         <div>
-          <div className="font-mono text-[11px] uppercase tracking-[0.17em] text-text-muted">
-            {t('diag.eyebrow')}
-          </div>
-          <h1 className="mt-3 text-[clamp(30px,3.4vw,44px)] font-semibold leading-none tracking-[-0.02em] text-text-primary">
+          <h1 className="text-[clamp(30px,3.4vw,44px)] font-semibold leading-none tracking-[-0.02em] text-text-primary">
             {t('diag.title')}
           </h1>
           <p className="mt-2.5 text-sm text-text-muted">

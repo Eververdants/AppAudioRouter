@@ -17,28 +17,28 @@ Windows 平台「每应用音频路由」工具。Tauri v2 + React + TypeScript 
 
 ## 技术栈
 
-| 层级 | 技术 |
-|------|------|
-| 桌面框架 | Tauri v2 |
-| 前端 | React 19 + TypeScript (strict) |
-| 样式 | TailwindCSS v3 (utility-first, CSS variables) |
-| 动画 | Motion (`framer-motion`) |
-| 构建 | Vite v6 |
-| 包管理 | pnpm |
-| Rust | edition 2021, `windows` crate (官方) |
+| 层级     | 技术                                          |
+| -------- | --------------------------------------------- |
+| 桌面框架 | Tauri v2                                      |
+| 前端     | React 19 + TypeScript (strict)                |
+| 样式     | TailwindCSS v3 (utility-first, CSS variables) |
+| 动画     | Motion (`framer-motion`)                      |
+| 构建     | Vite v6                                       |
+| 包管理   | pnpm                                          |
+| Rust     | edition 2021, `windows` crate (官方)          |
 
 ---
 
 ## 专题文档索引（docs/agents/，按需读）
 
-| 文档 | 什么时候读 |
-|------|-----------|
-| [state.md](docs/agents/state.md) | 改 `routerStore`、路由 / 送入 / 记忆 / 撤销、延迟、音量（份额 / 主输出 / 源电平）、显示名、图标 |
+| 文档                                       | 什么时候读                                                                                        |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| [state.md](docs/agents/state.md)           | 改 `routerStore`、路由 / 送入 / 记忆 / 撤销、延迟、音量（份额 / 主输出 / 源电平）、显示名、图标   |
 | [background.md](docs/agents/background.md) | 改托盘 / 单实例 / 自启 / 启动提示、`notifications.rs`、`duplication.rs`、`routing.rs`（端点分配） |
-| [board-ui.md](docs/agents/board-ui.md) | 改 `NodeStage` / `ProgramRail` / `BriefingPage` / `RoutedCapsule`、调音条、看板几何、设置页布局 |
-| [theme.md](docs/agents/theme.md) | 改颜色、圆角、阴影、`Ring`、任何视觉与动效 |
+| [board-ui.md](docs/agents/board-ui.md)     | 改 `NodeStage` / `ProgramRail` / `BriefingPage` / `RoutedCapsule`、调音条、看板几何、设置页布局   |
+| [theme.md](docs/agents/theme.md)           | 改颜色、圆角、阴影、`Ring`、任何视觉与动效                                                        |
 | [processing.md](docs/agents/processing.md) | 给处理链加任何东西（stage / chain / 作用域 / 延迟 / 电平的词都定义在这里），或写 2.5.0 起的处理器 |
-| [acceptance.md](docs/agents/acceptance.md) | 发版前、或大改动后自查 |
+| [acceptance.md](docs/agents/acceptance.md) | 发版前、或大改动后自查                                                                            |
 
 ---
 
@@ -95,7 +95,6 @@ AppAudioRouter/
 │   │   ├── ProgramRail.tsx         # 左栏程序列表（行末圆形开关取代 Ctrl+点击）
 │   │   ├── RoutedCapsule.tsx       # 「已路由 n」胶囊：所有路由的管理面（只有停止，没有开始）
 │   │   ├── BriefingPage.tsx        # 「现状」页（路由与活动记录之间）：每个程序一行 chip 的去向图
-│   │   ├── HomePage.tsx            # 首页（前门）：wordmark、一根活线与两个入口——读的是看板同一份 store
 │   │   ├── SourceLevelDial.tsx     # hub 卡下的每程序电平环（仅多设备路由挂载）
 │   │   ├── DelayCalibration.tsx    # 延迟校准向导（设置页「延迟补偿」区进入：轮流出声、听到就点一下、结果屏可改基准）
 │   │   │                           #   + calibration/：hooks/useCalibrationRun（轮次、runId/runToken 守卫、计窗、
@@ -109,7 +108,7 @@ AppAudioRouter/
 │   │   ├── TitleBar.tsx            # 自定义标题栏（透明；只有最小化/最大化/关闭三个窗口控制——导航在侧栏）
 │   │   ├── shell/                  # 外壳件：Sidebar（侧栏导航，aar-rail 材料）
 │   │   ├── StartupWizard.tsx       # 启动全屏向导：全新安装四步；升级进 2.3.x 先问「是否继承设置」，旧版可能留下固定端点时再加一屏就地重置
-│   │   ├── ui/                     # Ring（同心圆，全项目一枚）/ ProcessIcon / Switch / UnderlineTabs /
+│   │   ├── ui/                     # Ring（同心圆，全项目一枚）/ ProcessIcon / Switch /
 │   │                               #   SegmentedControl / Select（自研下拉，带 data-owns-escape）/ ScrubReadout /
 │   │                               #   StepButton / Tooltip / ConfirmButton / DelayStepper / Spinner
 │   │   ├── settings/               # 设置页的六个分区、Rail、Row/Block/DelayRow/RememberedChip 与 hooks/
@@ -180,12 +179,14 @@ AppAudioRouter/
 每条都对应一次真实的回归或被否掉的设计；理由与细节在括号里的专题文档，**拿不准就先读那篇**。
 
 **身份与归属**（[state.md](docs/agents/state.md)）
+
 - 所有键按 **exe**：路由、记忆、源电平、端点、图标。显示名只是显示层——不进任何键、不进 `sessionSignature`，`exe_path` 永不出 Rust。
 - 一个 exe 只路由一个进程（取最小 pid）。**渲染与捕获是两个数据流**：`PinnedRoutes` 两本账，`stop_route` 只清渲染侧（再由 `resume_feed_taps` 给送入单独起一条 tap-only 引擎）；只有「重置每应用音频输出」与退出会两流一起清。
 - 送入与设备路由是两类：记忆两份互不依赖；送入是**附加的一路**（引擎把同一份音频写进载体，源程序的设备输出不动，代价是送入侧多约 100–140 ms）。落地节奏与设备路由**同一条**（2026-10-24 起）：选择器把目标加进**送入计划**（`selectedFeedPids`，未被用户编辑前跟踪在线送入），hub 卡一次落地两份计划，设备计划没变就不写路由；撤销也走 hub——✕ 把行撤出计划、再按一次 hub 即断开，**没有送入专属的撤销 Toast**（`feedUndo` 已删）。送入目标**不要求有音频会话**：目标端解析走窗口应用池（会话列表 ∪ `list_window_apps`），选择器的第二层只经搜索到达，空查询不铺开。
 - 上报类结构（`ActiveRoute.device_ids` / `latency_ms`）一律平行数组、等长同序。
 
 **端点分配**（[background.md](docs/agents/background.md)）
+
 - 写端点的路径必须三步闭环：**写 → 登记 `PinnedRoutes` → 停止时归还**；四条归还路径（停止 / 退出 / 清扫 / 重置）缺一不可。
 - 清除只走槽 25 的 null HSTRING（按 pid 一条一条清，才能读回校验）；槽 27 `ClearAll...` **禁止使用**——它不经 pid、清完也逐条核对不了。
   ⚠️ 但**别把它写成"只有 ClearAll 会碰到用户手设的分配"**：本应用的「重置每应用音频输出」同样分不出谁写的——它把每个挂着音频会话、又没有被本应用路由的程序（含同 exe 的兄弟）渲染与捕获两条流一起放开，里面**包含用户在音量合成器里手设的那些**。文案与验收条目都必须按这个口径说，不许暗示它是外科手术（见 [background.md](docs/agents/background.md)）。
@@ -193,11 +194,13 @@ AppAudioRouter/
 - 系统关键进程只在 `audio::routing` 的 `set_process_default_endpoint_flow`（`routing/endpoints.rs`，渲染与捕获两条写入流共用的入口，只有两个包装器能调它）被拦住，别开第二条 COM 写入路径。
 
 **刷新与引擎**（[background.md](docs/agents/background.md)）
+
 - **全项目没有轮询定时器**：列表靠 `audio-changed`（COM 回调）；对齐是一次性动作；延迟读数靠 `reconcileActiveDuplications()` 在事件点重建——**每一条改动引擎生死的路径都要跟一次**，包括"以为会起、结果一台都没落地"那条（完整调用点清单见 [background.md](docs/agents/background.md)）。
 - **COM 指针只能活在通知线程**（MTA 独占，禁止 `unsafe impl Send`）。
 - 源静默后**停放**镜像客户端，不许退回「一直写静音」（风扇投诉的来源）；新增停放点必须在被唤醒侧接 `wake()`；每处等待都要能说出自己是被什么唤醒的。
 
 **音量与延迟**（[state.md](docs/agents/state.md)）
+
 - 两个音量轴不许混：**设备份额**（副本响度，只能衰减）≠ **主输出音量**（会话音量 5–100，停止/退出时归还原值）。禁止绕过 `update_primary_volume` 写会话音量、给未路由的程序调会话音量、拿会话音量做设备间平衡。
 - **延迟与份额都是两层（2.4.0 的作用域决定）**：设备层是这台设备自己的值（设置页与校准向导写它），路由层是"这条路由的这份副本"的覆盖（调音条写它）；生效值 = 覆盖 ?? 设备值，**UI 永远显示当前值来自哪一层**（调音条的层词、设置页的覆盖计数）。写回设备值时覆盖必须**消失**而不是存成第二份——两份同一个数字迟早各漂各的。引擎读生效值；设备层改动按每条路由的生效值推送，不许把覆盖踩掉。
 - 控件按角色出现，结构说了算：主输出没有延迟行、单设备路由没有任何控件，「变淡地画」也算违规；`lib/engineRole.ts` 已删，别搬回来。
@@ -209,10 +212,12 @@ AppAudioRouter/
   `lib/delay.ts` 只是把两枚延迟常量**转发**出去（数值仍在 `types.ts`）。主输出音量的上限**就是**源电平的中性值（同一枚 Rust 常量），两条轴不许当成一条改。
 
 **记忆与撤销**（[state.md](docs/agents/state.md)）
+
 - 撤销是一个快照不是栈；记忆跟着撤销走（重路由用原 `remember` 标志，撤到空的那一条清掉的是这次 apply 写下的记忆；普通的 `stopRoute` 不动记忆，只认领 `autoRestoreDecided` 挡自动恢复）。
 - 自动恢复「一个 pid 只试一次」的 Set **故意不按存活清理**；`restoreRememberedRoutes` 必须排在 `releaseStaleRoutes` 之后。
 
 **看板与前端**（[board-ui.md](docs/agents/board-ui.md)）
+
 - 路由只由看板表达，别在别处画第二份（树 / 状态条 / 常驻文字摘要）；例外只有两个、都叫得出名字：**「现状」页**（一个标签页）与**已路由胶囊**。底部**没有**常驻 status bar——调音条只在点了某行编号时出现。
 - 看板几何唯一来源 `lib/stage.ts`（组件用 `style` 取值，不用 Tailwind `w-[…]`）；没有拖动、平移、缩放。**半行收尾 + 背景渐隐是整块板的规矩，不是复制面板一家的**：面板装不下时以**半行**收尾 + 背景渐隐提示可滚动；来源卡那一列没有可滚容器，装不下时**裁两端**，座位窗（哪几张卡、哪一端被切）**只问 `feederColumn(count, height)`**（容量问 `feedersFitting(height)`，判据 `feederSeated`：露出半张以上才既有卡也有线）——别在组件里另数一遍（细节见 [board-ui.md](docs/agents/board-ui.md)）。
 - 左栏选中高亮是**圆角矩形 + 行首竖规**，不是胶囊。

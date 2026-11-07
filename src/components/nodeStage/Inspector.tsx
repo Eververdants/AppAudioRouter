@@ -92,7 +92,6 @@ export function Inspector({
           }}
           onCommit={(next) => stepPrimary(next)}
         />
-        <span className="text-xs text-text-muted">{t('stage.stripPrimaryNote')}</span>
       </>
     );
   } else {
@@ -190,11 +189,6 @@ export function Inspector({
         ✕
       </button>
       {body}
-      {/* A primary delay reading would describe a stream that does not exist:
-          the system plays this device itself. The strip says so in words. */}
-      {isPrimary && (
-        <span className="text-xs text-text-muted">{t('stage.stripPrimaryLatency')}</span>
-      )}
     </div>
   );
 }
