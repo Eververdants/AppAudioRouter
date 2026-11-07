@@ -30,7 +30,7 @@ function PickerSection({
 }
 
 function PickerEmpty({ text }: { text: string }) {
-  return <div className="px-2.5 py-1.5 text-[11px] text-text-muted">{text}</div>;
+  return <div className="px-2.5 py-1.5 text-xs text-text-muted">{text}</div>;
 }
 
 /** The endpoint's own format line — `48 kHz · 2 ch` — in the one spelling the
@@ -38,7 +38,7 @@ function PickerEmpty({ text }: { text: string }) {
  *  or an endpoint that refused the read) shows no line rather than a guess. */
 function CapsLine({ caps }: { caps: AudioDevice['caps'] }) {
   if (!caps) return null;
-  return <span className="font-mono text-[10px] tabular-nums text-text-muted">{caps.label}</span>;
+  return <span className="font-mono text-[11px] tabular-nums text-text-muted">{caps.label}</span>;
 }
 
 /** A device row's name with its format line under it — the two facts a picker
@@ -134,12 +134,12 @@ export function AddDestinationPicker({
         >
           <div className="overflow-y-auto" style={{ maxHeight: addPickerCap - 14 }}>
             {osLoopback === false && (
-              <p className="border-b border-line px-2.5 py-1.5 text-[11px] leading-snug text-type-feed">
+              <p className="border-b border-line px-2.5 py-1.5 text-xs leading-snug text-type-feed">
                 {t('stage.loopbackNotice')}
               </p>
             )}
             {osRouting === false && (
-              <p className="border-b border-line px-2.5 py-1.5 text-[11px] leading-snug text-type-feed">
+              <p className="border-b border-line px-2.5 py-1.5 text-xs leading-snug text-type-feed">
                 {t('stage.routingNotice')}
               </p>
             )}
@@ -192,7 +192,7 @@ export function AddDestinationPicker({
               {/* What a feed does to the target, said where the target is
                         picked: replaced, not mixed into — the wording the
                         settings section and the row titles carry too. */}
-              <p className="px-2.5 pb-1 text-[11px] leading-snug text-text-muted">
+              <p className="px-2.5 pb-1 text-xs leading-snug text-text-muted">
                 {t('stage.pickFeedHint')}
               </p>
               {/* The way to any running app, not only the ones already

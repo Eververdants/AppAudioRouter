@@ -84,9 +84,7 @@ export function FeederColumn({
             <span className="flex w-full items-center gap-2">
               <Ring tone="idle" size={12} live={feederSounding && liveness} />
               <ProcessIcon exeName={feeder.exe_name} name={feederName} size={16} />
-              <span className="truncate text-[11.5px] font-semibold text-text-primary">
-                {feederName}
-              </span>
+              <span className="truncate text-xs font-semibold text-text-primary">{feederName}</span>
             </span>
             <span className="w-full truncate pl-[22px] text-xs text-text-muted">
               {t('stage.feederSub', { target: name ?? '' })}

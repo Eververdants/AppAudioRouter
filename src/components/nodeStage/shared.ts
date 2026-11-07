@@ -72,18 +72,18 @@ export const PICKER_ITEM_VARIANTS: Variants = {
  * moving the ring or the icon, and nothing on it may be clipped — the blur
  * and the travel spill freely, so overflow is impossible by construction.
  * Names longer than the slot are therefore capped in data, estimated per
- * character width (fullwidth ≈ 1em at 12.5px, everything else ≈ 0.55em),
+ * character width (fullwidth ≈ 1em at 13px, everything else ≈ 0.55em),
  * with an ellipsis where the cut happened.
  */
-export const NAME_SLOT_PX = 106;
-export const NAME_BUDGET_PX = 96;
+export const NAME_SLOT_PX = 116;
+export const NAME_BUDGET_PX = 106;
 
 export function clampHubName(name: string): string {
   let w = 0;
   const chars = Array.from(name);
   for (let i = 0; i < chars.length; i++) {
     const code = chars[i]!.codePointAt(0) ?? 0;
-    w += code > 0x2e7f ? 12.5 : 7;
+    w += code > 0x2e7f ? 13 : 7.2;
     if (w > NAME_BUDGET_PX) return `${chars.slice(0, i).join('')}…`;
   }
   return name;

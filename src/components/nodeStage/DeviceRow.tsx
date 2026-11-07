@@ -109,13 +109,13 @@ export function DeviceRow({
               : t('stage.changePrimaryTitle')
           }
           onClick={onPrimaryPick ?? ((event) => onInspect(event.currentTarget))}
-          className="pressable flex items-center gap-1 truncate rounded-seg text-left text-[12px] font-bold text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          className="pressable flex items-center gap-1 truncate rounded-seg text-left text-sm font-bold text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <span className="truncate">{deviceName}</span>
           {/* The chevron is the one mark that says this name opens something:
               without it the row reads as a label that happens to be bold. */}
           {onPrimaryPick !== undefined && (
-            <span aria-hidden="true" className="flex-none text-[9px] leading-none text-text-muted">
+            <span aria-hidden="true" className="flex-none text-[10px] leading-none text-text-muted">
               ⌄
             </span>
           )}
@@ -165,7 +165,7 @@ export function DeviceRow({
           // multiplication sign, so the action has to be said.
           aria-label={t('stage.removeTarget', { name: deviceName })}
           onClick={onRemove}
-          className="pressable hit flex h-4 w-4 flex-none items-center justify-center rounded-full border border-line-strong text-[9px] leading-none text-text-muted hover:border-error hover:text-error focus-visible:border-error focus-visible:text-error"
+          className="pressable hit flex h-4 w-4 flex-none items-center justify-center rounded-full border border-line-strong text-[10px] leading-none text-text-muted hover:border-error hover:text-error focus-visible:border-error focus-visible:text-error"
         >
           ✕
         </button>

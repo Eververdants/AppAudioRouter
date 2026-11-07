@@ -1,43 +1,5 @@
-import { BOARD_W, HUB_W, HUB_X } from '@/lib/stage';
+import { BOARD_W } from '@/lib/stage';
 import type { WireSpec } from './shared';
-
-/**
- * The halo behind the board. Pure hairline, `aria-hidden`, and behind every card
- * and every wire — it reports whose board this is and answers nothing else.
- */
-export function Halo({ height }: { height: number }) {
-  return (
-    <>
-      {/* The halo: the hub's own concentric rings, drawn into the well as
-              line work. The interface's every indicator is two circles sharing
-              a centre; here the same mark is scaled up until it is scenery —
-              the plane declaring whose board this is without lighting, filling
-              or shadowing anything. Pure hairline, behind every card and every
-              wire. */}
-      <svg
-        aria-hidden="true"
-        width={BOARD_W}
-        height={height}
-        className="pointer-events-none absolute inset-0"
-      >
-        {[96, 152, 208].map((r, i) => (
-          <circle
-            key={r}
-            cx={HUB_X + HUB_W / 2}
-            cy={height / 2}
-            r={r}
-            fill="none"
-            stroke="rgb(var(--type-primary-rgb) / 0.22)"
-            strokeWidth={1}
-            // The innermost ring belongs to the hub, so it is the one that
-            // carries the most ink; the outer two fade like ripples do.
-            opacity={1 - i * 0.3}
-          />
-        ))}
-      </svg>
-    </>
-  );
-}
 
 /**
  * Every wire of the board, in one SVG layer.

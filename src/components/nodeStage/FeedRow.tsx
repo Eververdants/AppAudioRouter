@@ -77,7 +77,7 @@ export function FeedRow({
             name={session.display_name ?? session.exe_name}
             size={15}
           />
-          <span className="truncate text-[12px] font-bold text-text-primary">{targetName}</span>
+          <span className="truncate text-sm font-bold text-text-primary">{targetName}</span>
         </span>
         <span className="flex items-center gap-1">
           <span
@@ -93,7 +93,7 @@ export function FeedRow({
         title={t('stage.removeFeed', { name: targetName })}
         aria-label={t('stage.removeFeed', { name: targetName })}
         onClick={onRemove}
-        className="pressable hit flex h-4 w-4 flex-none items-center justify-center rounded-full border border-line-strong text-[9px] leading-none text-text-muted hover:border-error hover:text-error focus-visible:border-error focus-visible:text-error"
+        className="pressable hit flex h-4 w-4 flex-none items-center justify-center rounded-full border border-line-strong text-[10px] leading-none text-text-muted hover:border-error hover:text-error focus-visible:border-error focus-visible:text-error"
       >
         ✕
       </button>

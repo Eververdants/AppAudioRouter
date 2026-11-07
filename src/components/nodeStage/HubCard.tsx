@@ -156,8 +156,8 @@ export function HubCard({
             />
           )}
           {/* Balanced around the name: icon prefix + name slot + trailing
-                  ring total exactly the card's inner width (18 + 8 + 106 + 10
-                  + 16 = 158), so the slot's centre — and with it every name
+                  ring total exactly the card's inner width (18 + 8 + 116 + 10
+                  + 16 = 168), so the slot's centre — and with it every name
                   that swaps inside — sits on the card's centreline, the same
                   axis as the status line below and the apply capsule above. */}
           <span className="flex items-center gap-2">

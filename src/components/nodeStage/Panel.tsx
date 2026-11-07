@@ -15,10 +15,11 @@ import {
 /**
  * One of the two grouped panels down the right edge.
  *
- * A dashed rounded rectangle rather than a solid one: the panel holds cards,
- * so it must not read as a card itself. Its title row stays put while the rows
- * below it scroll, because the way in for a new direction has to be reachable
- * however long the list has grown.
+ * A sunken plane with a solid hairline: the panel holds cards, and it keeps
+ * them readable as a group through its own fill — a step darker than the rows
+ * inside it — and its title row, not through a dashed outline. The title row
+ * stays put while the rows below it scroll, because the way in for a new
+ * direction has to be reachable however long the list has grown.
  */
 export function Panel({
   label,
@@ -102,7 +103,7 @@ export function Panel({
   const canScrollDown = rows > 0 && scrollTop + bodyHeight < contentHeight - 0.5;
   return (
     <div
-      className="cc absolute overflow-hidden rounded-card border border-dashed border-line-strong bg-surface-sunken"
+      className="cc absolute overflow-hidden rounded-card border border-line-strong bg-surface-sunken"
       style={{ left: GROUP_X, top, width: GROUP_W, height }}
     >
       <div

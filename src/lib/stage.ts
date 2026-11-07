@@ -79,27 +79,27 @@ export function alreadyApplied(
  * chases every layout pass. Fixed numbers mean the row and the wire that meets
  * it cannot disagree.
  */
-export const BOARD_W = 640;
+export const BOARD_W = 700;
 /** What the work area measures at the app's own default window. The board
  *  takes the well's own height once it has been measured; this is only the
  *  first frame's answer. */
 export const BOARD_H = 470;
 
 /** The programme under the cursor — the hub every wire leaves from. */
-export const HUB_W = 190;
-export const HUB_H = 84;
+export const HUB_W = 200;
+export const HUB_H = 88;
 /** The hub sits one column in from the left edge; the column to its left is
  * reserved for the programmes feeding into it, so a feed appearing moves
  * nothing that is already on the board. */
-export const HUB_X = 160;
+export const HUB_X = 152;
 
 /** The destination column: two grouped panels, the primary above the rest. The
  *  pair is centred on the hub, so the whole board reads as one figure rather
  *  than as a card pushed against the right edge. The panel edge leaves the
  *  hub's out-pin a corridor wide enough for the wires to turn in: a curve
  *  given no horizontal room reads as a kinked Z, not as a line. */
-export const GROUP_X = 398;
-export const GROUP_W = 212;
+export const GROUP_X = 416;
+export const GROUP_W = 248;
 /** Room between a panel's edge and the rows inside it. */
 export const GROUP_PAD = 6;
 /** A panel's title row: the group's name, and the way in for a new direction. */
@@ -112,11 +112,14 @@ export const PANEL_BORDER = 1;
 /** One destination row inside a panel. Its left edge is also its in-pin. */
 export const ROW_X = GROUP_X + PANEL_BORDER + GROUP_PAD;
 export const ROW_W = GROUP_W - (PANEL_BORDER + GROUP_PAD) * 2;
-export const ROW_H = 52;
+export const ROW_H = 56;
 /** The gap between two rows in the same panel. */
 export const ROW_GAP = 6;
 
-/** One programme feeding sound *into* the hub. */
+/** One programme feeding sound *into* the hub. Deliberately a step shorter
+ *  than a destination row: the feeders are the supporting cast, and the
+ *  tighter card keeps the column's seating capacity (nine at the default
+ *  well height) where it was. */
 export const MINI_W = 120;
 export const MINI_H = 52;
 export const FEEDER_X = 12;
@@ -210,7 +213,7 @@ export interface PanelColumn {
  * scrolls inside itself.
  *
  * The column does have a floor, and the sentence above used to claim it did
- * not: the primary panel (90), the gap between the two (14) and the smallest
+ * not: the primary panel (94), the gap between the two (14) and the smallest
  * copies panel the board draws at all (26 — its hairlines and title row, with a
  * body of nothing) come to `COLUMN_MIN_H`. Below that, nothing keeps the column
  * inside the board short of overlapping the panels, so the claim only holds from

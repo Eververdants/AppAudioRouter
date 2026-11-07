@@ -70,7 +70,7 @@ export function Inspector({
         <div className="flex items-center gap-2.5">
           <Ring tone="main" size={14} />
           <span>
-            <span className="block text-[12.5px] font-bold">{deviceLabel}</span>
+            <span className="block text-sm font-bold">{deviceLabel}</span>
             <span className="text-xs text-text-muted">{t('stage.main')}</span>
           </span>
         </div>
@@ -112,7 +112,7 @@ export function Inspector({
         <div className="flex items-center gap-2.5">
           <Ring tone="copy" size={14} />
           <span>
-            <span className="block text-[12.5px] font-bold">{deviceLabel}</span>
+            <span className="block text-sm font-bold">{deviceLabel}</span>
             <span className="text-xs text-text-muted">{t('stage.copy')}</span>
           </span>
         </div>
@@ -139,7 +139,7 @@ export function Inspector({
           onCommit={stepRouteDelay}
         />
         <span
-          className="flex-none self-center font-mono text-[9.5px] uppercase tracking-[0.08em] text-text-muted"
+          className="flex-none self-center font-mono text-[11px] uppercase tracking-[0.08em] text-text-muted"
           title={delayOverridden ? t('stage.layerRouteTitle') : t('stage.layerDeviceTitle')}
         >
           {delayOverridden ? t('stage.layerRoute') : t('stage.layerDevice')}
@@ -166,7 +166,7 @@ export function Inspector({
           }}
         />
         <span
-          className="flex-none self-center font-mono text-[9.5px] uppercase tracking-[0.08em] text-text-muted"
+          className="flex-none self-center font-mono text-[11px] uppercase tracking-[0.08em] text-text-muted"
           title={shareOverridden ? t('stage.layerRouteTitle') : t('stage.layerDeviceTitle')}
         >
           {shareOverridden ? t('stage.layerRoute') : t('stage.layerDevice')}

@@ -36,7 +36,7 @@ export function CharSwapText({
   const first = swapKey === 0;
   return (
     <span
-      className="relative inline-block h-[17px] text-[12.5px] font-bold leading-none text-text-primary"
+      className="relative inline-block h-[19px] text-[13px] font-bold leading-none text-text-primary"
       style={{ width: NAME_SLOT_PX }}
     >
       <span className="flex h-full items-center justify-center">

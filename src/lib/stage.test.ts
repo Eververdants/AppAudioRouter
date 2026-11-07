@@ -307,7 +307,7 @@ describe('board geometry', () => {
     // there is; `panelColumn` cannot fold the column below it, and the window
     // cannot ask it to. Pinning the number keeps the claim on `panelColumn`
     // honest — it holds for every height it can actually be handed.
-    expect(COLUMN_MIN_H).toBe(130);
+    expect(COLUMN_MIN_H).toBe(134);
     for (const rows of [0, 1, 5, 40]) {
       const column = panelColumn(COLUMN_MIN_H, rows);
       expect(column.primaryY).toBe(0);

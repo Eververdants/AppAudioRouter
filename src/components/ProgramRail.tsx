@@ -114,7 +114,7 @@ export function ProgramRail() {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <div className="flex h-11 flex-none items-center justify-between gap-1 px-3">
-        <h2 className="truncate text-[11px] font-semibold text-text-secondary">
+        <h2 className="truncate text-xs font-semibold uppercase tracking-[0.08em] text-text-muted">
           {t('rail.title')}
         </h2>
         <div className="flex flex-none items-center gap-0.5">
@@ -168,7 +168,7 @@ export function ProgramRail() {
             whileTap={refreshing ? undefined : { scale: 0.96 }}
             transformTemplate={MAIN_THREAD_TRANSFORM}
             transition={SPRING_TAP}
-            className="flex items-center gap-1 rounded-seg px-2 py-1 text-[11px] text-text-muted outline-none transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:text-text-muted"
+            className="flex items-center gap-1 rounded-seg px-2 py-1 text-xs text-text-muted outline-none transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:text-text-muted"
           >
             {refreshing && <Spinner size={10} />}
             {t('rail.refresh')}
@@ -260,7 +260,7 @@ export function ProgramRail() {
               {loading ? (
                 <>
                   <Spinner size={16} className="text-text-muted/60" />
-                  <p className="text-[11px] leading-relaxed text-text-muted">{t('rail.reading')}</p>
+                  <p className="text-xs leading-relaxed text-text-muted">{t('rail.reading')}</p>
                 </>
               ) : readFailed ? (
                 <>
@@ -277,7 +277,7 @@ export function ProgramRail() {
                     <path d="M12 17h.01" />
                     <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
                   </svg>
-                  <p className="text-[11px] leading-relaxed text-text-secondary">
+                  <p className="text-xs leading-relaxed text-text-secondary">
                     {t('rail.readFailed')}
                   </p>
                   {/* The reason, in the backend's own words, and the one action
@@ -289,7 +289,7 @@ export function ProgramRail() {
                   <button
                     type="button"
                     onClick={() => void refreshSessions()}
-                    className="pressable pointer-events-auto rounded-ctl border border-line px-2.5 py-1 text-[11px] font-medium text-text-secondary outline-none hover:border-accent/50 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+                    className="pressable pointer-events-auto rounded-ctl border border-line px-2.5 py-1 text-xs font-medium text-text-secondary outline-none hover:border-accent/50 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
                     {t('rail.retry')}
                   </button>
@@ -311,7 +311,7 @@ export function ProgramRail() {
                       <line x1="16" y1="9" x2="22" y2="15" />
                     </svg>
                   )}
-                  <p className="text-[11px] leading-relaxed text-text-muted">
+                  <p className="text-xs leading-relaxed text-text-muted">
                     {searching ? t('rail.noMatch') : t('rail.empty')}
                     {!searching && (
                       <>
@@ -431,7 +431,7 @@ const RailRow = memo(function RailRow({
         // slide buried under the moving pane, which reads as the
         // icon flickering. Under them the pane slips beneath instead.
         isSubject ? 'z-0' : 'z-10'
-      } mb-1 flex items-center rounded-ctl px-2 py-1.5 transition-colors ${
+      } mb-1 flex items-center rounded-ctl px-2 py-2 transition-colors ${
         isSelected ? '' : 'hover:bg-surface-hover'
       }`}
     >
@@ -486,9 +486,7 @@ const RailRow = memo(function RailRow({
             whether the pixels have arrived or not. */}
           <ProcessIcon exeName={session.exe_name} name={name} size={16} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[12.5px] font-medium text-text-primary">
-              {name}
-            </span>
+            <span className="block truncate text-sm font-medium text-text-primary">{name}</span>
             {/* One identity, and where the sound goes once there is somewhere to
               say. Two segments at most: the row is 236px wide and a line that
               carries three facts truncates the last one — which used to be the

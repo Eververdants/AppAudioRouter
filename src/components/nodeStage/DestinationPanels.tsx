@@ -144,7 +144,7 @@ export function DestinationPanels({
               if (!pickerOpen) void loadWindowApps();
               setPickerOpen((value) => !value);
             }}
-            className="pressable hit flex h-[18px] w-[18px] flex-none items-center justify-center rounded-full border border-dashed border-line-strong text-[11px] leading-none text-text-muted hover:border-accent/60 hover:text-accent focus-visible:border-accent focus-visible:outline-none"
+            className="pressable hit flex h-[18px] w-[18px] flex-none items-center justify-center rounded-full border border-line-strong text-[11px] leading-none text-text-muted hover:border-accent/60 hover:text-accent focus-visible:border-accent focus-visible:outline-none"
           >
             ＋
           </button>

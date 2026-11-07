@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BoardFooter } from '@/components/nodeStage/BoardFooter';
-import { Halo, WireLayer } from '@/components/nodeStage/BoardBackdrop';
+import { WireLayer } from '@/components/nodeStage/BoardBackdrop';
 import { DestinationPanels } from '@/components/nodeStage/DestinationPanels';
 import { FeederColumn } from '@/components/nodeStage/FeederColumn';
 import { HubCard } from '@/components/nodeStage/HubCard';
@@ -312,7 +312,6 @@ export function NodeStage() {
           style={{ width: BOARD_W, height }}
           onMouseLeave={() => setHoverKey(null)}
         >
-          <Halo height={height} />
           <WireLayer
             wires={wires}
             height={height}
