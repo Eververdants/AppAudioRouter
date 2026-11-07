@@ -5,11 +5,12 @@ import type { PathStage } from '@/lib/types';
 import { useRouterStore } from '@/stores/routerStore';
 
 /** How a stage's state paints: the dot, and nothing else — a stage is not
- *  awarded a colour of its own, the state word carries the meaning. */
+ *  awarded a colour of its own, the state word carries the meaning. Warn is
+ *  the theme's own warning token, not the feed role's amber. */
 const STATE_DOT: Record<PathStage['state'], string> = {
-  ok: 'bg-accent shadow-[0_0_9px_rgba(150,240,227,0.9)]',
-  warn: 'bg-[#e3c07a] shadow-[0_0_9px_rgba(227,192,122,0.8)]',
-  fail: 'bg-error shadow-[0_0_9px_var(--error)]',
+  ok: 'bg-accent',
+  warn: 'bg-warning',
+  fail: 'bg-error',
   unknown: 'bg-text-muted',
 };
 
@@ -116,13 +117,13 @@ export function DiagnosticsPage() {
     <div className="flex h-full min-h-0 flex-col overflow-auto px-[clamp(28px,4.1vw,60px)] pb-8 pt-[clamp(28px,4.6vw,56px)]">
       <div className="flex items-end justify-between gap-6">
         <div>
-          <div className="font-mono text-[10.5px] uppercase tracking-[0.17em] text-text-muted">
+          <div className="font-mono text-[11px] uppercase tracking-[0.17em] text-text-muted">
             {t('diag.eyebrow')}
           </div>
-          <h1 className="mt-3 font-display text-[clamp(30px,3.4vw,44px)] font-normal leading-none tracking-[0.004em] text-text-primary">
+          <h1 className="mt-3 text-[clamp(30px,3.4vw,44px)] font-semibold leading-none tracking-[-0.02em] text-text-primary">
             {t('diag.title')}
           </h1>
-          <p className="mt-2.5 text-[13px] text-text-muted">
+          <p className="mt-2.5 text-sm text-text-muted">
             {stages === null
               ? t('diag.reading')
               : t('diag.subject', {
@@ -132,7 +133,7 @@ export function DiagnosticsPage() {
         </div>
         <div className="flex flex-none items-center gap-2.5">
           {worst !== undefined && (
-            <span className="flex h-[30px] items-center gap-2 rounded-full border border-line-strong bg-surface px-3.5 text-[11.5px] text-text-secondary">
+            <span className="flex h-[30px] items-center gap-2 rounded-full border border-line-strong bg-surface px-3.5 text-sm text-text-secondary">
               <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${STATE_DOT[worst]}`} />
               {t(`diag.state.${worst}`)}
             </span>
@@ -141,7 +142,7 @@ export function DiagnosticsPage() {
             type="button"
             onClick={() => void copyReport()}
             disabled={stages === null}
-            className="pressable h-8 rounded-[10px] border border-line-strong bg-surface px-3.5 text-[11.5px] text-text-secondary outline-none hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
+            className="pressable h-8 rounded-seg border border-line-strong bg-surface px-3.5 text-sm text-text-secondary outline-none hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
           >
             {copied === 'done'
               ? t('diag.copied')
@@ -153,7 +154,7 @@ export function DiagnosticsPage() {
             type="button"
             onClick={() => void saveReport()}
             disabled={stages === null}
-            className="pressable h-8 rounded-[10px] border border-line-strong bg-surface px-3.5 text-[11.5px] text-text-secondary outline-none hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
+            className="pressable h-8 rounded-seg border border-line-strong bg-surface px-3.5 text-sm text-text-secondary outline-none hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
           >
             {t('diag.save')}
           </button>
@@ -161,7 +162,7 @@ export function DiagnosticsPage() {
             type="button"
             onClick={() => void run()}
             disabled={busy}
-            className="pressable h-8 rounded-[10px] border border-line-strong bg-surface px-3.5 text-[11.5px] text-text-secondary outline-none hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
+            className="pressable h-8 rounded-seg border border-line-strong bg-surface px-3.5 text-sm text-text-secondary outline-none hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
           >
             {t('diag.recheck')}
           </button>
@@ -170,8 +171,8 @@ export function DiagnosticsPage() {
 
       {error !== null && (
         <div className="aar-glass mt-7 p-5">
-          <p className="text-[13px] text-text-primary">{t('diag.failed')}</p>
-          <p className="mt-1 font-mono text-[10.5px] text-text-muted">{error}</p>
+          <p className="text-sm text-text-primary">{t('diag.failed')}</p>
+          <p className="mt-1 font-mono text-[11px] text-text-muted">{error}</p>
         </div>
       )}
 
@@ -189,27 +190,27 @@ export function DiagnosticsPage() {
                 <>
                   <span
                     aria-hidden="true"
-                    className="absolute -left-[26px] top-1/2 h-px w-[26px] bg-[linear-gradient(90deg,var(--accent-muted),var(--accent))]"
+                    className="absolute -left-[26px] top-1/2 h-px w-[26px] bg-line"
                   />
                   <span
                     aria-hidden="true"
-                    className="absolute -left-[3px] top-1/2 h-1 w-1 -translate-y-1/2 rounded-full bg-accent shadow-[0_0_8px_var(--accent-muted)]"
+                    className="absolute -left-[3px] top-1/2 h-1 w-1 -translate-y-1/2 rounded-full bg-accent"
                   />
                 </>
               )}
-              <div className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-text-muted">
+              <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-text-muted">
                 {String(i + 1).padStart(2, '0')} · {t(`diag.stage.${stage.id}`)}
               </div>
-              <div className="mt-2.5 flex items-center gap-2 text-[12.5px] text-text-primary">
+              <div className="mt-2.5 flex items-center gap-2 text-sm text-text-primary">
                 <span
                   aria-hidden="true"
                   className={`h-[5px] w-[5px] rounded-full ${STATE_DOT[stage.state]}`}
                 />
                 <span className="truncate">{stage.title}</span>
               </div>
-              <p className="mt-1.5 text-[10.5px] leading-relaxed text-text-muted">{stage.detail}</p>
+              <p className="mt-1.5 text-xs leading-relaxed text-text-muted">{stage.detail}</p>
               {stage.meta !== undefined && (
-                <p className="mt-1 font-mono text-[10px] tabular-nums text-text-secondary">
+                <p className="mt-1 font-mono text-[11px] tabular-nums text-text-secondary">
                   {stage.meta}
                 </p>
               )}
@@ -218,7 +219,7 @@ export function DiagnosticsPage() {
         </ol>
       )}
 
-      <p className="mt-auto max-w-[720px] pt-6 text-[10.5px] leading-relaxed text-text-muted">
+      <p className="mt-auto max-w-[720px] pt-6 text-xs leading-relaxed text-text-muted">
         {t('diag.note')}
       </p>
     </div>

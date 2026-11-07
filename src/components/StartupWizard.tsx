@@ -279,7 +279,7 @@ export function StartupWizard() {
               type="button"
               disabled={cleaning || resetBusy}
               onClick={() => void leave()}
-              className="pressable rounded-ctl px-2.5 py-1 text-[11px] font-medium text-text-muted outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+              className="pressable rounded-ctl px-2.5 py-1 text-xs font-medium text-text-muted outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
             >
               {t('wizard.skip')}
             </button>
@@ -288,7 +288,7 @@ export function StartupWizard() {
                 type="button"
                 disabled={resetBusy}
                 onClick={() => setStep(step - 1)}
-                className="pressable rounded-ctl border border-line px-3 py-1.5 text-[11px] font-medium text-text-secondary outline-none hover:border-accent/50 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+                className="pressable rounded-ctl border border-line px-3 py-1.5 text-xs font-medium text-text-secondary outline-none hover:border-accent/50 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
               >
                 {t('wizard.back')}
               </button>
@@ -298,7 +298,7 @@ export function StartupWizard() {
               autoFocus
               disabled={cleaning || resetBusy}
               onClick={() => (last ? void leave() : void advance())}
-              className="pressable rounded-ctl bg-accent px-4 py-1.5 text-[11px] font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+              className="pressable rounded-ctl bg-accent px-4 py-1.5 text-xs font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
             >
               {last ? t('wizard.start') : t('wizard.next')}
             </button>
@@ -317,7 +317,7 @@ function StepText({ title, children }: { title: string; children: ReactNode }) {
       <h1 className="text-[19px] font-semibold tracking-tight text-text-primary">
         <BlurText text={title} base={0.05} step={0.022} />
       </h1>
-      <div className="mt-3 text-[12.5px] leading-relaxed text-text-secondary">{children}</div>
+      <div className="mt-3 text-sm leading-relaxed text-text-secondary">{children}</div>
     </div>
   );
 }
@@ -411,11 +411,11 @@ function InheritStep({
               ]}
             />
           </fieldset>
-          <p className="mt-3 max-w-[52ch] text-[11px] leading-relaxed text-text-muted">
+          <p className="mt-3 max-w-[52ch] text-xs leading-relaxed text-text-muted">
             {keep ? t('wizard.inheritKeepHint') : t('wizard.inheritCleanHint')}
           </p>
           {error !== null && (
-            <p className="mt-3 rounded-seg border border-line px-3 py-2 text-[11px] leading-relaxed text-error">
+            <p className="mt-3 rounded-seg border border-line px-3 py-2 text-xs leading-relaxed text-error">
               {t('wizard.inheritCleanFailed', { error })}
             </p>
           )}
@@ -464,10 +464,10 @@ function LegacyEndpointsStep({
         }
       />
       <StepBlock>
-        <p className="mt-4 text-[11px] leading-relaxed text-text-muted">{t('startup.resetHint')}</p>
+        <p className="mt-4 text-xs leading-relaxed text-text-muted">{t('startup.resetHint')}</p>
         {result !== null && (
           <p
-            className={`mt-3 rounded-seg border border-line px-3 py-2 font-mono text-[11px] tabular-nums leading-relaxed ${
+            className={`mt-3 rounded-seg border border-line px-3 py-2 font-mono text-xs tabular-nums leading-relaxed ${
               result.still_pinned.length === 0 ? 'text-accent' : 'text-text-secondary'
             }`}
           >
@@ -480,7 +480,7 @@ function LegacyEndpointsStep({
           type="button"
           onClick={onReset}
           disabled={busy}
-          className="pressable mt-4 flex items-center gap-1.5 rounded-ctl bg-accent px-3 py-1.5 text-[11px] font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+          className="pressable mt-4 flex items-center gap-1.5 rounded-ctl bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
         >
           {busy && <Spinner size={11} />}
           {busy ? t('startup.resetting') : t('startup.resetAction')}
@@ -512,7 +512,7 @@ function WelcomeStep() {
           step={0.022}
         />
       </h1>
-      <div className="mt-3 text-[12.5px] leading-relaxed text-text-secondary">
+      <div className="mt-3 text-sm leading-relaxed text-text-secondary">
         <StepProse text={t('wizard.welcomeBody')} />
         <ul className="mt-5 flex flex-col gap-2.5">
           <StepBullet text={t('wizard.welcomePoint1')} base={0.6} />
@@ -541,13 +541,13 @@ function BoardSketch() {
         <span className="mt-0.5 text-xs text-text-muted">{t('wizard.sketchHubHint')}</span>
       </div>
       <div className="absolute right-0 top-[8px] flex h-[44px] w-[112px] items-center justify-between rounded-card border border-line-strong bg-surface pl-3 pr-2.5">
-        <span className="text-[11px] text-text-primary">{t('wizard.sketchTargetDevice')}</span>
+        <span className="text-xs text-text-primary">{t('wizard.sketchTargetDevice')}</span>
         <span className="flex h-[18px] w-[22px] items-center justify-center rounded-full font-mono text-xs tabular-nums text-[var(--type-primary)] ring-1 ring-[var(--type-primary)]">
           01
         </span>
       </div>
       <div className="absolute right-0 top-[64px] flex h-[44px] w-[112px] items-center justify-between rounded-card border border-line-strong bg-surface pl-3 pr-2.5">
-        <span className="text-[11px] text-text-primary">{t('wizard.sketchTargetFeed')}</span>
+        <span className="text-xs text-text-primary">{t('wizard.sketchTargetFeed')}</span>
         <span className="flex h-[18px] w-[22px] items-center justify-center rounded-full font-mono text-xs tabular-nums text-[var(--type-feed)] ring-1 ring-[var(--type-feed)]">
           02
         </span>
@@ -599,26 +599,26 @@ function CarrierStep({
           <StepBlock>
             {carrierMatch && !paired && (
               <div className="mt-5 flex items-center justify-between gap-3 rounded-card border border-line px-3.5 py-2.5">
-                <span className="text-[11.5px] text-text-secondary">
+                <span className="text-xs text-text-secondary">
                   {t('settings.feedCarrierDetected', { driver: carrierMatch.driver.display })}
                 </span>
                 <button
                   type="button"
                   onClick={onPair}
-                  className="pressable shrink-0 rounded-ctl bg-accent px-3 py-1.5 text-[11px] font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60"
+                  className="pressable shrink-0 rounded-ctl bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60"
                 >
                   {t('settings.feedCarrierApply')}
                 </button>
               </div>
             )}
             {paired && (
-              <div className="mt-5 rounded-card border border-line px-3.5 py-2.5 text-[11.5px] text-accent">
+              <div className="mt-5 rounded-card border border-line px-3.5 py-2.5 text-xs text-accent">
                 {t('settings.feedCarrierPaired', { driver: carrierMatch!.driver.display })}
               </div>
             )}
             {!carrierMatch && (
               <div className="mt-5 flex items-center justify-between gap-3 rounded-card border border-line px-3.5 py-2.5">
-                <span className="text-[11.5px] leading-relaxed text-text-secondary">
+                <span className="text-xs leading-relaxed text-text-secondary">
                   {t('wizard.carrierMissing')}
                 </span>
                 <button
@@ -628,7 +628,7 @@ function CarrierStep({
                       raiseError(t('settings.feedCarrierDownloadFailed'));
                     })
                   }
-                  className="pressable shrink-0 rounded-ctl border border-line px-3 py-1.5 text-[11px] font-medium text-text-secondary outline-none hover:border-accent/50 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+                  className="pressable shrink-0 rounded-ctl border border-line px-3 py-1.5 text-xs font-medium text-text-secondary outline-none hover:border-accent/50 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
                 >
                   {t('settings.feedCarrierDownload')}
                 </button>
@@ -660,10 +660,8 @@ function BackgroundStep({
         <div className="mt-4 flex flex-col">
           <div className="flex items-center justify-between gap-4 py-2.5">
             <div className="max-w-[46ch]">
-              <div className="text-[12.5px] text-text-primary">
-                {t('wizard.backgroundAutostart')}
-              </div>
-              <div className="mt-0.5 text-[11px] leading-relaxed text-text-muted">
+              <div className="text-sm text-text-primary">{t('wizard.backgroundAutostart')}</div>
+              <div className="mt-0.5 text-xs leading-relaxed text-text-muted">
                 {t('wizard.backgroundAutostartHint')}
               </div>
             </div>
@@ -675,10 +673,8 @@ function BackgroundStep({
           </div>
           <div className="flex items-center justify-between gap-4 border-t border-line py-2.5">
             <div className="max-w-[46ch]">
-              <div className="text-[12.5px] text-text-primary">
-                {t('wizard.backgroundCloseToTray')}
-              </div>
-              <div className="mt-0.5 text-[11px] leading-relaxed text-text-muted">
+              <div className="text-sm text-text-primary">{t('wizard.backgroundCloseToTray')}</div>
+              <div className="mt-0.5 text-xs leading-relaxed text-text-muted">
                 {t('wizard.backgroundCloseToTrayHint')}
               </div>
             </div>

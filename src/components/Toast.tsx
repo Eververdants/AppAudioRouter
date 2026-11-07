@@ -179,7 +179,7 @@ export function Toast() {
                   dismissError();
                 }}
                 title={t('toast.whyTitle')}
-                className="pressable h-5 rounded-full px-2 text-[11px] font-semibold text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
+                className="pressable h-5 rounded-full px-2 text-xs font-semibold text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
               >
                 {t('toast.why')}
               </button>
@@ -194,7 +194,7 @@ export function Toast() {
                   setTab('activity');
                   dismissError();
                 }}
-                className="pressable h-5 rounded-full px-2 text-[11px] font-semibold text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
+                className="pressable h-5 rounded-full px-2 text-xs font-semibold text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
               >
                 {t('toast.openLog')}
               </button>

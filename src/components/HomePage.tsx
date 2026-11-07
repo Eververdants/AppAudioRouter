@@ -17,9 +17,9 @@ function FlowChip({
     <button
       type="button"
       onClick={onClick}
-      className="pressable flex h-[58px] items-center gap-3 rounded-full border border-white/[0.11] bg-[linear-gradient(180deg,rgba(255,255,255,0.075),rgba(255,255,255,0.025))] pl-4 pr-5 text-left shadow-[0_10px_26px_-22px_#000,0_1px_0_rgba(255,255,255,0.08)_inset] outline-none hover:border-white/20 hover:bg-[linear-gradient(180deg,rgba(255,255,255,0.1),rgba(255,255,255,0.04))] focus-visible:ring-2 focus-visible:ring-accent/50"
+      className="pressable flex h-[58px] items-center gap-3 rounded-full border border-line bg-surface pl-4 pr-5 text-left outline-none hover:border-line-strong hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent/50"
     >
-      <span className="grid h-[30px] w-[30px] place-items-center rounded-[8px] border border-white/[0.08] bg-white/[0.055] text-accent">
+      <span className="grid h-[30px] w-[30px] place-items-center rounded-[8px] border border-line bg-surface-sunken text-accent">
         {icon === 'app' ? (
           <svg
             width="15"
@@ -48,7 +48,7 @@ function FlowChip({
           </svg>
         )}
       </span>
-      <span className="block truncate text-[14.5px] leading-tight text-text-primary">{label}</span>
+      <span className="block truncate text-base leading-tight text-text-primary">{label}</span>
       <svg
         width="9"
         height="9"
@@ -143,7 +143,10 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
     <div className="flex h-full flex-col overflow-hidden px-[clamp(28px,4.1vw,60px)] pb-6 pt-[clamp(36px,6.4vw,76px)]">
       <header className="flex items-start justify-between gap-8">
         <div className="min-w-0">
-          <h1 className="font-display text-[clamp(64px,8.9vw,128px)] font-medium leading-[0.82] tracking-[0.012em] text-text-primary [font-variation-settings:'opsz'_96]">
+          {/* The wordmark is the interface's own voice: Inter, heavy and tight —
+              the same face every other word in the window is set in, so the
+              front door reads as the product, not as a poster. */}
+          <h1 className="text-[clamp(52px,7.2vw,96px)] font-bold leading-[0.9] tracking-[-0.035em] text-text-primary">
             AAR
           </h1>
           <p className="ml-1 mt-[clamp(14px,1.6vw,22px)] text-[clamp(15px,1.45vw,20px)] font-light tracking-[0.005em] text-text-secondary">
@@ -152,13 +155,11 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
         </div>
 
         <div className="flex flex-none items-center gap-2.5 pt-[clamp(16px,2.6vw,40px)]">
-          <span className="flex h-[32px] items-center gap-2 rounded-full border border-white/[0.09] bg-white/[0.04] px-4 text-[12px] text-text-secondary backdrop-blur">
+          <span className="flex h-[32px] items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm text-text-secondary">
             <span
               aria-hidden="true"
               className={`h-1.5 w-1.5 rounded-full ${
-                routedCount === 0
-                  ? 'bg-text-muted'
-                  : 'bg-accent shadow-[0_0_9px_rgba(150,240,227,0.9)]'
+                routedCount === 0 ? 'bg-text-muted' : 'bg-accent'
               }`}
             />
             {routedCount === 0
@@ -171,7 +172,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
             disabled={routedCount === 0 || applying}
             aria-label={t('shell.home.stopAll')}
             title={t('shell.home.stopAll')}
-            className="pressable grid h-[38px] w-[38px] place-items-center rounded-full border border-white/[0.13] bg-[rgba(10,16,18,0.55)] text-text-secondary outline-none hover:border-white/25 hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-default disabled:opacity-35"
+            className="pressable grid h-[38px] w-[38px] place-items-center rounded-full border border-line bg-surface text-text-secondary outline-none hover:border-line-strong hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-default disabled:opacity-35"
           >
             <span aria-hidden="true" className="h-2 w-2 rounded-[1.5px] bg-current opacity-80" />
           </button>
@@ -179,13 +180,13 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
       </header>
 
       <section
-        className="aar-glass mt-[clamp(22px,3.4vw,38px)] px-6 pb-2 pt-5"
+        className="aar-glass mt-[clamp(22px,3.4vw,38px)] rounded-card px-6 pb-2 pt-5"
         aria-label={t('shell.home.flow')}
       >
         <div className="flex items-start justify-between gap-6">
           <div>
-            <h2 className="text-[16.5px] font-medium text-text-primary">{t('shell.home.flow')}</h2>
-            <p className="mt-1 text-[12.5px] text-text-muted">{t('shell.home.flowSub')}</p>
+            <h2 className="text-lg font-medium text-text-primary">{t('shell.home.flow')}</h2>
+            <p className="mt-1 text-sm text-text-muted">{t('shell.home.flowSub')}</p>
           </div>
         </div>
 
@@ -195,18 +196,18 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
           // device on the right. The card never collapses into a sentence.
           <div className="flex min-h-[128px] flex-col justify-center gap-2">
             <div className="flex items-center opacity-80">
-              <span className="flex h-[52px] items-center gap-3 rounded-full border border-dashed border-white/[0.14] px-5 text-[13.5px] text-text-muted">
+              <span className="flex h-[52px] items-center gap-3 rounded-full border border-dashed border-line px-5 text-sm text-text-muted">
                 {t('shell.home.noProgram')}
               </span>
 
               <span
                 aria-hidden="true"
-                className="h-px w-[clamp(28px,5vw,86px)] flex-none bg-[linear-gradient(90deg,rgba(150,240,227,0),rgba(150,240,227,0.14))]"
+                className="h-px w-[clamp(28px,5vw,86px)] flex-none bg-line"
               />
 
               <span
                 aria-hidden="true"
-                className="relative grid h-[56px] w-[56px] flex-none place-items-center rounded-full border border-white/[0.09] bg-white/[0.02]"
+                className="relative grid h-[56px] w-[56px] flex-none place-items-center rounded-full border border-line bg-surface-sunken"
               >
                 <svg
                   width="20"
@@ -224,11 +225,11 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
 
               <span
                 aria-hidden="true"
-                className="h-px w-[clamp(28px,5vw,86px)] flex-none bg-[linear-gradient(90deg,rgba(150,240,227,0.14),rgba(150,240,227,0.04))]"
+                className="h-px w-[clamp(28px,5vw,86px)] flex-none bg-line"
               />
 
               {defaultDeviceId === null ? (
-                <span className="flex h-[52px] items-center gap-3 rounded-full border border-dashed border-white/[0.14] px-5 text-[13.5px] text-text-muted">
+                <span className="flex h-[52px] items-center gap-3 rounded-full border border-dashed border-line px-5 text-sm text-text-muted">
                   {t('shell.home.windowsOutput')}
                 </span>
               ) : (
@@ -244,18 +245,14 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
                 className="ml-auto hidden items-end gap-[3px] opacity-60 sm:flex"
               >
                 {[9, 14, 22, 30, 38, 44, 48, 42, 34, 26, 20, 15, 11, 8].map((h, i) => (
-                  <i
-                    key={i}
-                    style={{ height: h }}
-                    className="w-[3px] rounded-[2px] bg-[linear-gradient(180deg,rgba(150,240,227,0.7),rgba(150,240,227,0.08))]"
-                  />
+                  <i key={i} style={{ height: h }} className="w-[3px] rounded-[2px] bg-accent/30" />
                 ))}
               </span>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('router')}
-              className="w-fit text-[12px] text-accent underline-offset-4 hover:underline"
+              className="w-fit text-sm text-accent underline-offset-4 hover:underline"
             >
               {t('shell.home.emptyAction')}
             </button>
@@ -266,20 +263,20 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
 
             <span
               aria-hidden="true"
-              className="relative h-px w-[clamp(28px,5vw,86px)] flex-none bg-[linear-gradient(90deg,rgba(150,240,227,0),rgba(150,240,227,0.28))]"
+              className="relative h-px w-[clamp(28px,5vw,86px)] flex-none bg-line"
             >
-              <i className="absolute -right-0.5 -top-0.5 h-[5px] w-[5px] rounded-full bg-accent shadow-[0_0_10px_rgba(150,240,227,0.9)]" />
+              <i className="absolute -right-[3px] -top-[2px] h-[5px] w-[5px] rounded-full bg-accent" />
             </span>
 
             <button
               type="button"
               onClick={openActive}
               aria-label={t('shell.home.chain')}
-              className="pressable relative grid h-[72px] w-[72px] flex-none place-items-center rounded-full border border-accent/50 bg-[radial-gradient(circle_at_50%_42%,rgba(150,240,227,0.2),rgba(9,20,22,0.92)_66%)] shadow-[0_0_0_9px_rgba(150,240,227,0.05),0_0_54px_rgba(120,220,212,0.26),0_1px_0_rgba(255,255,255,0.12)_inset] outline-none hover:shadow-[0_0_0_10px_rgba(150,240,227,0.08),0_0_70px_rgba(120,220,212,0.38),0_1px_0_rgba(255,255,255,0.14)_inset] focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="pressable relative grid h-[64px] w-[64px] flex-none place-items-center rounded-full border border-accent/50 bg-accent-muted outline-none hover:border-accent focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <svg
-                width="27"
-                height="27"
+                width="26"
+                height="26"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="var(--accent)"
@@ -292,9 +289,9 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
 
             <span
               aria-hidden="true"
-              className="relative h-px w-[clamp(28px,5vw,86px)] flex-none bg-[linear-gradient(90deg,rgba(150,240,227,0.28),rgba(150,240,227,0.06))]"
+              className="relative h-px w-[clamp(28px,5vw,86px)] flex-none bg-line"
             >
-              <i className="absolute -right-0.5 -top-0.5 h-[5px] w-[5px] rounded-full bg-accent shadow-[0_0_10px_rgba(150,240,227,0.9)]" />
+              <i className="absolute -right-[3px] -top-[2px] h-[5px] w-[5px] rounded-full bg-accent" />
             </span>
 
             <FlowChip label={deviceName(first)} icon="device" onClick={openActive} />
@@ -302,7 +299,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
             <span className="flex-1" />
             {/* The spectrum is scenery with a source: heights come from the same
                 pseudo-random walk every render, so it never twitches, and it
-                says "sound lives here" the way the reference shot does. */}
+                says "sound lives here" without ever moving on its own. */}
             <span
               aria-hidden="true"
               className="mr-4 hidden h-16 items-end gap-[3px] opacity-95 sm:flex"
@@ -310,7 +307,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
               {Array.from({ length: 30 }, (_, i) => {
                 // A mountain, not a wash: a Hann window over a jitter, so the
                 // cluster rises to a crest and falls away at both ends — the
-                // shape a spectrum settles into, and the one the reference keeps.
+                // shape a spectrum settles into.
                 const n = i / 29;
                 const crest = Math.sin(n * Math.PI);
                 const jitter = 0.55 + Math.abs(Math.sin(i * 2.17 + 0.7)) * 0.45;
@@ -321,7 +318,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
                     // px in the string: React only appends the unit to numbers,
                     // and a unitless string is dropped as invalid CSS.
                     style={{ height: `${h.toFixed(1)}px` }}
-                    className="w-[3px] rounded-[2px] bg-[linear-gradient(180deg,rgba(170,248,238,0.95),rgba(150,240,227,0.22))]"
+                    className="w-[3px] rounded-[2px] bg-accent/55"
                   />
                 );
               })}
@@ -330,7 +327,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
               type="button"
               onClick={openActive}
               aria-label={t('shell.home.openRouting')}
-              className="pressable grid h-10 w-10 flex-none place-items-center rounded-full border border-white/[0.14] bg-white/[0.045] text-text-secondary outline-none hover:border-accent/35 hover:bg-accent/15 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="pressable grid h-10 w-10 flex-none place-items-center rounded-full border border-line bg-surface text-text-secondary outline-none hover:border-accent/35 hover:bg-accent-muted hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
                 <path
@@ -352,49 +349,28 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
           onClick={() => onNavigate('diagnostics')}
           className="aar-glass pressable group relative h-[clamp(124px,15vw,158px)] overflow-hidden px-5 py-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
         >
-          {/* The silk: two soft bands folding over the card's right half. It is
-              decoration with a temper — silver-teal, slow, never crossing the
-              text column. */}
+          {/* The tile's subject drawn once, as line work: a signal's own path
+              running off the card's right edge, in the hairline the window
+              already speaks. It fills nothing and glows nowhere. */}
           <svg
             aria-hidden="true"
-            className="pointer-events-none absolute -right-6 top-0 h-full w-[62%] opacity-70"
+            className="pointer-events-none absolute -right-6 top-0 h-full w-[62%]"
             viewBox="0 0 300 190"
             fill="none"
             preserveAspectRatio="none"
           >
-            <defs>
-              <linearGradient id="silk1" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="#cfe8ea" stopOpacity="0.30" />
-                <stop offset="0.55" stopColor="#8fb9be" stopOpacity="0.10" />
-                <stop offset="1" stopColor="#5d8a90" stopOpacity="0.02" />
-              </linearGradient>
-              <linearGradient id="silk2" x1="0" y1="1" x2="1" y2="0">
-                <stop offset="0" stopColor="#a8ccd0" stopOpacity="0.16" />
-                <stop offset="1" stopColor="#cfe8ea" stopOpacity="0.02" />
-              </linearGradient>
-            </defs>
             <path
-              d="M310 12C226 30 196 96 148 128 108 154 52 158 -10 140V190H310Z"
-              fill="url(#silk1)"
+              d="M-10 150 C 60 150 90 60 150 60 S 240 130 310 40"
+              stroke="rgb(var(--accent-rgb) / 0.3)"
+              strokeWidth="1.25"
             />
             <path
-              d="M310 12C226 30 196 96 148 128 108 154 52 158 -10 140"
-              stroke="url(#silk1)"
-              strokeWidth="1.1"
-            />
-            <path
-              d="M310 60C240 72 214 124 172 152 136 176 88 182 30 170"
-              stroke="url(#silk2)"
+              d="M-10 170 C 70 170 110 100 170 100 S 250 160 310 90"
+              stroke="rgb(var(--text-muted-rgb) / 0.25)"
               strokeWidth="1"
             />
-            <path
-              d="M310 100C250 108 228 148 194 172"
-              stroke="url(#silk2)"
-              strokeWidth="0.9"
-              opacity="0.7"
-            />
           </svg>
-          <span className="relative grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-white/[0.09] bg-white/[0.05] text-text-secondary">
+          <span className="relative grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-line bg-surface-sunken text-text-secondary">
             <svg
               width="15"
               height="15"
@@ -410,14 +386,14 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
             </svg>
           </span>
           <span className="absolute bottom-4 left-5 z-10">
-            <span className="block text-[15px] font-medium text-text-primary">
+            <span className="block text-base font-medium text-text-primary">
               {t('shell.home.signal')}
             </span>
-            <span className="mt-1 block text-[11.5px] text-text-muted">
+            <span className="mt-1 block text-sm text-text-muted">
               {t('shell.home.signalSub', { n: devices.length })}
             </span>
           </span>
-          <span className="absolute right-5 top-1/2 z-10 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-white/[0.14] bg-[rgba(10,16,18,0.5)] text-text-secondary transition-colors group-hover:border-accent/35 group-hover:bg-accent/15 group-hover:text-accent">
+          <span className="absolute right-5 top-1/2 z-10 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-line bg-surface-sunken text-text-secondary transition-colors group-hover:border-accent/35 group-hover:bg-accent-muted group-hover:text-accent">
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
               <path
                 d="M2.4 6h7.2M6.6 3 9.6 6l-3 3"
@@ -435,9 +411,8 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
           onClick={() => onNavigate('activity')}
           className="aar-glass pressable group relative h-[clamp(124px,15vw,158px)] overflow-hidden px-5 py-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
         >
-          {/* The histogram: the tile's own subject drawn as scenery — a cluster
-              of cool bars rising toward the card's right edge, quiet enough to
-              sit under the arrow button. */}
+          {/* The histogram: the tile's own subject drawn as line-work bars in
+              the muted ink, quiet enough to sit under the arrow button. */}
           <svg
             aria-hidden="true"
             className="pointer-events-none absolute bottom-0 right-0 h-[78%] w-[58%]"
@@ -445,12 +420,6 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
             fill="none"
             preserveAspectRatio="none"
           >
-            <defs>
-              <linearGradient id="histbar" x1="0" y1="1" x2="0" y2="0">
-                <stop offset="0" stopColor="#7ea6ad" stopOpacity="0.06" />
-                <stop offset="1" stopColor="#b9d8dc" stopOpacity="0.5" />
-              </linearGradient>
-            </defs>
             {(
               [
                 [10, 34],
@@ -477,12 +446,12 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
                 width="7"
                 height={h}
                 rx="3"
-                fill="url(#histbar)"
+                fill="rgb(var(--text-muted-rgb) / 0.14)"
                 opacity={0.55 + ((i * 37) % 40) / 100}
               />
             ))}
           </svg>
-          <span className="relative grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-white/[0.09] bg-white/[0.05] text-text-secondary">
+          <span className="relative grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-line bg-surface-sunken text-text-secondary">
             <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
               <rect x="2" y="8.6" width="2.2" height="4.4" rx="1" />
               <rect x="5.4" y="5.2" width="2.2" height="7.8" rx="1" />
@@ -491,14 +460,14 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
             </svg>
           </span>
           <span className="absolute bottom-4 left-5 z-10">
-            <span className="block text-[15px] font-medium text-text-primary">
+            <span className="block text-base font-medium text-text-primary">
               {t('shell.home.activity')}
             </span>
-            <span className="mt-1 block truncate text-[11.5px] text-text-muted">
+            <span className="mt-1 block truncate text-sm text-text-muted">
               {logs.length === 0 ? t('shell.home.activitySub') : (logs.at(-1)?.message ?? '')}
             </span>
           </span>
-          <span className="absolute right-5 top-1/2 z-10 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-white/[0.14] bg-[rgba(10,16,18,0.5)] text-text-secondary transition-colors group-hover:border-accent/35 group-hover:bg-accent/15 group-hover:text-accent">
+          <span className="absolute right-5 top-1/2 z-10 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-line bg-surface-sunken text-text-secondary transition-colors group-hover:border-accent/35 group-hover:bg-accent-muted group-hover:text-accent">
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
               <path
                 d="M2.4 6h7.2M6.6 3 9.6 6l-3 3"
@@ -512,7 +481,7 @@ export function HomePage({ onNavigate }: { onNavigate: (view: WorkView) => void 
         </button>
       </div>
 
-      <div className="mt-auto flex items-center justify-between pt-5 font-mono text-[9.5px] uppercase tracking-[0.14em] text-text-muted">
+      <div className="mt-auto flex items-center justify-between pt-5 font-mono text-[11px] uppercase tracking-[0.14em] text-text-muted">
         <span>{t('shell.home.footer', { n: devices.length })}</span>
         <span>AAR {__APP_VERSION__}</span>
       </div>

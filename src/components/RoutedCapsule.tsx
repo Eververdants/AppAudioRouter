@@ -254,7 +254,7 @@ export function RoutedCapsule() {
             whileHover={{ scale: 1.05 }}
             transition={SPRING_TAP}
             transformTemplate={MAIN_THREAD_TRANSFORM}
-            className={`flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+            className={`flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
               open
                 ? 'border-accent/60 bg-accent-muted text-accent'
                 : 'border-line bg-surface text-text-secondary hover:text-text-primary'

@@ -487,7 +487,7 @@ input[type='number']::-webkit-inner-spin-button {
    sheen, frost grain) was retired with the aurora shell — surfaces occlude
    instead of refracting, and the GPU keeps the difference. */
 .aar-glass {
-  border-radius: 18px;
+  border-radius: 20px;
   border: 1px solid var(--hairline-strong);
   background: var(--surface);
 }

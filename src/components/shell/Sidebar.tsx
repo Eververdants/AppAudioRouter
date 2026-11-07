@@ -154,10 +154,7 @@ export function Sidebar({
               </svg>
               <span className="text-sm font-normal">{t(item.labelKey)}</span>
               {item.id === 'activity' && unreadErrors > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="ml-auto h-1.5 w-1.5 rounded-full bg-error shadow-[0_0_8px_var(--error)]"
-                />
+                <span aria-hidden="true" className="ml-auto h-1.5 w-1.5 rounded-full bg-error" />
               )}
             </button>
           );

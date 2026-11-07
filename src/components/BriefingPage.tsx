@@ -80,9 +80,7 @@ function Chip({ destination, roleWord }: { destination: Destination; roleWord: s
         className="h-1.5 w-1.5 flex-none rounded-full"
         style={{ background: ROLE_COLOR[destination.role] }}
       />
-      <span className="max-w-[150px] truncate text-[11.5px] text-text-secondary">
-        {destination.name}
-      </span>
+      <span className="max-w-[150px] truncate text-xs text-text-secondary">{destination.name}</span>
       <span
         className={`text-xs font-semibold uppercase tracking-[0.06em] ${
           destination.role === 'feed' ? 'text-type-feed' : 'text-text-muted'
@@ -222,14 +220,12 @@ export function BriefingPage() {
             </svg>
           </span>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[12.5px] font-medium text-text-primary">
+            <div className="truncate text-sm font-medium text-text-primary">
               {defaultName ?? t('briefingPage.defaultFallback')}
             </div>
-            <div className="truncate text-[11px] text-text-muted">
-              {t('briefingPage.defaultHint')}
-            </div>
+            <div className="truncate text-xs text-text-muted">{t('briefingPage.defaultHint')}</div>
           </div>
-          <span className="flex-none text-[11px] tabular-nums text-text-muted">
+          <span className="flex-none text-xs tabular-nums text-text-muted">
             {t('briefingPage.following', { n: following })}
           </span>
         </motion.div>
@@ -243,10 +239,8 @@ export function BriefingPage() {
             className="flex flex-col items-center gap-2 rounded-card border border-dashed border-line-strong px-6 py-12 text-center"
           >
             <Ring tone="idle" size={18} />
-            <p className="text-[12.5px] font-medium text-text-secondary">
-              {t('briefingPage.empty')}
-            </p>
-            <p className="max-w-[44ch] text-[11px] leading-relaxed text-text-muted">
+            <p className="text-sm font-medium text-text-secondary">{t('briefingPage.empty')}</p>
+            <p className="max-w-[44ch] text-xs leading-relaxed text-text-muted">
               {defaultName !== null
                 ? t('briefingPage.emptyHint', { device: defaultName })
                 : t('briefingPage.emptyNoDevice')}
@@ -270,7 +264,7 @@ export function BriefingPage() {
               exit={{ opacity: 0 }}
               transition={FADE}
               transformTemplate={MAIN_THREAD_TRANSFORM}
-              className="rounded-ctl border border-accent/40 bg-accent-muted px-3.5 py-2.5 text-[11.5px] leading-relaxed text-accent"
+              className="rounded-ctl border border-accent/40 bg-accent-muted px-3.5 py-2.5 text-xs leading-relaxed text-accent"
             >
               {t('briefingPage.staged')}
             </motion.p>
@@ -333,7 +327,7 @@ function BriefingCard({ card, liveness }: { card: Card; liveness: boolean }) {
           }}
           title={t('briefingPage.openBoard', { name: card.name })}
           aria-label={t('briefingPage.openBoard', { name: card.name })}
-          className="pressable min-w-0 flex-1 truncate text-left text-[12.5px] font-semibold text-text-primary outline-none hover:text-accent focus-visible:text-accent"
+          className="pressable min-w-0 flex-1 truncate text-left text-sm font-semibold text-text-primary outline-none hover:text-accent focus-visible:text-accent"
         >
           {card.name}
         </button>
@@ -361,7 +355,7 @@ function BriefingCard({ card, liveness }: { card: Card; liveness: boolean }) {
         onClick={() => openDiagnostics(card.pid)}
         title={t('briefingPage.diagnoseTitle', { name: card.name })}
         aria-label={t('briefingPage.diagnoseTitle', { name: card.name })}
-        className="pressable flex-none rounded-seg px-1.5 py-0.5 text-[11px] text-text-muted outline-none hover:text-accent focus-visible:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+        className="pressable flex-none rounded-seg px-1.5 py-0.5 text-xs text-text-muted outline-none hover:text-accent focus-visible:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         {t('briefingPage.diagnose')}
       </button>
