@@ -68,6 +68,21 @@ describe('settings and log', () => {
     ).toBe(true);
   });
 
+  it('rebuilds both latency readings from the engines on reconciliation', async () => {
+    // The running engine reports each copy's total latency and the pipeline
+    // depth before its delay value — the pair the stage shows and the
+    // calibration wizard deducts. The primary has no stream of ours, so only
+    // the copies get readings at all.
+    installBackend({ routes: { 8332: ['speakers', 'tv', 'headphones'] } });
+    reset({ devices: [SPEAKERS, TV, HEADPHONES] });
+
+    await state().reconcileActiveDuplications();
+
+    expect(state().routedPids[8332]).toEqual(['speakers', 'tv', 'headphones']);
+    expect(state().deviceLatencyMs).toEqual({ tv: 20, headphones: 20 });
+    expect(state().devicePipelineMs).toEqual({ tv: 20, headphones: 20 });
+  });
+
   it('reads a stored 0 back as no entry at all', async () => {
     // A file written by a build that stored the neutral value must not
     // smuggle that shape back in: the read prunes it the write would have.

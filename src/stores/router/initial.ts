@@ -19,6 +19,7 @@ export const initialState: RouterData = {
   feedSelectionPrefilled: false,
   routedPids: {},
   deviceLatencyMs: {},
+  devicePipelineMs: {},
   defaultDeviceId: null,
   deviceDelays: {},
   routeDelays: {},

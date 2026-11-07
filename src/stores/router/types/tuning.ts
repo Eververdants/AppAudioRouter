@@ -16,6 +16,16 @@ export interface TuningState {
    * mirrored loses its reading instead of keeping a stale one.
    */
   deviceLatencyMs: Record<string, number>;
+  /**
+   * What each mirrored device plays at *before its own delay value*, in
+   * milliseconds, keyed by device id: the base pipeline, the source chain, the
+   * branch alignment, and the endpoint's own stream latency — the part of its
+   * lateness no delay setting can remove. Rebuilt with `deviceLatencyMs` on
+   * every reconciliation. The calibration wizard deducts it from what it
+   * measured; a device no engine is mirroring has no reading, and the wizard
+   * falls back to the base target instead.
+   */
+  devicePipelineMs: Record<string, number>;
   /** Per-device delay compensation in milliseconds (signed) — the device's
    * own layer, what the settings page and the calibration wizard write. */
   deviceDelays: Record<string, number>;

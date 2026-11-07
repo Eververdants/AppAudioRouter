@@ -9,7 +9,12 @@ import {
   TAP_EARLY_MS,
   TAP_LATE_MS,
 } from '@/components/calibration/constants';
-import { isStaleRunMessage, median, shuffled } from '@/components/calibration/measure';
+import {
+  computeHolds,
+  isStaleRunMessage,
+  median,
+  shuffled,
+} from '@/components/calibration/measure';
 import { mintRunToken } from '@/components/calibration/runToken';
 import type { MeasureFailure, Step, ToneMarker } from '@/components/calibration/types';
 import { useBackendEvent } from '@/hooks/useBackendEvent';
@@ -42,6 +47,7 @@ export function useCalibrationRun({
   onClose: () => void;
 }) {
   const setDeviceDelayValue = useRouterStore((s) => s.setDeviceDelayValue);
+  const devicePipelineMs = useRouterStore((s) => s.devicePipelineMs);
 
   const [step, setStep] = useState<Step>('select');
   const [round, setRound] = useState(0);
@@ -288,37 +294,15 @@ export function useCalibrationRun({
   }, [cancelRun]);
 
   /**
-   * The values the results screen shows, from the measured offsets.
-   *
-   * The baseline starts as the slowest measured device — the only seat the
-   * engine can fully align to, since the OS plays it directly and software
-   * delay can only hold the others back — but a tapped row re-picks it. The
-   * baseline writes 0 (always the group's smallest, so the delay order can
-   * never push another device onto the seat) and every other device writes
-   * how much it has to be held back to meet it, minus the engine's base
-   * pipeline — the lateness the copy would carry anyway. A device the
-   * pipeline outruns — it measured within the pipeline's reach of the
-   * baseline, or slower still — cannot be caught up: it writes 0 and the
-   * result says how late it will stay.
+   * The values the results screen shows, from the measured offsets — see
+   * `computeHolds` for the arithmetic. The deduction is the copy's actual
+   * pipeline depth where an engine is mirroring the device right now, and
+   * the base target where it is not: an unrouted device has no stream to
+   * read, and what a future engine will target is exactly that base.
    */
   const computed = (() => {
     if (baselineId === null || !(baselineId in offsets)) return null;
-    const baseOffset = offsets[baselineId];
-    if (baseOffset === undefined) return null;
-    const values: Record<string, number> = { [baselineId]: 0 };
-    const lagging: { id: string; diff: number; late: number }[] = [];
-    for (const [id, offset] of Object.entries(offsets)) {
-      if (id === baselineId) continue;
-      const diff = Math.round(baseOffset - offset);
-      const hold = diff - LATENCY_TARGET_MS;
-      if (hold < 0) {
-        lagging.push({ id, diff, late: LATENCY_TARGET_MS - diff });
-        values[id] = 0;
-      } else {
-        values[id] = hold;
-      }
-    }
-    return { values, lagging };
+    return computeHolds(offsets, baselineId, (id) => devicePipelineMs[id] ?? LATENCY_TARGET_MS);
   })();
 
   const apply = useCallback(async () => {

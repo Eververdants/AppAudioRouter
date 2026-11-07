@@ -202,7 +202,9 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
         // have none — never appear here. The real contract is a parallel array
         // matching deviceIds, and the primary (index 0) reports `null` —
         // Windows plays it itself, there is no stream of ours to measure. Same
-        // shape the e2e bridge fakes.
+        // shape the e2e bridge fakes. The fake machine's copies carry no delay
+        // values, so the pipeline reading (the depth before the delay) equals
+        // the total one.
         const reply = Object.entries(backend.routes)
           .filter(([, deviceIds]) => deviceIds.length > 1)
           .map(([pid, deviceIds]) => ({
@@ -210,6 +212,7 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
             generation: backend.routeGenerations[Number(pid)] ?? 0,
             deviceIds,
             latencyMs: deviceIds.map((_, index) => (index === 0 ? null : 20)),
+            pipelineMs: deviceIds.map((_, index) => (index === 0 ? null : 20)),
           }));
         return backend.holdActive === null ? reply : backend.holdActive.then(() => reply);
       }

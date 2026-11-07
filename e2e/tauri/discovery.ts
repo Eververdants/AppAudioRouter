@@ -129,6 +129,12 @@ export function registerDiscoveryCommands(): void {
         latencyMs: deviceIds.map((_, index) =>
           index === 0 || state.readyGenerations[pid] !== state.routeGenerations[pid] ? null : 20,
         ),
+        // The third parallel array, in step with `latencyMs`: the depth before
+        // the copy's own delay. The fake machine's copies carry no delays, so
+        // it reads the same 20 ms wherever the total does.
+        pipelineMs: deviceIds.map((_, index) =>
+          index === 0 || state.readyGenerations[pid] !== state.routeGenerations[pid] ? null : 20,
+        ),
       }));
   });
 }

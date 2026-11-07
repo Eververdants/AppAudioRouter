@@ -282,6 +282,7 @@ export function createEngineSlice(set: SetRouterState, get: GetRouterState): Eng
           // action, whose promise to a manual stop is to forget the memory, and
           // an unplug must not erase the user's rule.
           const deviceLatencyMs: Record<string, number> = {};
+          const devicePipelineMs: Record<string, number> = {};
           for (const route of active) {
             if (route.deviceIds.length === 0) continue;
             const liveIds =
@@ -307,9 +308,16 @@ export function createEngineSlice(set: SetRouterState, get: GetRouterState): Eng
               if (deviceId === undefined || latencyMs === undefined || latencyMs === null) continue;
               if (devices.length > 0 && !liveDeviceIds.has(deviceId)) continue;
               deviceLatencyMs[deviceId] = latencyMs;
+              // The same mirror's depth before its delay value — the reading the
+              // calibration wizard deducts. Reported alongside `latencyMs` and
+              // `null` in step with it, so the guards above already vetted it.
+              const pipelineMs = route.pipelineMs[index];
+              if (pipelineMs !== undefined && pipelineMs !== null) {
+                devicePipelineMs[deviceId] = pipelineMs;
+              }
             }
           }
-          return { routedPids, engineGenerations, deviceLatencyMs };
+          return { routedPids, engineGenerations, deviceLatencyMs, devicePipelineMs };
         });
         for (const pid of routesEnded) {
           api.stopRoute(pid).catch(() => {

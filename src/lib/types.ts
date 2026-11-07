@@ -275,6 +275,14 @@ export interface ActiveRoute {
    * ask, and what a hardware codec or a Bluetooth link adds on top of any of
    * these is invisible from user mode. */
   latencyMs: (number | null)[];
+  /** The depth each `deviceIds` entry plays at *before its own delay value*,
+   * in milliseconds and in the same order: the base pipeline, the source chain,
+   * the branch alignment, and the endpoint's own stream latency — everything a
+   * copy arrives late by that no delay setting can remove. `null` exactly where
+   * `latencyMs` is, for the same reasons. The calibration wizard deducts this
+   * from what it measured; the delay it writes is only the part a delay value
+   * can hold. */
+  pipelineMs: (number | null)[];
 }
 
 export type DuplicationStopReason = 'stopped' | 'process-exited' | 'error';

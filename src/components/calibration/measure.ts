@@ -5,6 +5,43 @@ export function median(values: number[]): number {
   return sorted[mid] ?? sorted[0] ?? 0;
 }
 
+/** The result screen's numbers, from the measured per-device medians.
+ *
+ * The baseline starts as the slowest measured device — the only seat the
+ * engine can fully align to, since the OS plays it directly and software
+ * delay can only hold the others back — but a tapped row re-picks it. The
+ * baseline writes 0 (always the group's smallest, so the delay order can
+ * never push another device onto the seat) and every other device writes
+ * how much it has to be held back to meet it, minus the pipeline a routed
+ * copy carries before its delay value: `pipelineMsFor` answers with the
+ * engine's own reading for a device that is mirrored right now, and the base
+ * target for one that is not. A device the pipeline outruns — it measured
+ * within the pipeline's reach of the baseline, or slower still — cannot be
+ * caught up: it writes 0 and the result says how late it will stay. */
+export function computeHolds(
+  offsets: Record<string, number>,
+  baselineId: string,
+  pipelineMsFor: (deviceId: string) => number,
+): { values: Record<string, number>; lagging: { id: string; diff: number; late: number }[] } {
+  const baseOffset = offsets[baselineId];
+  if (baseOffset === undefined) return { values: {}, lagging: [] };
+  const values: Record<string, number> = { [baselineId]: 0 };
+  const lagging: { id: string; diff: number; late: number }[] = [];
+  for (const [id, offset] of Object.entries(offsets)) {
+    if (id === baselineId) continue;
+    const diff = Math.round(baseOffset - offset);
+    const pipelineMs = pipelineMsFor(id);
+    const hold = diff - pipelineMs;
+    if (hold < 0) {
+      lagging.push({ id, diff, late: pipelineMs - diff });
+      values[id] = 0;
+    } else {
+      values[id] = hold;
+    }
+  }
+  return { values, lagging };
+}
+
 /**
  * A burst the backend stopped *under* the wizard rather than because this loop
  * asked it to: the window went invisible and its cancellation reached the run
