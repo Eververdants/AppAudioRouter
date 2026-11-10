@@ -31,14 +31,14 @@ Windows 平台「每应用音频路由」工具。Tauri v2 + React + TypeScript 
 
 ## 专题文档索引（docs/agents/，按需读）
 
-| 文档                                       | 什么时候读                                                                                        |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| [state.md](docs/agents/state.md)           | 改 `routerStore`、路由 / 送入 / 记忆 / 撤销、延迟、音量（份额 / 主输出 / 源电平）、显示名、图标   |
-| [background.md](docs/agents/background.md) | 改托盘 / 单实例 / 自启 / 启动提示、`notifications.rs`、`duplication.rs`、`routing.rs`（端点分配） |
-| [board-ui.md](docs/agents/board-ui.md)     | 改 `NodeStage` / `ProgramRail` / `BriefingPage` / `RoutedCapsule`、调音条、看板几何、设置页布局   |
-| [theme.md](docs/agents/theme.md)           | 改颜色、圆角、阴影、`Ring`、任何视觉与动效                                                        |
-| [processing.md](docs/agents/processing.md) | 给处理链加任何东西（stage / chain / 作用域 / 延迟 / 电平的词都定义在这里），或写 2.5.0 起的处理器 |
-| [acceptance.md](docs/agents/acceptance.md) | 发版前、或大改动后自查                                                                            |
+| 文档                                       | 什么时候读                                                                                          |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| [state.md](docs/agents/state.md)           | 改 `routerStore`、路由 / 送入 / 记忆 / 撤销、延迟、音量（份额 / 主输出 / 源电平）、显示名、图标     |
+| [background.md](docs/agents/background.md) | 改托盘 / 单实例 / 自启 / 启动提示、`notifications.rs`、`duplication.rs`、`routing.rs`（端点分配）   |
+| [board-ui.md](docs/agents/board-ui.md)     | 改 `OutputTable` / `ProgramRail` / `BriefingPage` / `RoutedCapsule`、行内数值、表格布局、设置页布局 |
+| [theme.md](docs/agents/theme.md)           | 改颜色、圆角、阴影、`Ring`、任何视觉与动效                                                          |
+| [processing.md](docs/agents/processing.md) | 给处理链加任何东西（stage / chain / 作用域 / 延迟 / 电平的词都定义在这里），或写 2.5.0 起的处理器   |
+| [acceptance.md](docs/agents/acceptance.md) | 发版前、或大改动后自查                                                                              |
 
 ---
 
@@ -87,15 +87,13 @@ AppAudioRouter/
 │                                #   callbacks（三个 COM 回调）/ absence（缺席台账）/ walk（枚举走法）/ engine（sync）/ thread
 ├── src/                      # React 19 前端
 │   ├── components/
-│   │   ├── NodeStage.tsx           # 节点看板：路由唯一被表达的地方（hub/去向/来源三类卡 + Inspector 调音条）
-│   │   │                           #   + nodeStage/：HubCard / DestinationPanels / Panel / DeviceRow / FeedRow /
-│   │   │                           #   FeederColumn / BoardBackdrop（线）/ BoardFooter / Inspector / PickerMenu /
-│   │   │                           #   StripValue / CharSwapText / shared.ts / pickerKeys.ts + hooks/（几何、
-│   │   │                           #   选择器焦点、瞬态、线、hub 身份、送入计划）
+│   │   ├── OutputTable.tsx         # 输出分配表：路由唯一被表达的地方（程序头 + ASSIGNED / AVAILABLE /
+│   │   │                           #   SEND INTO 三组行；延迟与份额在行内，应用钮只在待生效时出现）
+│   │   │                           #   + routing/：PickerMenu（添加去向 / 换主输出的两段菜单）/ pickerKeys /
+│   │   │                           #   shared / usePickers / useFeedCandidates / useFeedPlan
 │   │   ├── ProgramRail.tsx         # 左栏程序列表（行末圆形开关取代 Ctrl+点击）
 │   │   ├── RoutedCapsule.tsx       # 「已路由 n」胶囊：所有路由的管理面（只有停止，没有开始）
 │   │   ├── BriefingPage.tsx        # 「现状」页（路由与活动记录之间）：每个程序一行 chip 的去向图
-│   │   ├── SourceLevelDial.tsx     # hub 卡下的每程序电平环（仅多设备路由挂载）
 │   │   ├── DelayCalibration.tsx    # 延迟校准向导（设置页「延迟补偿」区进入：轮流出声、听到就点一下、结果屏可改基准）
 │   │   │                           #   + calibration/：hooks/useCalibrationRun（轮次、runId/runToken 守卫、计窗、
 │   │   │                           #   中位数、基准、落地）/ useDialogKeys / MeasureScreen / ResultScreen /
@@ -105,8 +103,7 @@ AppAudioRouter/
 │   │   │                           #   Row / Block / DelayRow / RememberedChip / duplicatedExecutables / icons
 │   │   ├── LogPanel.tsx            # 活动记录（下划线标签页第三页）
 │   │   ├── DiagnosticsPage.tsx     # 诊断页：音频从会话到端点的逐段体检（每次到访一次快照，不计时）
-│   │   ├── TitleBar.tsx            # 自定义标题栏（透明；只有最小化/最大化/关闭三个窗口控制——导航在侧栏）
-│   │   ├── shell/                  # 外壳件：Sidebar（侧栏导航，aar-rail 材料）
+│   │   ├── TitleBar.tsx            # 窗口的顶栏：品牌 + 五个视图 + 最小化/最大化/关闭（导航不再有独立侧栏）
 │   │   ├── StartupWizard.tsx       # 启动全屏向导：全新安装四步；升级进 2.3.x 先问「是否继承设置」，旧版可能留下固定端点时再加一屏就地重置
 │   │   ├── ui/                     # Ring（同心圆，全项目一枚）/ ProcessIcon / Switch /
 │   │                               #   SegmentedControl / Select（自研下拉，带 data-owns-escape）/ ScrubReadout /
@@ -216,14 +213,15 @@ AppAudioRouter/
 - 撤销是一个快照不是栈；记忆跟着撤销走（重路由用原 `remember` 标志，撤到空的那一条清掉的是这次 apply 写下的记忆；普通的 `stopRoute` 不动记忆，只认领 `autoRestoreDecided` 挡自动恢复）。
 - 自动恢复「一个 pid 只试一次」的 Set **故意不按存活清理**；`restoreRememberedRoutes` 必须排在 `releaseStaleRoutes` 之后。
 
-**看板与前端**（[board-ui.md](docs/agents/board-ui.md)）
+**路由页与前端**（[board-ui.md](docs/agents/board-ui.md)）
 
-- 路由只由看板表达，别在别处画第二份（树 / 状态条 / 常驻文字摘要）；例外只有两个、都叫得出名字：**「现状」页**（一个标签页）与**已路由胶囊**。底部**没有**常驻 status bar——调音条只在点了某行编号时出现。
-- 看板几何唯一来源 `lib/stage.ts`（组件用 `style` 取值，不用 Tailwind `w-[…]`）；没有拖动、平移、缩放。**半行收尾 + 背景渐隐是整块板的规矩，不是复制面板一家的**：面板装不下时以**半行**收尾 + 背景渐隐提示可滚动；来源卡那一列没有可滚容器，装不下时**裁两端**，座位窗（哪几张卡、哪一端被切）**只问 `feederColumn(count, height)`**（容量问 `feedersFitting(height)`，判据 `feederSeated`：露出半张以上才既有卡也有线）——别在组件里另数一遍（细节见 [board-ui.md](docs/agents/board-ui.md)）。
-- 左栏选中高亮是**圆角矩形 + 行首竖规**，不是胶囊。
+- 路由只由**输出分配表**（`OutputTable`）表达，别在别处画第二份（树 / 状态条 / 常驻文字摘要）；例外只有两个、都叫得出名字：**「现状」页**（一个视图）与**已路由胶囊**。底部**没有**常驻 status bar。
+- 表格没有固定宽度、没有画布、没有连线：一条栏 + 一张表，行高 62，行间是 `--groove` / `--groove-hi` 画出的凹槽（`.groove-b`），不是 hairline。**别再把 `lib/stage.ts` 那套几何请回来**——文件已删，`alreadyApplied` / `effectiveFallback` 现在在 `lib/routing.ts`。
+- 数值的字色就是它的层：**灰 = 跟着设备走，橙 = 这条路由自己的覆盖**（`ScrubReadout` 的 `neutral` 传 `!overridden`）。别把 `neutral` 退回"值等于默认点"——那会让两件事共用一个颜色，用户就看不出这个数是谁的。
+- 左栏选中高亮是**实底 + 行首竖规**，不是胶囊。
 - **失败分两条路**：用户刚发起、却没做成的事走 `raiseError`（Toast 里一条 `role="alert"`，同时照常写 error 日志）；后台读取失败**只**写日志——开机时三份数据谁先到不由人，全举起来等于应用一开口就在抱怨。撤销卡不许被复用成错误提示，错误卡没有按钮。
 - **键盘要能走到每一个入口**：`role="menu"` 的选择器打开时把焦点放进第一行、关闭时还给打开它的那枚按钮（`Select` 的 combobox 走的是另一套：焦点留在触发器 + `aria-activedescendant`）；会自己卸载的输入控件（`ScrubReadout` 键入态）必须把焦点交回宿主；只有滚动条能到的区域要挂 `tabIndex`。
-- 已删不复活：液态玻璃、自由画布、路由树、设备表格、同心圆舞台、`StatusBriefing`（「直说」浮层）（[board-ui.md](docs/agents/board-ui.md) 有完整清单）；`tauri-plugin-*` 见「安全注意事项」。
+- 已删不复活：**节点看板（`NodeStage` + `nodeStage/*`）与底部调音条**、液态玻璃、自由画布、路由树、设备表格、同心圆舞台、`SourceLevelDial`、`shell/Sidebar`、`StatusBriefing`（「直说」浮层）（[board-ui.md](docs/agents/board-ui.md) 有完整清单）；`tauri-plugin-*` 见「安全注意事项」。
 
 ---
 

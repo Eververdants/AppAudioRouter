@@ -4,6 +4,46 @@
 
 ---
 
+## ⚠️ 2026-11-08：路由页换成「输出分配表」（现行）
+
+节点看板已从路由页撤下，换成 `src/components/OutputTable.tsx`。`NodeStage` 与 `nodeStage/*` 还在仓库里但**不再被 `App.tsx` 挂载**；改路由页时不要再去动 `lib/stage.ts` 的几何。
+
+现在的形状：
+
+- **一条栏 + 一张表**。`ProgramRail`（304 px）回答"谁在响"，右边是当前程序的输出分配表；导航搬进了 `TitleBar`（顶栏），`shell/Sidebar` 不再渲染。窗口里只有一条竖栏。
+- **表头一行四个量纲**：编号 / 输出 / 延迟 / 份额。延迟配 `ms`，份额配 `%`，各归各的单位，不再混用。
+- **01 永远是主输出**：整行淡 accent 底 + 左缘 2 px accent 竖条；它的延迟与份额两列合并写 `SYSTEM PLAYBACK`——那一路是 Windows 直放，我们拿不到它的表，也不该画一条假电平。
+- **点副本的编号 = 换主输出**（`promoteDevice`）。这是表里唯一的重新分配手势；主输出行的编号是 `span`，不是按钮。
+- **可用输出是一整行按钮**，`+` 常驻（不是 hover 才出现）；点它 = `appendDeviceTarget`，只追加不替换。
+- **参数在行内**，用 `ScrubReadout`：拖 / 滚轮 / 方向键 / 键入。底部不再有常驻调音条；`Inspector` / `StripValue` 不参与路由页。
+- ⚠️ **数值的颜色就是它的层**：灰（`text-text-muted`）= 跟着设备自己的数走，橙（`accent`）= 这条路由的覆盖。`ScrubReadout` 的 `neutral` 传的是 `!overridden`，**不是"值等于默认点"**——份额 70% 可能来自设备层，也可能来自这条路由，两件事共用一个颜色，用户就看不出这个数是谁的。悬停读数时 title 里还带着实测延迟（`deviceLatency.reading`），它是读数不是控件。
+- **应用按钮只在待生效时出现**（表头右侧，`stage.applyHint`）。两段式没变：改动是提案，按下才落地；最后一个设备仍然不可移除（守卫在 `OutputTable` 的 ✕ 上）。
+- **行高 62**，行与行之间是 `--groove` / `--groove-hi` 画出的凹槽（`.groove-b`），不是 1 px hairline。
+- **组标题** `ASSIGNED / AVAILABLE / SEND INTO` 是 9 px 大写宽字距，底色比面板深一档；三组在同一条滚动容器里。
+- 顶栏是 `TitleBar`：品牌 + 五个视图 + 窗口控件，全透明、带 `data-tauri-drag-region`。不再有第二层 header。
+
+**已不再成立**：`BOARD_W` / `BOARD_H` 的几何与 `panelColumn()` 那一套、连线与 `nodePath`、编号角标当调音入口、底部调音条。`RoutedCapsule` 仍然挂载（它是所有路由的管理面），但它不再是底部唯一的东西——路由页底部现在是 `ADD OUTPUT`。
+
+**文件位置（2026-11-10 清理后）**：`NodeStage.tsx` 与 `nodeStage/*` 已**从磁盘删除**，`lib/stage.ts` 也删了——它剩下的两个函数搬进了 `lib/routing.ts`。被 `OutputTable` 复用的六件搬到了 `components/routing/`：`PickerMenu`（只剩 `AddDestinationPicker`，换主输出的那个菜单已删）、`pickerKeys`、`shared`、`usePickers`、`useFeedCandidates`、`useFeedPlan`。`SourceLevelDial`、`shell/Sidebar` 与它们的样式（`.pin*` / `.nwire` / `.no` / `.stage-flow` / `.stage-draw` / `.aar-rail` / `--pin-d`）一并删除，**都不要复活**。
+
+**测试钩子**（`e2e/fixtures.ts` 全按这些定位，改名要两边一起改）：
+
+| 钩子                                     | 落在哪                         |
+| ---------------------------------------- | ------------------------------ |
+| `data-output-table`                      | 表格根节点                     |
+| `data-apply-route`                       | 待生效时才出现的应用按钮       |
+| `data-add-output`                        | 底部添加按钮（开 picker）      |
+| `data-device-row={id}`                   | 已分配的输出行                 |
+| `data-available-row={id}`                | 可用输出（整行是按钮）         |
+| `data-feed-row={pid}`                    | 送入程序的行                   |
+| `data-row-value="delay\|share\|primary"` | 行内那个 `ScrubReadout` 的宿主 |
+
+`hub(page)` 在 fixtures 里指向表格的 `<header>`，它的 `aria-label` 就是 `stage.hubAria` / `stage.applyAriaOne`（与旧 hub 同一句话，所以读 hub 无障碍名的用例原样可用）。
+
+> 以下为节点看板时期的记录，留着是为了不把删过的东西再拿回来。
+
+---
+
 路由页是一张**节点看板**：**左中是当前程序**（hub 卡），**右上是它的主设备**、**右下是它的复制设备与应用输入**——
 去向被分成两块**虚线圆角矩形（panel）**，hub 的**出脚**到那一行的**入脚**之间那根线**就是**路由的这一段。
 这一屏回答的是「**这个程序的声音正往哪儿去**」——线连着谁，声音就去哪儿，眼睛不必先读完一行列头。
