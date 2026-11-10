@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { useRouterStore } from '@/stores/routerStore';
 import {
   SPEAKERS,
   TV,
@@ -49,6 +50,77 @@ describe('process and device selection', () => {
     expect(state().selectedPids).toEqual([2002]);
     expect(state().selectedDeviceIds).toEqual(['tv']);
     expect(state().deviceSelectionPrefilled).toBe(true);
+  });
+
+  it('prefills where the program actually plays, not the system default', () => {
+    installBackend();
+    reset({
+      devices: [SPEAKERS, TV],
+      // A program with its own device menu (a game, a recorder): its session is
+      // on the TV, while the system default is the speakers. The board used to
+      // answer with the default and show the program under a device it was not
+      // playing on — every delay and volume worked out from there was wrong.
+      sessions: [{ ...MUSIC, device_ids: ['tv'] }],
+      defaultDeviceId: 'speakers',
+    });
+
+    state().selectProcess(MUSIC.pid);
+
+    expect(state().selectedDeviceIds).toEqual(['tv']);
+    expect(state().deviceSelectionPrefilled).toBe(true);
+  });
+
+  it('reads a program-wide endpoint from whichever process has a session', () => {
+    installBackend();
+    reset({
+      devices: [SPEAKERS, TV],
+      // The audio lives in one process of the program; the row the user picked
+      // is another. "Where does this program's sound go" is one answer.
+      sessions: [
+        { pid: 2002, exe_name: 'music.exe' },
+        { pid: 2001, exe_name: 'music.exe', device_ids: ['tv'] },
+      ],
+      defaultDeviceId: 'speakers',
+    });
+
+    state().selectProcess(2002);
+
+    expect(state().selectedDeviceIds).toEqual(['tv']);
+  });
+
+  it('does not offer an endpoint the device list no longer reports', () => {
+    installBackend();
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [{ ...MUSIC, device_ids: ['unplugged'] }],
+      defaultDeviceId: 'speakers',
+    });
+
+    // An id no device answers to is not somewhere sound can come from; the
+    // walk's answer is unreadable rather than a stale endpoint id.
+    state().selectProcess(MUSIC.pid);
+
+    expect(state().selectedDeviceIds).toEqual(['speakers']);
+  });
+
+  it('follows the endpoint the program moves to while the plan is a prefill', () => {
+    installBackend();
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [{ ...MUSIC, device_ids: ['speakers'] }],
+      selectedPids: [MUSIC.pid],
+      defaultDeviceId: 'speakers',
+    });
+    state().selectProcess(MUSIC.pid);
+    expect(state().selectedDeviceIds).toEqual(['speakers']);
+
+    // The user switched the program's own device: the session appears on the
+    // TV and the board has to follow, the same way it follows the default.
+    useRouterStore.setState({
+      sessions: [{ ...MUSIC, device_ids: ['tv', 'speakers'] }],
+    });
+
+    expect(state().selectedDeviceIds).toEqual(['tv']);
   });
 
   it('falls back to the system default, and to nothing when that device is gone', () => {

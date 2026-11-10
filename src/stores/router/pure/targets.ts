@@ -1,6 +1,6 @@
 import i18next from 'i18next';
 import type { AudioDevice } from '@/lib/types';
-import { programEntryOf } from '@/lib/routes';
+import { heardDevices, programEntryOf } from '@/lib/routes';
 import type { RouterState } from '../types';
 
 /** The system default device as a route target, when it is still present. */
@@ -10,14 +10,28 @@ function defaultTargets(state: Pick<RouterState, 'devices' | 'defaultDeviceId'>)
 }
 
 /**
- * Where one process's program plays right now: the live route the program
- * holds, or the system default it already plays through. The route is read
- * through the program's owner — it is one per executable, so a sibling process
- * of a routed program plays where that route says, and the board must draw that
- * rather than a default the program is not on. The remembered route is
- * deliberately not a guess: until it has been restored into a live route the
- * program is playing through the default, and proposing a route the user just
- * stopped back at them is not a guess about where the process plays.
+ * Where one process's program plays right now, in the order of what is known:
+ *
+ * 1. **the live route** the program holds — the user's own decision, written to
+ *    the audio service and played by Windows;
+ * 2. **the endpoint its own session is on** — the program's actual audio path.
+ *    A program that picked its output device itself (a game, a recorder, a
+ *    player with its own device menu) never writes the per-app assignment the
+ *    volume mixer shows, so without this the board answered with the system
+ *    default and showed a program under a device it was not playing on;
+ * 3. **the system default** — only for a program with no session to ask (one
+ *    that has not started playing yet). It is what Windows *would* use.
+ *
+ * All three are read through the program's owner: a route is one per executable,
+ * and the board must draw a sibling process's route rather than a default the
+ * program is not on. The remembered route is deliberately not a guess: until it
+ * has been restored into a live route the program is playing somewhere else, and
+ * proposing a route the user just stopped back at them is not a guess about where
+ * the process plays.
+ *
+ * Only the **first** endpoint of a program's session list enters the plan: the
+ * board draws one primary and its copies, and a program heard on two endpoints
+ * at once is a fact about the program, not a proposal to duplicate it.
  */
 export function selectionTargets(
   state: Pick<RouterState, 'sessions' | 'routedPids' | 'devices' | 'defaultDeviceId'>,
@@ -25,7 +39,11 @@ export function selectionTargets(
 ): string[] {
   const owner = programEntryOf(state.sessions, state.routedPids, pid);
   const routed = owner !== undefined ? state.routedPids[owner] : undefined;
-  return routed ?? defaultTargets(state);
+  if (routed !== undefined && routed.length > 0) return routed;
+  const heard = heardDevices(state.sessions, state.devices, pid);
+  const first = heard[0];
+  if (first !== undefined) return [first];
+  return defaultTargets(state);
 }
 
 /**

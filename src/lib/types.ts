@@ -60,6 +60,19 @@ export interface AudioSession {
    *  backends that do not report it (the e2e fake), which reads as "not
    *  sounding". Kept current by `session-activity` events afterwards. */
   playing?: boolean;
+  /**
+   * The render endpoints this process holds a session on, the one it is
+   * sounding through **first**. This is where the program's audio actually
+   * goes, read off the sessions themselves — a program that picked its own
+   * output device never writes the per-app assignment the volume mixer shows,
+   * so the system default is not an answer for it.
+   *
+   * Absent or empty means "not known" — a program with no session (a windowed
+   * app in the feed picker) or a walk that could not read the endpoints. The UI
+   * says unknown there rather than naming the default, because a wrong device
+   * becomes a wrong delay and a wrong volume downstream.
+   */
+  device_ids?: string[];
 }
 
 /**

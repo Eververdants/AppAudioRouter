@@ -23,6 +23,10 @@ export interface BridgeSession {
   /** Whether the session was rendering audio when enumerated; absent reads as
    *  "not sounding". */
   playing?: boolean;
+  /** The endpoints the session was found on, sounding one first — the same
+   *  answer `list_sessions` gives on a real machine. Absent reads as "not
+   *  known", which is what a spec wants unless it is about the actual path. */
+  device_ids?: string[];
 }
 
 export interface BridgeState {

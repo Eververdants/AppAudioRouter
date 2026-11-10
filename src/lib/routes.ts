@@ -66,6 +66,46 @@ export function programOwners<T>(
 }
 
 /**
+ * Where a program's sound is actually going right now, as its sessions report
+ * it: the endpoints it holds a session on, sounding one first.
+ *
+ * Folded over the program — every process of the executable — because the
+ * enumeration may list the same program under any of its processes, while the
+ * question ("where does this sound come from") is one answer. Endpoints the
+ * session walk named but the device list no longer has are dropped: an id that
+ * answers to no device is not somewhere sound can come from, and saying it
+ * would be worse than saying "unknown".
+ *
+ * An empty answer is a real answer — nothing is known about this program's
+ * output — and callers must keep it apart from "it plays on the default".
+ */
+export function heardDevices(
+  sessions: AudioSession[],
+  devices: { id: string }[],
+  pid: number,
+): string[] {
+  const session = sessions.find((s) => s.pid === pid);
+  if (session === undefined) return [];
+  const exe = session.exe_name.toLowerCase();
+  const known = new Set(devices.map((d) => d.id));
+  const heard: string[] = [];
+  const add = (ids: string[] | undefined): void => {
+    for (const id of ids ?? []) {
+      if (known.has(id) && !heard.includes(id)) heard.push(id);
+    }
+  };
+  // The process the caller is drawing first, then its siblings in list order:
+  // the row's own session is the best witness of where that row's sound goes.
+  add(session.device_ids);
+  for (const sibling of sessions) {
+    if (sibling.pid === pid) continue;
+    if (sibling.exe_name.toLowerCase() !== exe) continue;
+    add(sibling.device_ids);
+  }
+  return heard;
+}
+
+/**
  * The route of the program each process belongs to, keyed by process id.
  *
  * `routedPids` holds one entry per routed program, under the pid it was applied

@@ -6,15 +6,17 @@ import { Ring } from '@/components/ui/Ring';
 import { useLiveness } from '@/hooks/useLiveness';
 import { useProgramRoutes } from '@/hooks/useProgramRoutes';
 import { FADE, MAIN_THREAD_TRANSFORM, SPRING_GLIDE } from '@/lib/motion';
-import { alreadyApplied, effectiveFallback } from '@/lib/stage';
+import { alreadyApplied, effectiveFallback } from '@/lib/routing';
+import { heardDevices, programOwners } from '@/lib/routes';
 import { feedLiveness, useRouterStore } from '@/stores/routerStore';
 
 /** One destination, as the page draws it. */
 interface Destination {
   key: string;
   name: string;
-  /** Which colour the chip wears: the role colours, nothing else. */
-  role: 'primary' | 'copy' | 'feed';
+  /** Which colour the chip wears: the role colours, or the muted dot of a
+   *  program playing somewhere on its own. */
+  role: 'primary' | 'copy' | 'feed' | 'direct';
   /** Feed chips only: whether the feed is moving, held, or has no carrier. */
   feedState?: 'live' | 'suspended' | 'no-carrier';
 }
@@ -32,6 +34,9 @@ const ROLE_COLOR: Record<Destination['role'], string> = {
   primary: 'var(--type-primary)',
   copy: 'var(--type-mirror)',
   feed: 'var(--type-feed)',
+  // Not a role of ours: a program Windows plays straight to an endpoint it
+  // picked itself. It stays muted so a route the user chose keeps its colour.
+  direct: 'var(--text-muted)',
 };
 
 /** The little wire between a program and its destinations. Not animated: it is
@@ -96,12 +101,19 @@ function Chip({ destination, roleWord }: { destination: Destination; roleWord: s
  * The standing answer to "where is sound going right now", as a page.
  *
  * The board answers for one programme at a time; this answers for all of them,
- * and it answers *visually* — every routed programme is a row, and the chips to
- * the right of its arrow are the destinations, in the order the sound reaches
- * them, wearing the same role colours the board uses. Reading it takes no
- * vocabulary: a row with one chip is going one place, a row with three is going
- * three, and a programme that is not on the page is following the system
- * default like everything else.
+ * and it answers *visually* — a routed programme is a row, and the chips to the
+ * right of its arrow are the destinations, in the order the sound reaches them,
+ * wearing the same role colours the board uses. Reading it takes no vocabulary:
+ * a row with one chip is going one place, a row with three is going three.
+ *
+ * The rows are the **exceptions**, and what counts as an exception is two
+ * things, not one: a route of ours, and a programme whose own session sits on
+ * an endpoint that is not the system default. The second is the one this page
+ * used to hide behind "everything else follows the default" — false on a
+ * machine with several sound cards, where a game or a recorder picks its
+ * output by itself and the volume mixer agrees with it. A programme that is
+ * not on the page is one with nothing to say: no route, and heard on the
+ * default (or not heard at all).
  *
  * It reports; it never acts. What changes a route lives where the route is
  * drawn, so the only action offered here is the pointer's own way back: the
@@ -145,14 +157,33 @@ export function BriefingPage() {
     // programs are redirected", and the owner is the single answer.) `following`
     // is counted the same way — per executable — so a routed program's siblings
     // are not mistaken for programs still on the default.
-    const redirectedExes = new Set<string>();
+    const spokenFor = new Set<string>();
     const cards: Card[] = [];
+    // A route is stored under the process that holds it, and the answer for a
+    // program is the same whichever of its processes is on screen — folded
+    // once here so the loop can read a program's route from any of its rows.
+    // Feeds keep their own owner: the two maps are keyed independently.
+    const routeOwner = programOwners(sessions, routedPids);
+    const feedOwner = programOwners(sessions, feeds);
     for (const session of sessions) {
       const key = session.exe_name.toLowerCase();
-      const ids = routedPids[session.pid] ?? [];
-      const targetPids = feeds[session.pid] ?? [];
-      if (ids.length === 0 && targetPids.length === 0) continue;
-      redirectedExes.add(key);
+      // One row per program, as this page has always drawn it: a browser's
+      // dozen processes are one answer, and the endpoint a program plays
+      // through is its own (`heardDevices` folds the siblings), so the second
+      // process would only repeat the first row.
+      if (spokenFor.has(key)) continue;
+      const ids = routedPids[routeOwner[session.pid] ?? session.pid] ?? [];
+      const targetPids = feeds[feedOwner[session.pid] ?? session.pid] ?? [];
+      // A program with no route of ours but a session somewhere other than the
+      // system default: it is not "following the default", it is playing where
+      // it decided to. Only when no route explains this program — a route is
+      // the user's answer and already names its device.
+      const heard =
+        ids.length === 0
+          ? heardDevices(sessions, devices, session.pid).filter((id) => id !== defaultDeviceId)
+          : [];
+      if (ids.length === 0 && targetPids.length === 0 && heard.length === 0) continue;
+      spokenFor.add(key);
       const destinations: Destination[] = ids.map((id, index) => ({
         key: `dev:${id}`,
         name: nameById.get(id) ?? t('briefingPage.deviceGone'),
@@ -170,6 +201,13 @@ export function BriefingPage() {
           feedState: feedLiveness(session.exe_name, feedCarrier, feedTapFailures),
         });
       }
+      for (const id of heard) {
+        destinations.push({
+          key: `direct:${id}`,
+          name: nameById.get(id) ?? t('briefingPage.deviceGone'),
+          role: 'direct',
+        });
+      }
       cards.push({
         pid: session.pid,
         name: session.display_name ?? session.exe_name,
@@ -178,8 +216,18 @@ export function BriefingPage() {
       });
     }
     const allExes = new Set(sessions.map((session) => session.exe_name.toLowerCase()));
-    return { cards, following: allExes.size - redirectedExes.size };
-  }, [sessions, routedPids, feeds, nameById, feedCarrier, feedTapFailures, t]);
+    return { cards, following: allExes.size - spokenFor.size };
+  }, [
+    sessions,
+    routedPids,
+    feeds,
+    nameById,
+    defaultDeviceId,
+    devices,
+    feedCarrier,
+    feedTapFailures,
+    t,
+  ]);
 
   // Changes staged on the board that have not landed: the one thing this page
   // cannot show, because the page reports what is happening and those are not.
@@ -187,8 +235,17 @@ export function BriefingPage() {
   // only where the programme already plays (the system default, for one with no
   // route) is not a pending change either.
   const staged = selectedDeviceIds;
-  const fallback = effectiveFallback(defaultDeviceId, devices);
-  const pending = staged.length > 0 && !alreadyApplied(staged, selectedPids, routesByPid, fallback);
+  // What a programme with no route plays through right now, asked per process:
+  // its own session's endpoint, and the system default only when there is no
+  // session to ask. A staged plan that is only "where it already plays" — on
+  // whatever device that is — is not a pending change.
+  const fallbackOf = (pid: number): string[] => {
+    const heard = heardDevices(sessions, devices, pid);
+    const first = heard[0];
+    return first !== undefined ? [first] : effectiveFallback(defaultDeviceId, devices);
+  };
+  const pending =
+    staged.length > 0 && !alreadyApplied(staged, selectedPids, routesByPid, fallbackOf);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -295,6 +352,7 @@ function BriefingCard({ card, liveness }: { card: Card; liveness: boolean }) {
   const roleWordOf = (destination: Destination): string => {
     if (destination.role === 'primary') return t('briefingPage.rolePrimary');
     if (destination.role === 'copy') return t('briefingPage.roleCopy');
+    if (destination.role === 'direct') return t('briefingPage.roleDirect');
     switch (destination.feedState) {
       case 'suspended':
         return t('briefingPage.roleFeedHeld');

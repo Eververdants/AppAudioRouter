@@ -1,8 +1,8 @@
 import i18next from 'i18next';
 import type { ReplacedRoute } from '@/lib/types';
 import * as api from '@/lib/invoke';
-import { alreadyApplied, effectiveFallback } from '@/lib/stage';
-import { programEntryOf } from '@/lib/routes';
+import { alreadyApplied, effectiveFallback } from '@/lib/routing';
+import { heardDevices, programEntryOf } from '@/lib/routes';
 import { isRememberableName, rememberTargets } from '../pure/memory';
 import { oneProcessPerExe, lowestPidByExe } from '../pure/processes';
 import { deviceName, feedTargetsOf } from '../pure/targets';
@@ -54,13 +54,24 @@ export function createApplySlice(set: SetRouterState, get: GetRouterState): Rout
         const owner = programEntryOf(sessions, routedNow, target.pid);
         return owner === undefined || owner === target.pid ? target : { ...target, pid: owner };
       });
+      // Where a program with no route plays: its own session's endpoint, and
+      // the system default only when there is no session to ask. The same
+      // per-process answer the board's pressability reads — a batch can hold
+      // programs playing on different devices, and one shared fallback would
+      // call half of them dirty and re-route audio that did not move.
+      const devicesNow = get().devices;
+      const defaultNow = get().defaultDeviceId;
+      const fallbackOf = (pid: number): string[] => {
+        const [first] = heardDevices(sessions, devicesNow, pid);
+        return first !== undefined ? [first] : effectiveFallback(defaultNow, devicesNow);
+      };
       const devicesDirty =
         selectedDeviceIds.length > 0 &&
         !alreadyApplied(
           selectedDeviceIds,
           targets.map((target) => target.pid),
           routedNow,
-          effectiveFallback(get().defaultDeviceId, get().devices),
+          fallbackOf,
         );
       const hubPid = selectedPids[0];
       const feedOwner =
