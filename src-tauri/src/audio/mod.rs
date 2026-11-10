@@ -188,6 +188,19 @@ pub struct AudioSession {
     /// "is sounding" are different facts; this is the second one, and the seed
     /// for the `session-activity` events that keep it current.
     pub playing: bool,
+    /// The render endpoints this process was found holding a session on,
+    /// **the one it is sounding through first** and the rest in enumeration
+    /// order. This is where the program's sound actually goes — read off the
+    /// sessions themselves, not off the system default and not off the per-app
+    /// assignment the volume mixer persists, which a program that picks its own
+    /// output device never writes.
+    ///
+    /// Empty means "not known": a windowed app with no session at all, or a
+    /// walk that could not read a single endpoint id. The frontend keeps that
+    /// apart from a device list and says "unknown" rather than guessing the
+    /// default — a wrong device here becomes a wrong delay and a wrong volume
+    /// downstream.
+    pub device_ids: Vec<String>,
 }
 
 /// Which ERole values a per-app assignment is written under.

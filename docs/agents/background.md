@@ -50,6 +50,18 @@
 - **第四个引擎事件 `duplication-ready`**（pid / generation）：最后一个镜像初始化完成时由 `mirror_ready` 发一次，因为镜像的 `GetStreamLatency` 是在**渲染线程**里、在一次异步设备激活**之后**才拿到的，而 `apply_route` 早就返回了——前端若只在收到路由回执时读一次，读到的必然是空值，而且**再也不会重读**。
 - ⚠️ **`reconcileActiveDuplications()` 的调用点必须数得全**（清单如下——它只是清单，不写数字，新增一条改动引擎生死的路径就在这里补一条：`App.tsx` 首帧之后开机一次、`applyRoute` 成功后、`applyRoute` 被**全部**拒掉时、`undoLastRoute`、`restoreRememberedRoutes`、`setDeviceDelayValue`、`syncFromNotification`、`handleDuplicationReady`）。**每一条改动引擎生死的路径都要跟一次**——包括"以为会起、结果一台都没落地"那条：`applyRoute` 动手前先把旧引擎拆掉，全被拒时后端已经没有引擎而徽标还挂着旧路由，不重建就会在屏幕上留一条已经不存在的流。漏一处，那台设备的读数要么不出现、要么停在改动之前。**不要**改成轮询或定时器补这一课。
 - 注册失败只 `warn!`，绝不致命：列表退化成手动刷新，窗口必须照常打开。
+- ⚠️ **会话枚举回答两个问题：谁在出声，和每个程序的声音到底从哪台设备出来**（2026-11-10，GitHub #2）。
+  `enumerate_sessions` 遍历**每一台**活动渲染端点，并对每条会话记下它所在的 endpoint（`AudioSession.device_ids`）。
+  去重不再"先到先得"：同一个 pid 在多台设备上都有会话时（Core Audio 的镜像、程序换过设备留下的残留），
+  **`Active` 的那台提到首位**（`absorb_session`）——枚举顺序是音频服务给的，拿它当"当前设备"就会把程序画在它已经离开的设备下。
+  - ⚠️ **`Expired` 的会话不列出、不参与归属、也不接受音量读写**：它是程序离开某端点后留下的壳，
+    读它会把"上次的设备"当成"现在的设备"，给它设音量则落在没人听的路径上。`Inactive`（暂停）仍然列出——那不是离开。
+  - `device_ids` 为空是"不知道"，不是"没有设备"：窗口应用（`enumerate_window_apps`）天生没有会话，
+    枚举读不到 id 时也留空。前端在那里的回答是未知，**不许**拿系统默认去填——那正是这次要修的错。
+  - 程序自己的设备选择**不写** Windows 的逐应用分配（音量合成器里可能显示"默认"），所以判断"它在哪出声"只能看会话所在的端点；
+  `GetPersistedDefaultAudioEndpoint`（slot 26）是"下次启动用哪台"，只属于归还/校验路径，**不是**当前路径。
+  - 通知线程的 `walk.rs` 有自己的设备感知（`WatchedSession.device_id`），不要把它和这条枚举混成一份实现。
+
 - ⚠️ **本应用自己不出现在程序列表里**（2026-10-11）：`enumerate_sessions` 结尾走 `exclude_own_processes`——
   用一次 `CreateToolhelp32Snapshot` 走出**本进程树**（自己 + 所有后代），把它们从会话里剔除；再按 `current_exe()` 的**文件名**
   兜第二道网。理由：WebView2 把界面（以及它发出的声音）渲染在**子进程**里，只滤 `std::process::id()` 会漏掉真正挂着音频会话的那个子进程。

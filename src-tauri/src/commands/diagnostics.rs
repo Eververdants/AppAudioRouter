@@ -161,15 +161,30 @@ fn diagnose_path_blocking(
         ));
     } else if let Some(session) = &session {
         let playing = session.playing;
+        // Where the program's own session sits, when the walk found out: this is
+        // the fact the output stage below leans on, and the one a user with
+        // several sound cards is looking for.
+        let endpoint = devices.as_ref().and_then(|list| {
+            let id = session.device_ids.first()?;
+            list.iter().find(|d| d.id == *id).map(|d| d.name.clone())
+        });
+        let mut detail = if playing {
+            format!("pid {} · producing audio", session.pid)
+        } else {
+            format!("pid {} · not producing audio right now", session.pid)
+        };
+        if let Some(name) = endpoint {
+            if playing {
+                detail.push_str(&format!(" · through {name}"));
+            } else {
+                detail.push_str(&format!(" · session on {name}"));
+            }
+        }
         stages.push(stage(
             "session",
             if playing { "ok" } else { "warn" },
             format!("Session · {program}"),
-            if playing {
-                format!("pid {} · producing audio", session.pid)
-            } else {
-                format!("pid {} · not producing audio right now", session.pid)
-            },
+            detail,
         ));
     } else {
         stages.push(stage(
@@ -355,9 +370,17 @@ fn diagnose_path_blocking(
     }
 
     // ── 5 · the output ──────────────────────────────────────────────────────
-    let primary_id = route.as_ref().and_then(|r| r.device_ids.first().cloned());
-    let output: Option<&AudioDevice> = primary_id
+    // A routed program plays where the route says. An unrouted one plays where
+    // its **own session** was found — not necessarily the system default: a
+    // program that picked its own output device never writes the per-app
+    // assignment, so the default is a guess and this stage must not make it.
+    // Only a program with no endpoint to name falls back to the default, which
+    // is then the endpoint Windows really would use.
+    let route_primary = route.as_ref().and_then(|r| r.device_ids.first().cloned());
+    let session_primary = session.as_ref().and_then(|s| s.device_ids.first().cloned());
+    let output: Option<&AudioDevice> = route_primary
         .as_deref()
+        .or(session_primary.as_deref())
         .and_then(|id| {
             devices
                 .as_ref()
@@ -372,18 +395,21 @@ fn diagnose_path_blocking(
             // told one device at a time in the stage above; comparing the
             // primary's rate against the system default's here would warn
             // about a conversion that no longer exists.
-            let mut output_stage = stage(
-                "output",
-                "ok",
-                format!("Output · {}", device.name),
-                if route.is_some() {
+            let detail = match (&route, session_primary.as_deref(), default.as_ref()) {
+                (Some(_), _, _) => {
                     "Plays as captured — the engine records in this device's own format."
                         .to_string()
-                } else {
-                    "Windows plays this program directly; there is no capture to convert."
-                        .to_string()
-                },
-            );
+                }
+                (None, Some(chosen), Some(fallback)) if chosen != fallback.id => format!(
+                    "Windows plays this program directly here: its own session is on this \
+                     endpoint, not on the system default ({}).",
+                    fallback.name
+                ),
+                _ => "Windows plays this program directly; there is no capture to convert."
+                    .to_string(),
+            };
+            let mut output_stage =
+                stage("output", "ok", format!("Output · {}", device.name), detail);
             output_stage.meta = device.caps.as_ref().map(|c| c.label());
             stages.push(output_stage);
         }

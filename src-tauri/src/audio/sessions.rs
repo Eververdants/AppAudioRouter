@@ -3,16 +3,27 @@
 //! Sessions are collected from **every active render device**, not just the
 //! default one — apps already routed to a non-default device must stay visible
 //! for re-routing.
+//!
+//! The walk answers two questions at once, and they are not the same one:
+//! *which* programs have audio, and *where each program's audio is actually
+//! going*. The second one is the endpoint a session was found on — a program
+//! that picked its own output device (a game, a recorder, a player with its own
+//! device menu) never touches the per-app assignment the volume mixer shows, so
+//! the system default is not an answer for it. Every session therefore carries
+//! the endpoints it was found on, and the active one is put first: a program
+//! that moved endpoints leaves its old session behind as `Expired`, and the
+//! `Active` one is the endpoint it is sounding through now.
 
 use log::{debug, warn};
 use windows::core::Interface;
 use windows::Win32::Foundation::{CloseHandle, BOOL, HANDLE, HWND, LPARAM};
 use windows::Win32::Media::Audio::{
-    eRender, AudioSessionStateActive, IAudioSessionControl, IAudioSessionControl2,
-    IAudioSessionEnumerator, IAudioSessionManager2, IMMDevice, IMMDeviceCollection,
-    IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
+    eRender, AudioSessionState, AudioSessionStateActive, AudioSessionStateExpired,
+    IAudioSessionControl, IAudioSessionControl2, IAudioSessionEnumerator, IAudioSessionManager2,
+    IMMDevice, IMMDeviceCollection, IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator,
+    DEVICE_STATE_ACTIVE,
 };
-use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
+use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
 };
@@ -46,10 +57,13 @@ pub fn enumerate_sessions() -> Result<Vec<AudioSession>, AudioError> {
         };
 
         let mut sessions: Vec<AudioSession> = Vec::new();
-        // PID -> whether any of its sessions was Active. One process can own
-        // sessions on several devices; the router is per-process, so each PID is
-        // listed once — and "is it sounding" is the OR across them.
-        let mut seen_pids: std::collections::HashMap<u32, bool> = std::collections::HashMap::new();
+        // PID -> its entry in `sessions`. One process can own sessions on
+        // several devices — the same program mirrored by Core Audio, or an
+        // `Expired` one it has left — and the router is per-process, so each
+        // PID is listed once, with every endpoint it was found on recorded on
+        // that entry.
+        let mut index_by_pid: std::collections::HashMap<u32, usize> =
+            std::collections::HashMap::new();
 
         for d in 0..device_count {
             // SAFETY: d in [0, device_count).
@@ -68,7 +82,7 @@ pub fn enumerate_sessions() -> Result<Vec<AudioSession>, AudioError> {
             // One endpoint whose session manager will not activate must not
             // empty the process list: "every process but the ones on that
             // device" is usable, "no processes at all" is not.
-            if let Err(e) = collect_device_sessions(&device, &mut sessions, &mut seen_pids) {
+            if let Err(e) = collect_device_sessions(&device, &mut sessions, &mut index_by_pid) {
                 warn!("skipping the sessions of device {d}: {e}");
             }
         }
@@ -185,14 +199,19 @@ fn own_process_tree() -> std::collections::HashSet<u32> {
 
 /// Collect the sessions of one render device into `sessions`.
 ///
-/// `seen_pids` deduplicates across devices and carries the OR of every
-/// session's playing state, so a process sounding on any endpoint is listed as
-/// playing.
+/// `index_by_pid` deduplicates across devices: a PID already listed gets the
+/// device appended to its entry instead of a second row, and the sounding
+/// session's device is moved to the front — see [`absorb_session`].
 fn collect_device_sessions(
     device: &IMMDevice,
     sessions: &mut Vec<AudioSession>,
-    seen_pids: &mut std::collections::HashMap<u32, bool>,
+    index_by_pid: &mut std::collections::HashMap<u32, usize>,
 ) -> Result<(), AudioError> {
+    // The endpoint's id travels with every session found on it: it is the only
+    // fact that says where a program's sound is actually going, and it cannot
+    // be recovered later — the session itself carries no device of its own.
+    let device_id = endpoint_id(device)?;
+
     // SAFETY: Activate IAudioSessionManager2 on an active render device.
     let session_manager: IAudioSessionManager2 = unsafe {
         device
@@ -217,24 +236,18 @@ fn collect_device_sessions(
         // One session that will not open is skipped rather than fatal, for the
         // same reason a whole device is: it must not cost the user every other
         // process on this endpoint.
-        let Some(session) = read_session(&session_enum, i) else {
+        let Some((session, active)) = read_session(&session_enum, i) else {
             continue;
         };
-        // One process can own sessions on several devices; the router is
-        // per-process, so list each PID once — and OR the playing states
-        // together, because sounding on any endpoint is sounding.
-        match seen_pids.entry(session.pid) {
-            std::collections::hash_map::Entry::Occupied(mut listed) => {
-                if session.playing && !*listed.get() {
-                    *listed.get_mut() = true;
-                    if let Some(entry) = sessions.iter_mut().find(|s| s.pid == session.pid) {
-                        entry.playing = true;
-                    }
-                }
+        match index_by_pid.entry(session.pid) {
+            std::collections::hash_map::Entry::Occupied(listed) => {
+                absorb_session(&mut sessions[*listed.get()], &device_id, active);
             }
             std::collections::hash_map::Entry::Vacant(vacant) => {
-                vacant.insert(session.playing);
-                sessions.push(session);
+                let mut entry = session;
+                entry.device_ids.push(device_id.clone());
+                vacant.insert(sessions.len());
+                sessions.push(entry);
             }
         }
     }
@@ -242,9 +255,51 @@ fn collect_device_sessions(
     Ok(())
 }
 
-/// Read one session of an enumerator into a listing entry, or `None` when it
-/// carries nothing routable.
-fn read_session(session_enum: &IAudioSessionEnumerator, index: i32) -> Option<AudioSession> {
+/// Fold one more sighting of a program into the row already listed for it.
+///
+/// `active` is whether this sighting is a session in the `Active` state, and it
+/// decides the order of `device_ids`: the endpoint the program is *sounding
+/// through* goes first, whatever order the endpoints were enumerated in. That
+/// order is the whole point — a program that moved from one device to another
+/// leaves an expired session behind and Core Audio may hand the old endpoint
+/// back first, which is exactly how a program ends up shown under a device it
+/// is not playing on. Sightings that are not active are appended in enumeration
+/// order, without displacing the sounding one.
+///
+/// Duplicates are dropped: a process may own several sessions (one per grouping
+/// parameter) on the very same endpoint.
+fn absorb_session(listed: &mut AudioSession, device_id: &str, active: bool) {
+    if active && !listed.playing {
+        listed.playing = true;
+        listed.device_ids.retain(|id| id != device_id);
+        listed.device_ids.insert(0, device_id.to_string());
+        return;
+    }
+    if !listed.device_ids.iter().any(|id| id == device_id) {
+        listed.device_ids.push(device_id.to_string());
+    }
+}
+
+/// The id of one endpoint, freed the way COM allocated it.
+fn endpoint_id(device: &IMMDevice) -> Result<String, AudioError> {
+    // SAFETY: GetId returns a PWSTR this function frees below.
+    let id = unsafe {
+        device
+            .GetId()
+            .map_err(|e| AudioError::Api(format!("GetId failed: {e}")))?
+    };
+    let text = crate::audio::pwstr_to_string(&id);
+    // SAFETY: balances GetId's allocation.
+    unsafe { CoTaskMemFree(Some(id.as_ptr() as *const _)) };
+    Ok(text)
+}
+
+/// Read one session of an enumerator into a listing entry, with whether it is
+/// sounding right now, or `None` when it carries nothing routable.
+fn read_session(
+    session_enum: &IAudioSessionEnumerator,
+    index: i32,
+) -> Option<(AudioSession, bool)> {
     // SAFETY: index is within [0, count).
     let session_control: IAudioSessionControl = match unsafe { session_enum.GetSession(index) } {
         Ok(control) => control,
@@ -265,6 +320,23 @@ fn read_session(session_enum: &IAudioSessionEnumerator, index: i32) -> Option<Au
             return None;
         }
     };
+    // "Has a session" and "is sounding" are different facts: a paused player
+    // keeps its session. The state is also the seed the notification thread's
+    // transitions hang off, so a program that was already playing at launch is
+    // not mistaken for a quiet one.
+    //
+    // `Expired` is neither: the audio service keeps a session listed after the
+    // program has left that endpoint, and counting it would list a program that
+    // is long gone — or, worse, attribute its sound to the endpoint it left.
+    // An unreadable state is kept as "not sounding" rather than dropped: the
+    // process is demonstrably there, and its endpoint is still a fact.
+    let state: Option<AudioSessionState> = unsafe { session_control.GetState() }.ok();
+    if state == Some(AudioSessionStateExpired) {
+        debug!("session {index} of PID {pid} is expired; not listing it");
+        return None;
+    }
+    let playing = state == Some(AudioSessionStateActive);
+
     let (exe_name, exe_path) = match process_meta::process_image(pid) {
         Some((path, name)) => (name, Some(path)),
         None => (
@@ -272,25 +344,18 @@ fn read_session(session_enum: &IAudioSessionEnumerator, index: i32) -> Option<Au
             None,
         ),
     };
-    // "Has a session" and "is sounding" are different facts: a paused player
-    // keeps its session. The state is also the seed the notification thread's
-    // transitions hang off, so a program that was already playing at launch is
-    // not mistaken for a quiet one.
-    let playing = match unsafe { session_control.GetState() } {
-        Ok(state) => state == AudioSessionStateActive,
-        Err(e) => {
-            debug!("session state of {exe_name} unreadable: {e}");
-            false
-        }
-    };
     debug!("session: {exe_name} (PID {pid}, playing {playing})");
-    Some(AudioSession {
-        pid,
-        exe_name,
-        display_name: None,
-        exe_path,
+    Some((
+        AudioSession {
+            pid,
+            exe_name,
+            display_name: None,
+            exe_path,
+            playing,
+            device_ids: Vec::new(),
+        },
         playing,
-    })
+    ))
 }
 
 /// Fill in the display names of a collected session list.
@@ -373,6 +438,11 @@ pub fn enumerate_window_apps() -> Result<Vec<AudioSession>, AudioError> {
                         display_name: None,
                         exe_path: Some(path),
                         playing: false,
+                        // A windowed app is not necessarily holding an audio
+                        // session, so it has no endpoint to name. The empty
+                        // list is "not known", which the frontend keeps apart
+                        // from "known to be nowhere".
+                        device_ids: Vec::new(),
                     },
                 );
             }
@@ -605,6 +675,13 @@ fn with_device_session_volumes<T>(
         if session_pid != pid {
             continue;
         }
+        // An expired session is a leftover on an endpoint the program has left;
+        // its volume is the value from before the move. Reading or writing it
+        // would answer for a device the program is not on — the mixer shows the
+        // program once, at its current value, and so must this walk.
+        if unsafe { control.GetState() }.is_ok_and(|state| state == AudioSessionStateExpired) {
+            continue;
+        }
         // SAFETY: the session control object implements ISimpleAudioVolume;
         // this is the documented per-session volume path.
         let volume: ISimpleAudioVolume = control
@@ -654,4 +731,60 @@ pub fn get_session_volume(pid: u32) -> Result<Option<f32>, AudioError> {
         Ok(Some(value))
     })?;
     Ok(found.into_iter().next())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn listed(playing: bool, device_ids: &[&str]) -> AudioSession {
+        AudioSession {
+            pid: 42,
+            exe_name: "bdcam.exe".to_string(),
+            display_name: None,
+            exe_path: None,
+            playing,
+            device_ids: device_ids.iter().map(|id| id.to_string()).collect(),
+        }
+    }
+
+    /// The endpoint a program is sounding through is the one it is shown on,
+    /// whatever order the endpoints were enumerated in: a later `Active`
+    /// sighting on another endpoint takes the front seat and says "playing".
+    #[test]
+    fn a_sounding_sighting_takes_the_front_of_the_endpoint_list() {
+        let mut row = listed(false, &["speakers"]);
+        absorb_session(&mut row, "usb", true);
+        assert!(row.playing);
+        assert_eq!(row.device_ids, ["usb", "speakers"]);
+    }
+
+    /// A quiet sighting is a place the program has a session, not a place it is
+    /// playing: it is appended, and the sounding endpoint keeps its seat.
+    #[test]
+    fn an_inactive_sighting_never_displaces_the_sounding_one() {
+        let mut row = listed(true, &["usb"]);
+        absorb_session(&mut row, "speakers", false);
+        assert!(row.playing);
+        assert_eq!(row.device_ids, ["usb", "speakers"]);
+    }
+
+    /// One process can own several sessions on one endpoint (one per grouping
+    /// parameter); the endpoint is one fact and is named once.
+    #[test]
+    fn the_same_endpoint_is_named_once() {
+        let mut row = listed(true, &["usb"]);
+        absorb_session(&mut row, "usb", true);
+        absorb_session(&mut row, "usb", false);
+        assert_eq!(row.device_ids, ["usb"]);
+    }
+
+    /// The front of the list is the endpoint to show; an empty list is "not
+    /// known" — a windowed app with no session, or a state the service would
+    /// not read — never a device this walk made up.
+    #[test]
+    fn an_unknown_endpoint_stays_empty() {
+        let row = listed(false, &[]);
+        assert!(row.device_ids.is_empty());
+    }
 }

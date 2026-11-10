@@ -91,6 +91,7 @@ The board is the whole app: the programme making sound in a sidebar on the left,
 - Delay compensation can only *add* latency; the earliest device of a route is the reference. A mirrored copy carries about 100 ms of pipeline latency, and a feed arrives at its target about 100–140 ms after the source's own output.
 - While a program is routed, Windows keeps a fixed output device stored for it (that is the mechanism that moves a running program's audio). It is handed back when the route stops, when the app quits, and by **Settings → Reset per-app output** — which, since Windows keeps no author on those records, also releases assignments you made by hand in the volume mixer.
 - Routes for system-critical processes are refused rather than half-applied.
+- Which device a program plays through is read from its **own audio sessions**, not from the system default: a program that picks its output device itself (a game, a recorder, a player with a device menu) is shown on that device, the same one the Windows volume mixer and CheVolume report. When no session can be read, the app says unknown instead of guessing a device.
 - The first launch after an update walks a short full-screen tour — an upgrade answers one question first, what to do with the previous version's settings — and never returns once acknowledged.
 
 ## Build from source
@@ -120,6 +121,12 @@ cargo test
 ```
 
 Building from source additionally needs Node.js 20 or later, pnpm 10, and a stable Rust toolchain with the MSVC target and the WebView2 build tools that Tauri uses. The module-level conventions the codebase follows are documented in [AGENTS.md](AGENTS.md).
+
+## Thanks
+
+Multi-sound-card machines are where "which device is this program on" stops being obvious: a program that picks its own output endpoint never writes the per-app record Windows keeps, so reading the system default answers the wrong question. [Issue #2](https://github.com/Eververdants/AppAudioRouter/issues/2), reported by [**lhj5426**](https://github.com/lhj5426), showed exactly that with a screenshot — and his own tool had already solved it.
+
+Thanks to [lhj5426](https://github.com/lhj5426) and [**PyAudioRouter**](https://github.com/lhj5426/PyAudioRouter), a Python replacement for CheVolume for multi-sound-card, multi-window setups. Its approach — read the endpoint every session actually lives on, and prefer the session that is currently sounding — is what this app now does in Rust; the walk, the data model and the interface are written here, but the idea came from his project, and it deserves the credit. The source there is worth a read if you want the same thing with a Python UI.
 
 ## Contributing
 
