@@ -10,6 +10,7 @@ import {
   routedPanel,
   routedRow,
   stopAllRail,
+  applyPlan,
 } from './fixtures';
 
 /**
@@ -31,10 +32,10 @@ test('the routed capsule expands to every routed programme and opens its board',
 
   await appRow(page, 'music.exe').click();
   await changePrimary(page, 'Speakers', 'TV');
-  await hub(page).click();
+  await applyPlan(page);
   await appRow(page, 'game.exe').click();
   await changePrimary(page, 'Speakers', 'TV');
-  await hub(page).click();
+  await applyPlan(page);
 
   // The capsule counts what is live right now, and expands to one row per
   // routed programme, naming where its sound comes out.
@@ -57,10 +58,10 @@ test('the routed capsule stops one programme, and asks before it does', async ({
   await openApp(page);
   await appRow(page, 'music.exe').click();
   await changePrimary(page, 'Speakers', 'TV');
-  await hub(page).click();
+  await applyPlan(page);
   await appRow(page, 'game.exe').click();
   await addDevice(page, 'TV');
-  await hub(page).click();
+  await applyPlan(page);
 
   await routedCapsule(page).click();
   const stop = routedRow(page, 1001).getByRole('button', {
@@ -86,7 +87,7 @@ test('the rail header offers a way back for everything, and asks once before tak
 
   await appRow(page, 'music.exe').click();
   await changePrimary(page, 'Speakers', 'TV');
-  await hub(page).click();
+  await applyPlan(page);
 
   // The way out of every route at once sits in the list header.
   await expect(stopAllRail(page)).toBeVisible();

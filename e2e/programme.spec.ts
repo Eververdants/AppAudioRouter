@@ -2,14 +2,14 @@ import { expect, test } from '@playwright/test';
 import {
   addDevice,
   appRow,
+  applyPlan,
   callsFor,
   changePrimary,
+  deviceRowShell,
   emit,
   hub,
   openApp,
   railRow,
-  tuneButton,
-  tunerStrip,
 } from './fixtures';
 
 /**
@@ -37,11 +37,10 @@ test('a programme still sounds when a sibling process makes the sound', async ({
   await expect(railRow(page, 1003).locator('.con-ring')).toHaveClass(/con-ring-live/);
   await expect(railRow(page, 1001).locator('.con-ring')).toHaveClass(/con-ring-live/);
 
-  // The board's hub reads the same answer for the process it was given.
+  // The table's heading reads the same answer for the process it was given.
   await railRow(page, 1001)
     .getByRole('button', { name: /music\.exe/ })
     .click();
-  await expect(hub(page).locator('.con-ring')).toHaveClass(/con-ring-live/);
   await expect(hub(page)).toContainText('Playing');
 });
 
@@ -71,66 +70,82 @@ test('a copy’s measured delay arrives with its engine, not before', async ({ p
   await appRow(page, 'music.exe').click();
   await changePrimary(page, 'Speakers', 'TV');
   await addDevice(page, 'Speakers');
-  await hub(page).click();
+  await applyPlan(page);
 
-  await tuneButton(page, 'Speakers').click();
-  const delayRow = tunerStrip(page).locator('div[title]').filter({ hasText: 'Delay' });
+  const delayCell = deviceRowShell(page, 'Speakers').locator('[data-row-value="delay"]');
   // `apply_route` answers before the mirrors are open, so there is nothing to
   // report yet — an invented 0 would read as "this one is already aligned".
-  await expect(delayRow).not.toHaveAttribute('title', /Measured/);
+  await expect(delayCell).not.toHaveAttribute('title', /Measured/);
 
   // The engine's fourth event is the only moment its readings exist; nothing
   // else asks again, and nothing here polls.
   await emit(page, 'duplication-ready', { pid: 1001, generation: 1 });
-  await expect(delayRow).toHaveAttribute('title', /Measured 20 ms/);
+  await expect(delayCell).toHaveAttribute('title', /Measured 20 ms/);
 
   // The seat is played by Windows itself: there is no stream of ours there to
-  // measure, so its strip never carries a reading — not even after the engine
-  // reported one for its own devices. Counted first, because "no div carries
-  // Measured" is also true of a strip that renders no titled row at all: the
-  // primary's one row is the volume, and the delay row it has no place for is
-  // what the reading would have sat on.
-  await tuneButton(page, 'TV').click();
-  await expect(tunerStrip(page).getByText('Primary volume')).toBeVisible();
-  const primaryRows = tunerStrip(page).locator('div[title]');
-  await expect(primaryRows).toHaveCount(1);
-  await expect(primaryRows).not.toHaveAttribute('title', /Measured/);
+  // measure, so its row never carries a reading — not even after the engine
+  // reported one for its own devices.
+  const seatCell = deviceRowShell(page, 'TV').locator('[data-row-value="primary"]');
+  await expect(seatCell).toBeVisible();
+  await expect(seatCell).not.toHaveAttribute('title', /Measured/);
 });
 
-test('the rail says where every routed programme plays; the stage draws the one being changed', async ({
+test('the rail says where every routed programme plays; the table shows the one being changed', async ({
   page,
 }) => {
   await openApp(page);
 
   await appRow(page, 'music.exe').click();
   await changePrimary(page, 'Speakers', 'TV');
-  await hub(page).click();
+  await applyPlan(page);
   await appRow(page, 'game.exe').click();
   await changePrimary(page, 'Speakers', 'TV');
-  await hub(page).click();
+  await applyPlan(page);
 
   // Both programmes are named where they play in the list — that is the answer
-  // to "where is sound going" for everything at once — while the ring is the
-  // one being worked on, so it draws a single fan.
+  // to "where is sound going" for everything at once — while the table answers
+  // for one programme, the one the rail has picked, and shows its plan alone.
   await expect(appRow(page, 'music.exe')).toContainText('TV');
   await expect(appRow(page, 'game.exe')).toContainText('TV');
-  await expect(page.locator('main [data-wire]')).toHaveCount(1);
-  await expect(page.locator('main [data-wire="1002:tv"]')).toHaveCount(1);
+  await expect(page.locator('main [data-device-row]')).toHaveCount(1);
+  await expect(page.locator('main [data-output-table]')).toContainText('game.exe');
 });
 
-test('the hub follows the programme the rail picks', async ({ page }) => {
+test('the table follows the programme the rail picks', async ({ page }) => {
   await openApp(page);
 
   await appRow(page, 'music.exe').click();
   await changePrimary(page, 'Speakers', 'TV');
-  await hub(page).click();
+  await applyPlan(page);
   await appRow(page, 'game.exe').click();
 
-  // The game was routed last, so it is the one at the centre.
+  // The game was picked last, so it is the one on the table.
   await expect(hub(page)).toContainText('game.exe');
 
   await appRow(page, 'music.exe').click();
   await expect(hub(page)).toContainText('music.exe');
+});
+
+test('the status page names a program playing outside the default', async ({ page }) => {
+  // Issue #2 again, on the reporting page: an unrouted program whose own
+  // session sits on another device is not "following the default", and the
+  // page used to leave it out entirely — claiming every sound follows the
+  // system default — which is exactly the wrong answer on a multi-sound-card
+  // machine.
+  await openApp(page, {
+    sessions: [
+      { pid: 1001, exe_name: 'music.exe', device_ids: ['tv'] },
+      { pid: 1002, exe_name: 'game.exe' },
+    ],
+  });
+
+  await page.locator('[data-view="status"]').click();
+
+  const card = page.locator('[data-briefing-card="music.exe"]');
+  await expect(card.getByText('TV')).toBeVisible();
+  await expect(card.getByText('Direct', { exact: true })).toBeVisible();
+  // The program still on the default is the only one left over.
+  await expect(page.getByText('1 others')).toBeVisible();
 });
 
 test('the status page shows where everything is going, as a picture', async ({ page }) => {
@@ -143,18 +158,18 @@ test('the status page shows where everything is going, as a picture', async ({ p
 
   // A route changes the answer: a row per programme, its destinations as chips
   // wearing the role words. Scoped to that programme's card: the rail writes
-  // "Speakers" and the board writes "Main" too, and a page-wide `first()`
-  // would be satisfied by whichever of those the document happens to hold.
+  // "Speakers" and the table writes "Main" too, and a page-wide `first()` would
+  // be satisfied by whichever of those the document happens to hold.
   await page.locator('[data-view="router"]').click();
   await appRow(page, 'music.exe').click();
   await changePrimary(page, 'Speakers', 'TV');
-  await hub(page).click();
+  await applyPlan(page);
   await page.locator('[data-view="status"]').click();
   const card = page.locator('[data-briefing-card="music.exe"]');
   await expect(card.getByText('TV')).toBeVisible();
   await expect(card.getByText('Main', { exact: true })).toBeVisible();
 
-  // The name is a door back to that programme's own board.
+  // The name is a door back to that programme's own table.
   await page.getByRole('button', { name: "Open music.exe's board" }).click();
   await expect(page.locator('[data-view="router"]')).toHaveAttribute('aria-current', 'page');
 });

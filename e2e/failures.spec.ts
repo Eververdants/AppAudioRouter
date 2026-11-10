@@ -6,9 +6,10 @@ import {
   callsFor,
   changePrimary,
   emit,
-  hub,
   openApp,
   setFailing,
+  applyButton,
+  applyPlan,
 } from './fixtures';
 
 /**
@@ -25,7 +26,7 @@ test('a routed app can be sent back to the system default from the toast', async
   await openApp(page);
   await appRow(page, 'music.exe').click();
   await changePrimary(page, 'Speakers', 'TV');
-  await hub(page).click();
+  await applyPlan(page);
   await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -40,14 +41,14 @@ test('a route the backend rejects leaves the app where it was', async ({ page })
 
   await appRow(page, 'music.exe').click();
   await changePrimary(page, 'Speakers', 'TV');
-  await hub(page).click();
+  await applyPlan(page);
 
   // The attempt was made, nothing was routed, and no undo is offered for a
   // route that never happened. The proposal stands, because it is still
   // unanswered.
   expect(await callsFor(page, 'apply_route')).toHaveLength(1);
   await expect(page.getByRole('button', { name: 'Undo' })).toBeHidden();
-  await expect(hub(page)).toBeEnabled();
+  await expect(applyButton(page)).toHaveCount(1);
   await expect(appRow(page, 'music.exe')).toBeVisible();
 
   // And the refusal is on the screen, not only in the log: a press that did
@@ -71,7 +72,7 @@ test('a failure the user has to act on does not take itself away', async ({ page
   await changePrimary(page, 'Speakers', 'TV');
   // Two devices, because the engine that can die is the one a copy starts.
   await addDevice(page, 'Speakers');
-  await hub(page).click();
+  await applyPlan(page);
 
   // An engine that died is a state, not a moment: a countdown would leave the
   // user with a silent device and no explanation eight seconds later.
@@ -96,7 +97,7 @@ test('the record wears a dot for the errors nobody has read', async ({ page }) =
   await setFailing(page, ['apply_route']);
   await appRow(page, 'music.exe').click();
   await changePrimary(page, 'Speakers', 'TV');
-  await hub(page).click();
+  await applyPlan(page);
 
   // The failure was written while the record was closed, so the tab says so.
   await expect(page.locator('[data-view="activity"]').locator('.bg-error')).toHaveCount(1);

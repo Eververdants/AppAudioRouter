@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addDevice, appRow, changePrimary, hub, tuneButton, tunerStrip } from './fixtures';
+import { addDevice, appRow, applyPlan, changePrimary } from './fixtures';
 import { installBridge, type BridgeState } from './tauri/bridge';
 
 /**
@@ -104,14 +104,14 @@ for (const theme of ['light', 'dark'] as const) {
     await appRow(page, 'Music.exe').click();
     await addDevice(page, 'HDMI output');
     await addDevice(page, 'USB headphones');
-    await hub(page).click();
+    await applyPlan(page);
 
     // A second programme, on one output of its own, so the rail shows two of
     // them with somewhere to be rather than one. Named through the seat's
     // picker: it replaces the staged guess instead of piling a copy on it.
     await appRow(page, 'chrome.exe').click();
     await changePrimary(page, 'WH-1000XM5', 'Speakers (Realtek)');
-    await hub(page).click();
+    await applyPlan(page);
     // The offer is up, so the wait below is a wait for it to expire rather than
     // a check of a button that was never there: `toBeHidden` is just as pleased
     // with an element that does not exist.
@@ -120,8 +120,6 @@ for (const theme of ['light', 'dark'] as const) {
     // Back to the three-device programme with one copy's strip open: the shot
     // shows the board and the levers a copy actually has.
     await appRow(page, 'Music.exe').click();
-    await tuneButton(page, 'HDMI output').click();
-    await expect(tunerStrip(page).getByText('Delay')).toBeVisible();
 
     // Let the undo offer expire: the shot is of the resting state, not of the
     // moment after the click.

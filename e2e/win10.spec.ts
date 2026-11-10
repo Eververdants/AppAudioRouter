@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { BridgeOsSupport } from './tauri/types';
-import { addDevice, appRow, callsFor, changePrimary, hub, openApp } from './fixtures';
+import { addDevice, appRow, callsFor, changePrimary, openApp, applyPlan } from './fixtures';
 
 /**
  * A Windows without process loopback — Windows 10, the machine the README
@@ -16,7 +16,7 @@ const WIN10: BridgeOsSupport = { build: 19045, loopback: false, routing: true };
 
 /** Stage one programme's input onto the plan, through the dashed card. */
 async function addFeedTarget(page: Page, process: string) {
-  await page.locator('main').getByRole('button', { name: 'Add destination' }).click();
+  await page.locator('main [data-add-output]').click();
   // Scoped to the menu: the change-primary picker can still be mid-exit when
   // this opens, and both lists carry the same programme names.
   await page
@@ -29,7 +29,7 @@ test('the add-destination picker says what this Windows cannot carry', async ({ 
   await openApp(page, { osSupport: WIN10 });
   await appRow(page, 'music.exe').click();
 
-  await page.locator('main').getByRole('button', { name: 'Add destination' }).click();
+  await page.locator('main [data-add-output]').click();
 
   // The notice names the machine, before a plan that cannot land is built —
   // the same words the real picker shows on a loopback-less Windows.
@@ -45,7 +45,7 @@ test('a single-device route lands with no engine behind it', async ({ page }) =>
 
   await appRow(page, 'music.exe').click();
   await changePrimary(page, 'Speakers', 'TV');
-  await hub(page).click();
+  await applyPlan(page);
 
   // The route is real: the per-app endpoint is the whole of it on this
   // Windows, Windows plays the device itself, and no engine ever runs.
@@ -60,7 +60,7 @@ test('a multi-device route is refused with the reason on the screen', async ({ p
   await changePrimary(page, 'Speakers', 'TV');
   await addDevice(page, 'Speakers');
 
-  await hub(page).click();
+  await applyPlan(page);
 
   // The attempt was made and the backend refused it; the undo offer is for a
   // route that exists, and none does.
@@ -78,7 +78,7 @@ test('a feed is refused at the landing, rule and all', async ({ page }) => {
   await appRow(page, 'music.exe').click();
 
   await addFeedTarget(page, 'game.exe');
-  await hub(page).click();
+  await applyPlan(page);
 
   // The tap that would deliver the feed needs loopback; the backend refused
   // and its rollback took the rule with it, so the same machine asked again

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { appRow, callsFor, changePrimary, hub, openApp, railRow } from './fixtures';
+import { appRow, callsFor, changePrimary, openApp, railRow, applyPlan } from './fixtures';
 
 /**
  * Every entry point reachable without a pointer: one tab stop for the tab row,
@@ -21,7 +21,7 @@ test.describe('a machine with no hover to ask with', () => {
     await openApp(page);
     await appRow(page, 'music.exe').click();
     await changePrimary(page, 'Speakers', 'TV');
-    await hub(page).click();
+    await applyPlan(page);
 
     // No pointer has rested anywhere, so this is the touch screen's first look
     // at the row: the ✕ is painted, and it is live. (Opacity, not the box —
@@ -63,7 +63,7 @@ test('the sidebar is walkable, and Enter switches the surface', async ({ page })
 test('the board’s picker answers the arrow keys', async ({ page }) => {
   await openApp(page);
   await appRow(page, 'music.exe').click();
-  await page.locator('main').getByRole('button', { name: 'Add destination' }).click();
+  await page.locator('main [data-add-output]').click();
 
   // A `role=menu` is walked with the arrows, one stop for the whole list: the
   // walk runs the picker's sections in order — the devices to switch to, the
@@ -83,8 +83,8 @@ test('the board’s picker answers the arrow keys', async ({ page }) => {
   // the button the menu came out of.
   await expect(switchRow).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(page.locator('main').getByRole('button', { name: 'Add destination' })).toBeFocused();
-  await page.locator('main').getByRole('button', { name: 'Add destination' }).click();
+  await expect(page.locator('main [data-add-output]')).toBeFocused();
+  await page.locator('main [data-add-output]').click();
 
   await switchRow.focus();
   await page.keyboard.press('ArrowDown');

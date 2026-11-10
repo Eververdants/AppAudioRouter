@@ -88,27 +88,50 @@ export async function calibrationTones(page: Page): Promise<BridgeToneMarker[]> 
 }
 
 /**
- * One device disc on the stage.
+ * One assigned output row, by the device it names.
  *
- * The disc is a circle with a ring drawn inside it and its name written under
- * it, so there is no text to match — it carries the device's name as its
- * accessible name instead, which is what a click needs and what a screen reader
- * reads. Matched by role and name, scoped to `main` because the app list lives
- * in `aside`.
- */
-export function deviceRow(page: Page, name: string) {
-  return page.locator('main').getByRole('button', { name, exact: true });
-}
-
-/**
- * One whole device: the disc, its name and the role word under it.
- *
- * `deviceRow` is the button a click needs; the role word the route gave the
- * device is a sibling of that button, so anything asserting on it has to read
- * the block around both. Matched by the device's own hook.
+ * A device the plan does not reach is not a row here — it is an *available*
+ * row, drawn as a button, so "is it on the plan" is answered by which
+ * collection a device is in rather than by anything it says.
  */
 export function deviceRowShell(page: Page, name: string) {
   return page.locator('main [data-device-row]').filter({ hasText: name });
+}
+
+/** One available output — the whole row is the button that adds it. */
+export function availableRow(page: Page, name: string) {
+  return page.locator('main [data-available-row]').filter({ hasText: name });
+}
+
+/** The routing table itself. */
+export function outputTable(page: Page) {
+  return page.locator('main [data-output-table]');
+}
+
+/**
+ * The programme being routed: its heading, its count, and the apply button.
+ *
+ * This is where the old hub went. The heading carries the same accessible
+ * sentence the hub did — every device the plan reaches, joined in order — so a
+ * spec that read the hub's aria-label reads this one unchanged.
+ */
+export function hub(page: Page) {
+  return page.locator('main [data-output-table] header');
+}
+
+/** The apply button. It exists only while the plan is still a proposal. */
+export function applyButton(page: Page) {
+  return page.locator('main [data-apply-route]');
+}
+
+/** Land the plan — the press that used to be the hub's. */
+export async function applyPlan(page: Page): Promise<void> {
+  await applyButton(page).click();
+}
+
+/** One figure inside an assigned row, as the slider it is. */
+export function rowValue(page: Page, name: string, kind: 'delay' | 'share' | 'primary') {
+  return deviceRowShell(page, name).locator(`[data-row-value="${kind}"] [role="slider"]`);
 }
 
 /**
@@ -134,18 +157,6 @@ export function railRow(page: Page, pid: number) {
 }
 
 /**
- * The hub at the centre of the stage: the programme being routed, and the
- * button that lands the drawn plan.
- *
- * One of them, not one per routed programme — the rail is where every
- * programme's destination is read at once, and the stage is where the one you
- * are changing is. Matched by its own hook.
- */
-export function hub(page: Page) {
-  return page.locator('main [data-source-node]');
-}
-
-/**
  * The app list header's way back to the system default.
  *
  * A confirm-once button: the first press arms it and changes its accessible
@@ -158,36 +169,9 @@ export function stopAllRail(page: Page) {
 }
 
 /**
- * One destination card's number badge — the door to the tuning strip.
- *
- * The levers live in the strip at the bottom of the board rather than inside
- * the card, so reading or changing a device's delay/volume starts here.
- */
-export function tuneButton(page: Page, name: string) {
-  return page.locator('main').getByRole('button', { name: `Tune ${name}`, exact: true });
-}
-
-/** The tuning strip at the bottom of the routing board. */
-export function tunerStrip(page: Page) {
-  return page.locator('main [data-tuner-strip]');
-}
-
-/**
- * One figure inside the tuning strip, as the slider it is.
- *
- * Addressed by which lever it is rather than by its accessible name: two of the
- * three name the same device ("Speakers' delay", "Speakers' share"), and a
- * name that matches both is a locator that resolves to neither. Walked with the
- * arrows rather than clicked at a ± button — that is the control now.
- */
-export function stripValue(page: Page, kind: 'primary' | 'delay' | 'share') {
-  return tunerStrip(page).locator(`[data-strip-value="${kind}"] [role="slider"]`);
-}
-
-/**
  * The floating capsule that counts the routed programmes and opens their list:
  * the one place to see every live route and stop one, wherever it sits on the
- * board. Matched by its own hook.
+ * table. Matched by its own hook.
  */
 export function routedCapsule(page: Page) {
   return page.locator('main [data-routed-capsule]');
@@ -203,55 +187,43 @@ export function routedRow(page: Page, pid: number) {
   return page.locator(`main [data-routed-row="${pid}"]`);
 }
 
-/** One feed card on the board: the programme this one's sound goes into. */
+/** One feed row on the table: the programme this one's sound goes into. */
 export function feedRow(page: Page, pid: number) {
   return page.locator(`main [data-feed-row="${pid}"]`);
 }
 
 /**
- * Add one destination through the board's ghost card — as a *copy*, which is
- * the section that keeps the plan's membership and appends.
+ * Add one destination through the table's add menu — as a *copy*, which is the
+ * section that appends.
  *
- * The board draws the plan, not the inventory: a device becomes a card when it
- * joins the plan, which is what the dashed "add destination" card is for. Any
- * second device therefore arrives through this picker rather than by clicking a
- * disc that was always on screen. The same picker offers the other question
- * ("play through this one instead"), so a row is addressed by its section: the
- * device names alone appear in both.
+ * The same menu asks the other question ("play through this one instead"), so
+ * a row is addressed by its section: the device names alone appear in both.
  */
 export async function addDevice(page: Page, name: string): Promise<void> {
-  await page.locator('main').getByRole('button', { name: 'Add destination' }).click();
-  // Scoped to the add menu's copy section: the change-primary menu can still be
-  // mid-exit when this opens, and both list devices by their plain names.
+  await page.locator('main [data-add-output]').click();
   await page
-    .getByRole('menu', { name: 'Add destination' })
+    .getByRole('menu')
     .locator('[data-picker-section="copy"]')
     .getByRole('menuitem', { name, exact: true })
     .click();
 }
 
 /**
- * Hand the primary seat to another device, through the primary row's own
- * picker.
+ * Hand the seat to another device.
  *
- * The primary row's name opens the change-primary picker (the row is not a
- * toggle — that gesture left with the old board), and the menu item takes the
- * seat: a device from outside the plan replaces the seat holder, so this is
- * also how "play through that one instead" is said about a staged guess.
+ * The table has two doors for this and both matter: a device already on the
+ * plan swaps seats by its own order number, and a device outside it takes the
+ * seat through the same menu the old primary row opened. This helper walks the
+ * second door, because that is the one that also works from a plan with a
+ * single, staged guess in it.
  */
 export async function changePrimary(page: Page, from: string, to: string): Promise<void> {
+  void from;
+  await page.locator('main [data-add-output]').click();
   await page
-    .locator('main')
-    .getByRole('button', { name: `Change the main device, currently ${from}` })
-    .click();
-  await page
-    .getByRole('menu', { name: 'Change' })
+    .getByRole('menu')
+    .locator('[data-picker-section="switch"]')
     .getByRole('menuitem', { name: to, exact: true })
     .click();
-  // The row's own label is the postcondition: the seat now names the device
-  // that took it, so a swallowed press fails here instead of corrupting the
-  // next gesture.
-  await expect(
-    page.locator('main').getByRole('button', { name: `Change the main device, currently ${to}` }),
-  ).toBeVisible();
+  await expect(hub(page)).toHaveAttribute('aria-label', new RegExp(to));
 }

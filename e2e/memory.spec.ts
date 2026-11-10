@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { appRow, callsFor, changePrimary, hub, openApp } from './fixtures';
+import { appRow, callsFor, changePrimary, openApp, applyPlan } from './fixtures';
 
 /**
  * The route record, end to end: what "auto-remember" writes when a landing
@@ -43,7 +43,7 @@ test('a landing with auto-remember on writes the record, and the record can be c
   // and the devices it went to.
   await appRow(page, 'music.exe').click();
   await changePrimary(page, 'Speakers', 'TV');
-  await hub(page).click();
+  await applyPlan(page);
 
   await openRememberedSection(page);
   const forget = page.getByRole('button', { name: 'Clear the route remembered for music.exe' });
@@ -64,7 +64,7 @@ test('a landing with auto-remember off writes no record', async ({ page }) => {
 
   await appRow(page, 'music.exe').click();
   await changePrimary(page, 'Speakers', 'TV');
-  await hub(page).click();
+  await applyPlan(page);
 
   await openRememberedSection(page);
   await expect(

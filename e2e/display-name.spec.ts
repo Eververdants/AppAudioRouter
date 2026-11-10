@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { appRow, callsFor, changePrimary, emit, hub, openApp, setSessions } from './fixtures';
+import {
+  appRow,
+  callsFor,
+  changePrimary,
+  emit,
+  hub,
+  openApp,
+  setSessions,
+  applyPlan,
+} from './fixtures';
 
 /**
  * The display layer a person reads: the window's name leads, the executable
@@ -30,7 +39,7 @@ test.describe('display names', () => {
     // window title ever reached that argument, the route would survive the next
     // tab switch exactly as long as the title did.
     await changePrimary(page, 'Speakers', 'TV');
-    await hub(page).click();
+    await applyPlan(page);
     const applied = await callsFor(page, 'apply_route');
     expect(applied).toHaveLength(1);
     expect(applied[0]?.args).toMatchObject({ pid: 1001, exeName: 'music.exe' });
@@ -82,7 +91,7 @@ test.describe('display names', () => {
     // wrote a line at all would pass it too, so the test asks for the line the
     // action earned before it counts the line the retitle did not.
     await changePrimary(page, 'Speakers', 'TV');
-    await hub(page).click();
+    await applyPlan(page);
     await page.locator('[data-view="activity"]').click();
     await expect(page.getByText('Routed music.exe to TV')).toBeVisible();
     await expect(page.getByText('Session list changed')).toHaveCount(0);
