@@ -52,20 +52,19 @@ const config: Config = {
         },
       },
       /* Corner radii, in steps of "how far from the window edge is this".
-         Nested surfaces take the next step down. The ladder is generous — the
-         interface is built on large, continuous-curvature corners — while
-         anything that floats is a capsule (`rounded-full`) or a true circle,
-         so the rectangular steps below are only for planes that sit still.
-         The ladder is the whole radius story: window 28 / panel 24 / card 20 /
-         ctl 12 / seg 10, then full. No component invents its own step, and no
-         bare `rounded` (4 px) survives — a control is either on the ladder or
-         round. */
+         The ladder is deliberately short and tight: this interface is a milled
+         panel, not a stack of cards, so a plane squares off as it gets smaller.
+         window 10 / panel 8 / card 6 / ctl 5 / seg 4, then full. Anything that
+         floats is a capsule (`rounded-full`) or a true circle, so the
+         rectangular steps below are only for planes that sit still.
+         No component invents its own step, and no bare `rounded` (4 px)
+         survives — a control is either on the ladder or round. */
       borderRadius: {
-        window: '28px',
-        panel: '24px',
-        card: '20px',
-        ctl: '12px',
-        seg: '10px',
+        window: '10px',
+        panel: '8px',
+        card: '6px',
+        ctl: '5px',
+        seg: '4px',
       },
       fontFamily: {
         sans: [

@@ -18,125 +18,118 @@
    the first paint already carries the right colours. Keep both copies in sync
    when adjusting the palette. */
 :root {
-  /* The window's own plane: what everything floats over. A cool paper, a step
+  /* The window's own plane: what everything floats over. A warm paper, a step
      below every surface that sits on it, so a white panel reads as raised. */
-  --bg-primary: #f4f5f6;
-  --bg-tertiary: #ebecee;
-  --text-primary: #17191b;
-  --text-secondary: #3c4145;
+  --bg-primary: #eae8e3;
+  --bg-tertiary: #e2dfd9;
+  --text-primary: #1c1b18;
+  --text-secondary: #4e4a44;
   /* Every figure a person reads sits on white, on the sunken panel or on the
-     window's own plane. #666c71 clears all three at 11px (5.3 / 4.6 / 4.9
+     window's own plane. #5f5b54 clears all three at 11px (5.4 / 4.7 / 5.0
      against AA's 4.5). */
-  --text-muted: #666c71;
-  /* The readable accent. #0891b2 was a graphics colour — 3.68:1 as text on
-     white, and the same as white text on top of it — so anything with words in
-     it (the undo button, the wizard's primary button, the apply capsule, the
-     settings rail's chosen row) was below AA. The fill and the words share one
-     deeper cyan: 5.36:1 both ways. */
-  --accent: #0e7490;
-  --accent-hover: #155e75;
-  --accent-muted: rgba(14, 116, 144, 0.12);
-  --success: #047857;
-  --error: #dc2626;
+  --text-muted: #5f5b54;
+  /* The readable accent — burnt orange, the one signal colour in the window.
+     #a4551a is 5.1:1 as text on white and the same as white on top of it, so
+     anything with words in it clears AA both ways. */
+  --accent: #a4551a;
+  --accent-hover: #8a4614;
+  --accent-muted: rgba(164, 85, 26, 0.12);
+  --success: #4a6b3a;
+  --error: #b3402c;
   /* A reading that is off but not a failure (a stage that degraded, a device
      gone quiet). Its own token, not a role colour: amber is reserved for the
      feed role, and this is a state, not a role. */
-  --warning: #c2410c;
+  --warning: #9a5c12;
 
   --surface: #ffffff;
-  --surface-sunken: #eceef0;
+  --surface-sunken: #d7d3cb;
   --surface-raised: #ffffff;
-  --surface-hover: rgba(15, 18, 20, 0.045);
-  --hairline-strong: #c9cdd2;
+  --surface-hover: rgba(28, 27, 24, 0.05);
+  --hairline-strong: #c6c2ba;
   /* Text on top of the accent fill. */
-  --accent-ink: #ffffff;
+  --accent-ink: #fff8f2;
 
   /* The three roles a device can be in, painted on the stage. One colour paints
      the role word and the number badge, nothing else. `primary` is the accent
-     because it is the same fact accent already marks — the deeper of the two,
-     since a role word is text and has to clear AA on white (5.36:1); `mirror`
-     is its neighbour hue rather than a second accent, since both describe a
-     route that is live; `idle` is the slate of hardware no route touches, and
-     it gets no spoke at all. There is no violet in either palette, and there is
-     no fourth colour for "picked but not applied": that difference belongs to
-     the sentence in the dock, not to the ring. */
-  --type-primary: #0e7490;
-  --type-mirror: #0f766e;
-  --type-idle: #93a3a8;
-  /* A program's input as a route target: amber, so "sound flowing into another
+     because it is the same fact accent already marks; `mirror` is a sand one
+     step off it, since both describe a route that is live; `idle` is the slate
+     of hardware no route touches. There is no violet in either palette. */
+  --type-primary: #a4551a;
+  --type-mirror: #8a7346;
+  --type-idle: #8e8a81;
+  /* A program's input as a route target: green, so "sound flowing into another
      program" reads as its own kind of wire at a glance. */
-  --type-feed: #b45309;
+  --type-feed: #4a6b3a;
 
   /* RGB channel mirrors for the colours Tailwind combines with opacity
      modifiers (`bg-accent/15`, `hover:bg-error/10`, …). Tailwind can't apply
      alpha to a plain var() colour, so those tokens are declared as
      `rgb(var(--x-rgb) / <alpha-value>)` in tailwind.config.ts. Keep the
      channels in sync with the hex/rgba values above. */
-  --accent-rgb: 14 116 144;
-  --error-rgb: 220 38 38;
-  --warning-rgb: 194 65 12;
-  --bg-tertiary-rgb: 235 236 238;
-  --text-muted-rgb: 102 108 113;
-  --hairline-rgb: 217 220 224;
+  --accent-rgb: 164 85 26;
+  --error-rgb: 179 64 44;
+  --warning-rgb: 154 92 18;
+  --bg-tertiary-rgb: 226 223 217;
+  --text-muted-rgb: 95 91 84;
+  --hairline-rgb: 198 194 186;
   --surface-rgb: 255 255 255;
-  --type-primary-rgb: 14 116 144;
-  --type-mirror-rgb: 15 118 110;
-  --type-idle-rgb: 147 163 168;
-  --type-feed-rgb: 180 83 9;
+  --type-primary-rgb: 164 85 26;
+  --type-mirror-rgb: 138 115 70;
+  --type-idle-rgb: 142 138 129;
+  --type-feed-rgb: 74 107 58;
 
-  /* Geometry mirror — the only non-colour token here, and it is here because
-     the board's sizes have exactly one source: `lib/stage.ts`. A pin is drawn
-     by CSS but *located* by the ports in stage.ts (`PIN_D`), and the wire that
-     meets it is computed from that same number, so the two halves must never
-     hold separate literals: a pin one pixel off its wire reads as a bug in the
-     routing, not in the stylesheet. `stage.test.ts` asserts this value against
-     `PIN_D`, so changing one without the other fails a test. */
-  --pin-d: 11px;
+  /* The groove that separates two rows of a machined panel: a dark cut with a
+     lit lower lip, so the line reads as depth rather than as a hairline. */
+  --groove: rgba(28, 27, 24, 0.11);
+  --groove-hi: rgba(255, 255, 255, 0.75);
 }
 
 .dark {
-  /* The workspace: one near-neutral plane a step below every surface. The
-     mint accent does the hue work — a tinted ground made every panel fight
-     the background for it; on neutral black the panels separate by value, and
-     colour means signal again. */
-  --bg-primary: #0a0b0d;
-  --bg-tertiary: #131518;
-  --text-primary: #ececee;
-  --text-secondary: #a6abb1;
-  --text-muted: #7d838a;
-  --accent: #96f0e3;
-  --accent-hover: #b6f7ee;
-  --accent-muted: rgba(150, 240, 227, 0.14);
-  --success: #6ee7b7;
-  --error: #f2777a;
-  /* Off but not a failure; its own token, not the feed role's amber. */
-  --warning: #e8a33d;
+  /* A graphite panel, not a black void: the window is the machine's own face
+     and every plane on it is a few percent lighter, separated by a groove
+     rather than by a hairline. The one signal colour does the hue work — on a
+     neutral ground, colour means signal again. */
+  --bg-primary: #16171a;
+  --bg-tertiary: #1f2126;
+  --text-primary: #e6e7e9;
+  --text-secondary: #a2a5aa;
+  --text-muted: #7c8086;
+  --accent: #ff7a2f;
+  --accent-hover: #ff9155;
+  --accent-muted: rgba(255, 122, 47, 0.14);
+  --success: #8fbf6a;
+  --error: #e5715f;
+  /* Off but not a failure; its own token, not the feed role's green. */
+  --warning: #ffb168;
 
-  --surface: #121316;
-  --surface-sunken: #070809;
-  --surface-raised: #16181b;
-  --surface-hover: rgba(255, 255, 255, 0.06);
-  --hairline-strong: #33363b;
-  --accent-ink: #06231f;
+  --surface: #1c1d21;
+  --surface-sunken: #101113;
+  --surface-raised: #23252b;
+  --surface-hover: rgba(255, 255, 255, 0.05);
+  --hairline-strong: #3b3e44;
+  --accent-ink: #1a0d04;
 
-  /* One hue family for the roles: the seat is the accent, a mirror is the same
-     mint one step down, and an input is the only amber in the window. */
-  --type-primary: #96f0e3;
-  --type-mirror: #5fd6c6;
-  --type-idle: #5c7175;
-  --type-feed: #e3c07a;
+  /* One hue family for the roles: the seat is the accent, a mirror is a warm
+     sand one step off it, and an input is the only green in the window. */
+  --type-primary: #ff7a2f;
+  --type-mirror: #c9a06a;
+  --type-idle: #5f6368;
+  --type-feed: #8fbf6a;
 
-  --accent-rgb: 150 240 227;
-  --error-rgb: 242 119 122;
-  --warning-rgb: 232 163 61;
-  --bg-tertiary-rgb: 19 21 24;
-  --text-muted-rgb: 125 131 138;
-  --hairline-rgb: 38 40 44;
-  --surface-rgb: 18 19 22;
-  --type-primary-rgb: 150 240 227;
-  --type-mirror-rgb: 95 214 198;
-  --type-idle-rgb: 92 113 117;
-  --type-feed-rgb: 227 192 122;
+  --accent-rgb: 255 122 47;
+  --error-rgb: 229 113 95;
+  --warning-rgb: 255 177 104;
+  --bg-tertiary-rgb: 31 33 38;
+  --text-muted-rgb: 124 128 134;
+  --hairline-rgb: 43 45 50;
+  --surface-rgb: 28 29 33;
+  --type-primary-rgb: 255 122 47;
+  --type-mirror-rgb: 201 160 106;
+  --type-idle-rgb: 95 99 104;
+  --type-feed-rgb: 143 191 106;
+
+  --groove: rgba(0, 0, 0, 0.34);
+  --groove-hi: rgba(255, 255, 255, 0.035);
 }
 
 * {
@@ -256,81 +249,6 @@ input[type='number']::-webkit-inner-spin-button {
 }
 
 @layer components {
-  /* The board's card furniture: pin stubs, the number badge, and the wire.
-     Sizes and positions come from lib/stage.ts; only the paint lives here. */
-
-  /* A pin: the stub a wire plugs into. Centred on the edge it belongs to, so
-     the wire that meets it ends exactly at that edge — which is what the ports
-     in lib/stage.ts answer with, to the half pixel. Its size is `--pin-d`
-     (= `PIN_D`) and its offset is half of that, taken from the same token: no
-     number in this block is allowed to be its own copy of the geometry. */
-  .pin {
-    position: absolute;
-    width: var(--pin-d);
-    height: var(--pin-d);
-    border-radius: 4px;
-    background: rgb(var(--text-muted-rgb) / 0.85);
-    border: 1px solid var(--bg-primary);
-  }
-  .pin-in {
-    left: calc(var(--pin-d) / -2);
-    top: 50%;
-    transform: translateY(-50%);
-  }
-  .pin-out {
-    right: calc(var(--pin-d) / -2);
-    top: 50%;
-    transform: translateY(-50%);
-  }
-  /* The feed's pin wears the feed colour: on a card with both kinds of
-     destination, the amber stub says which side takes another program's input. */
-  .pin-amber {
-    background: var(--type-feed);
-  }
-
-  /* The route-order badge (01, 02, …). 01 is always the endpoint Windows plays
-     itself; the numbering runs straight down the destination column. It leads
-     its row rather than sitting on a corner: a row inside a grouped panel has
-     no corner of its own to clip a badge to. */
-  .no {
-    flex: none;
-    min-width: 22px;
-    height: 20px;
-    padding: 0 4px;
-    border-radius: 6px;
-    background: var(--bg-tertiary);
-    border: 1px solid var(--hairline-strong);
-    color: var(--text-secondary);
-    font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
-    font-variant-numeric: tabular-nums;
-    /* 11px, like every other figure in the app: a route order is a number
-       somebody reads, and 9.5px is not a size to read one at. */
-    font-size: 11px;
-    display: grid;
-    place-items: center;
-  }
-
-  /* The wire. One grey line per route — the role colour lives on the cards
-     (badge, role word), never on the wire, so a fan of routes reads as
-     plumbing. The serpentine from `nodePath` carries the shape; the round
-     caps keep its ends (and every flowing dash) rounded instead of sheared.
-     Lit (hovered) it darkens and thickens; flowing it takes the same dash the
-     spokes wore, gated by `useLiveness` upstream. */
-  .nwire {
-    fill: none;
-    stroke: var(--text-muted);
-    stroke-width: 2;
-    stroke-linecap: round;
-    opacity: 0.55;
-    transition:
-      opacity 0.15s ease,
-      stroke-width 0.15s ease;
-  }
-  .nwire.lit {
-    opacity: 1;
-    stroke-width: 2.75;
-  }
-
   /* The concentric indicator — the mark this interface is made of.
      Two circles sharing a centre and nothing in the space between them: an
      outer ring that says what the thing *is*, and a core that says whether it
@@ -411,54 +329,7 @@ input[type='number']::-webkit-inner-spin-button {
   }
 }
 
-/* The flow on a wire that carries sound: the one place this interface moves of
-   its own accord, and it moves because something is playing, not as decoration.
-   A keyframe rather than Motion so a standing loop costs no JavaScript per
-   frame — but it is *not* compositor work either: `stroke-dashoffset` is not
-   a compositable property, so every frame repaints this strip of SVG on the
-   main thread. The strip is thin and short, which is what keeps that cheap,
-   and `useLiveness` decides whether the element exists at all, so a resting
-   stage (window hidden, focus elsewhere, reduced motion, program silent)
-   paints nothing. One period is one dash: 12 px at 24 px a second, slow
-   enough to read as current. The media query is a second fence behind the
-   hook, not the only one. */
-@keyframes stage-flow {
-  to {
-    stroke-dashoffset: -12;
-  }
-}
-
-.stage-flow {
-  stroke-dasharray: 3 9;
-  animation: stage-flow 0.5s linear infinite;
-}
-
-/* The draw-in on a wire that has just been proposed: the line runs itself out
-   of the hub's pin towards the row it points at, once, when the destination
-   joins the plan. A keyframe rather than Motion because framer-motion's own
-   pathLength writes stroke-dasharray inline, and an inline dash pattern would
-   permanently override this class's the moment the wire starts flowing — the
-   proposal carries `pathLength="1"` (normalizing every dash number to the
-   path's own length) plus this class, and when the route lands, the attribute
-   and the class both leave and `stage-flow` takes over untouched. The fill
-   keeps the finished wire at offset 0: a fully drawn line. */
-@keyframes stage-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-.stage-draw {
-  stroke-dasharray: 1 1;
-  animation: stage-draw 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .stage-flow,
-  .stage-draw,
   .con-ring-live::before {
     animation: none;
   }
@@ -472,22 +343,36 @@ input[type='number']::-webkit-inner-spin-button {
   mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent);
 }
 
-/* ── The rail ────────────────────────────────────────────────────────────────
-   The window's one navigation column: it rides the window's own plane and
-   separates from the work area with a single hairline — no wash, no blur.
-   Both themes get the same construction out of the same tokens. */
-.aar-rail {
-  border-right: 1px solid rgb(var(--hairline-rgb));
-}
-
-/* ── Glass ──────────────────────────────────────────────────────────────────
+/* ── Panel ──────────────────────────────────────────────────────────────────
    The shell material, written down once so nobody tunes it by feel again:
-   a solid panel on `--surface` with a 1px `--hairline-strong` outline, one
-   definition for both themes. The frosted milk (backdrop-filter, breathing
-   sheen, frost grain) was retired with the aurora shell — surfaces occlude
-   instead of refracting, and the GPU keeps the difference. */
+   a solid plane on `--surface` with a 1px `--hairline-strong` outline, one
+   definition for both themes. Surfaces occlude instead of refracting, and the
+   corners are tight — this is a faceplate, not a card. */
 .aar-glass {
-  border-radius: 20px;
+  border-radius: 6px;
   border: 1px solid var(--hairline-strong);
   background: var(--surface);
+}
+
+/* One row of the panel, cut from the plane under it. */
+.groove-b {
+  border-bottom: 1px solid var(--groove);
+  box-shadow: 0 1px 0 var(--groove-hi);
+}
+
+/* The same cut, turned ninety degrees: the boundary between the one column and
+   the table. */
+.groove-r {
+  border-right: 1px solid var(--groove);
+  box-shadow: 1px 0 0 var(--groove-hi);
+}
+
+/* The band behind a group heading. Written as two declarations rather than a
+   token the utility layer has to resolve: on paper it is a tint, on graphite
+   it is a shadow, and the two are not the same colour at different alphas. */
+.head-wash {
+  background: rgba(28, 27, 24, 0.055);
+}
+.dark .head-wash {
+  background: rgba(0, 0, 0, 0.2);
 }
