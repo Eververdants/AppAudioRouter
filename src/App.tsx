@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { NodeStage } from '@/components/NodeStage';
+import { OutputTable } from '@/components/OutputTable';
 import { LogPanel } from '@/components/LogPanel';
 import { ProgramRail } from '@/components/ProgramRail';
 import { RoutedCapsule } from '@/components/RoutedCapsule';
@@ -23,7 +23,6 @@ import type {
 } from '@/lib/types';
 import { FADE, MAIN_THREAD_TRANSFORM, SPRING_GLIDE } from '@/lib/motion';
 import { isSilentLaunch, setTrayLabels } from '@/lib/invoke';
-import { Sidebar } from '@/components/shell/Sidebar';
 import { DiagnosticsPage } from '@/components/DiagnosticsPage';
 import { BriefingPage } from '@/components/BriefingPage';
 import { revealMainWindow } from '@/lib/window';
@@ -305,55 +304,46 @@ export default function App() {
           <StartupWizard />
         </motion.div>
       ) : (
-        <>
-          <Sidebar
-            view={view}
-            onChange={setView}
-            unreadErrors={unreadErrors}
-            version={__APP_VERSION__}
-          />
+        <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
+          <TitleBar view={view} onChange={setView} unreadErrors={unreadErrors} />
 
-          <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
-            <TitleBar />
-
-            {/* Entrance only: the outgoing surface unmounts at once, which keeps
+          {/* Entrance only: the outgoing surface unmounts at once, which keeps
                 a fast switch from stacking two layouts on the same frame. */}
-            <motion.main
-              key={view}
-              initial={{ opacity: 0, y: 7 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={SPRING_GLIDE}
-              transformTemplate={MAIN_THREAD_TRANSFORM}
-              className="relative flex min-h-0 flex-1 flex-col"
-            >
-              {view === 'settings' ? (
-                <div className="min-h-0 flex-1 overflow-auto">
-                  <SettingsPage onBack={() => setView(backTo.current)} />
-                </div>
-              ) : view === 'diagnostics' ? (
-                <DiagnosticsPage />
-              ) : view === 'status' ? (
-                <div className="min-h-0 flex-1 overflow-auto">
-                  <BriefingPage />
-                </div>
-              ) : view === 'activity' ? (
-                <div className="min-h-0 flex-1 overflow-hidden">
-                  <LogPanel />
-                </div>
-              ) : (
-                <div className="flex min-h-0 flex-1">
-                  <aside data-rail className="w-[236px] flex-none border-r border-line">
-                    <ProgramRail />
-                  </aside>
-                  <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-                    <NodeStage />
-                    <RoutedCapsule />
-                  </main>
-                </div>
-              )}
-            </motion.main>
-          </div>
-        </>
+          <motion.main
+            key={view}
+            initial={{ opacity: 0, y: 7 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={SPRING_GLIDE}
+            transformTemplate={MAIN_THREAD_TRANSFORM}
+            className="relative flex min-h-0 flex-1 flex-col"
+          >
+            {view === 'settings' ? (
+              <div className="min-h-0 flex-1 overflow-auto">
+                <SettingsPage onBack={() => setView(backTo.current)} />
+              </div>
+            ) : view === 'diagnostics' ? (
+              <DiagnosticsPage />
+            ) : view === 'status' ? (
+              <div className="min-h-0 flex-1 overflow-auto">
+                <BriefingPage />
+              </div>
+            ) : view === 'activity' ? (
+              <div className="min-h-0 flex-1 overflow-hidden">
+                <LogPanel />
+              </div>
+            ) : (
+              <div className="flex min-h-0 flex-1">
+                <aside data-rail className="groove-r w-[304px] flex-none">
+                  <ProgramRail />
+                </aside>
+                <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+                  <OutputTable />
+                  <RoutedCapsule />
+                </main>
+              </div>
+            )}
+          </motion.main>
+        </div>
       )}
 
       {/* Last children, so they cover every surface: the standing offer to undo

@@ -1,6 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { BOARD_W, GROUP_X } from '@/lib/stage';
 import { MAIN_THREAD_TRANSFORM } from '@/lib/motion';
 import type { AudioDevice, AudioSession } from '@/lib/types';
 import { PICKER_ITEM_VARIANTS, PICKER_VARIANTS } from './shared';
@@ -82,6 +81,7 @@ export function AddDestinationPicker({
   appendFeedTarget,
   addPickerTop,
   addPickerCap,
+  left,
 }: {
   pickerOpen: boolean;
   addMenuRef: RefObject<HTMLDivElement | null>;
@@ -108,6 +108,9 @@ export function AddDestinationPicker({
   appendFeedTarget: (targetPid: number) => void;
   addPickerTop: number;
   addPickerCap: number;
+  /** Horizontal anchor, in the panel's own coordinates. The table passes the
+   *  column the menu should open over; 24 keeps a bare call inside the panel. */
+  left?: number;
 }) {
   const { t } = useTranslation();
   return (
@@ -127,7 +130,7 @@ export function AddDestinationPicker({
           onKeyDown={walkPickerMenu}
           className="cc absolute z-30 w-[230px] overflow-hidden rounded-card border border-line-strong bg-surface p-1.5"
           style={{
-            left: Math.min(GROUP_X - 40, BOARD_W - 250),
+            left: left ?? 24,
             top: addPickerTop,
             maxHeight: addPickerCap,
           }}
@@ -262,100 +265,5 @@ export function AddDestinationPicker({
         </motion.div>
       )}
     </AnimatePresence>
-  );
-}
-
-/**
- * The change-primary picker, anchored to the primary panel's title row: the
- * same two-beat focus contract as the add picker, answering the other question.
- */
-export function ChangePrimaryPicker({
-  primaryPickerOpen,
-  primaryMenuRef,
-  closePicker,
-  pickableDevices,
-  primaryDeviceId,
-  devicePickerEmpty,
-  setPrimaryDevice,
-  primaryPickerTop,
-  primaryPickerCap,
-}: {
-  primaryPickerOpen: boolean;
-  primaryMenuRef: RefObject<HTMLDivElement | null>;
-  closePicker: (toTrigger: boolean) => void;
-  pickableDevices: AudioDevice[];
-  primaryDeviceId: string | undefined;
-  devicePickerEmpty: string;
-  setPrimaryDevice: (deviceId: string) => void;
-  primaryPickerTop: number;
-  primaryPickerCap: number;
-}) {
-  const { t } = useTranslation();
-  return (
-    <>
-      {/* The change-primary picker: the way to hand the primary seat to
-              another device without touching the copies. Every row is
-              selectable — a device already carrying a delay compensation may
-              take the seat too (the values are the copies' alignment figures,
-              not a gate on who sits first); recalibrating after the move is
-              the wizard's job. */}
-      <AnimatePresence>
-        {primaryPickerOpen && (
-          <motion.div
-            key="primary-picker"
-            ref={primaryMenuRef}
-            role="menu"
-            data-owns-picker
-            aria-label={t('stage.changePrimary')}
-            initial="closed"
-            animate="open"
-            exit="closed"
-            variants={PICKER_VARIANTS}
-            transformTemplate={MAIN_THREAD_TRANSFORM}
-            onKeyDown={walkPickerMenu}
-            className="cc absolute z-30 w-[230px] overflow-hidden rounded-card border border-line-strong bg-surface p-1.5"
-            style={{
-              left: Math.min(GROUP_X - 40, BOARD_W - 250),
-              top: primaryPickerTop,
-              maxHeight: primaryPickerCap,
-            }}
-          >
-            <div className="overflow-y-auto" style={{ maxHeight: primaryPickerCap - 14 }}>
-              <PickerSection label={t('stage.pickPrimary')} section="primary">
-                {pickableDevices.length === 0 && <PickerEmpty text={devicePickerEmpty} />}
-                {pickableDevices.map((d) => {
-                  const picked = d.id === primaryDeviceId;
-                  return (
-                    <motion.button
-                      key={d.id}
-                      type="button"
-                      role="menuitem"
-                      variants={PICKER_ITEM_VARIANTS}
-                      transformTemplate={MAIN_THREAD_TRANSFORM}
-                      aria-current={picked ? 'true' : undefined}
-                      onClick={() => {
-                        setPrimaryDevice(d.id);
-                        closePicker(true);
-                      }}
-                      className="pressable flex w-full items-center gap-2 rounded-seg px-2.5 py-1.5 text-left text-[12px] text-text-secondary outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:bg-surface-hover focus-visible:text-text-primary"
-                    >
-                      <span
-                        className={`flex h-3 w-3 flex-none items-center justify-center text-xs ${
-                          picked ? 'text-accent' : 'text-transparent'
-                        }`}
-                        aria-hidden="true"
-                      >
-                        ✓
-                      </span>
-                      <DeviceNameWithCaps device={d} />
-                    </motion.button>
-                  );
-                })}
-              </PickerSection>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </>
   );
 }

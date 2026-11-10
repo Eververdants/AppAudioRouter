@@ -9,7 +9,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { useLiveness } from '@/hooks/useLiveness';
 import { useProgramRoutes } from '@/hooks/useProgramRoutes';
 import { FADE, MAIN_THREAD_TRANSFORM, SPRING_GLIDE, SPRING_TAP } from '@/lib/motion';
-import { programOwners } from '@/lib/routes';
+import { heardDevices, programOwners } from '@/lib/routes';
 import { useRouterStore } from '@/stores/routerStore';
 
 /**
@@ -106,9 +106,33 @@ export function ProgramRail() {
   }, [devices]);
 
   const playsThrough = (pid: number): string | null => {
-    const id = routesByPid[pid]?.[0] ?? defaultDeviceId;
-    if (id === undefined || id === null) return null;
+    // The route only: this line is drawn as a route's own answer (`targets`
+    // is non-empty), and the default endpoint is not one — an unrouted
+    // programme's real output is `heardAway`'s business below.
+    const id = routesByPid[pid]?.[0];
+    if (id === undefined) return null;
     return nameById.get(id) ?? null;
+  };
+
+  /**
+   * The device an **unrouted** programme is really playing through, when it is
+   * not the system default.
+   *
+   * The list used to imply that every unrouted programme plays on the default —
+   * true on a machine with one sound card, false on a machine with several: a
+   * program with its own device menu (a game, a recorder) picks an endpoint
+   * without ever touching the per-app assignment. The row says so, because the
+   * alternative is a row that quietly disagrees with the volume mixer and with
+   * what the user hears.
+   *
+   * Only the surprising case is written: a programme heard on the default adds
+   * nothing to a column that already says it everywhere. `null` is "nothing to
+   * say" — on the default, or no session to ask.
+   */
+  const heardAway = (pid: number): string | null => {
+    if (defaultDeviceId === null) return null;
+    const away = heardDevices(sessions, devices, pid).find((id) => id !== defaultDeviceId);
+    return away === undefined ? null : (nameById.get(away) ?? null);
   };
 
   return (
@@ -339,6 +363,7 @@ export function ProgramRail() {
                 session={session}
                 targets={routesByPid[session.pid] ?? NO_TARGETS}
                 through={playsThrough(session.pid)}
+                direct={heardAway(session.pid)}
                 isSelected={isSelected}
                 isSubject={selectedPids[0] === session.pid}
                 // The route is the program's, held under whichever process it
@@ -371,6 +396,7 @@ const RailRow = memo(function RailRow({
   session,
   targets,
   through,
+  direct,
   isSelected,
   isSubject,
   stopOwner,
@@ -379,6 +405,8 @@ const RailRow = memo(function RailRow({
   session: AudioSession;
   targets: string[];
   through: string | null;
+  /** Where an unrouted programme really plays, when it is not the default. */
+  direct: string | null;
   isSelected: boolean;
   isSubject: boolean;
   stopOwner: number;
@@ -431,7 +459,7 @@ const RailRow = memo(function RailRow({
         // slide buried under the moving pane, which reads as the
         // icon flickering. Under them the pane slips beneath instead.
         isSubject ? 'z-0' : 'z-10'
-      } mb-1 flex items-center rounded-ctl px-2 py-2 transition-colors ${
+      } groove-b mb-0.5 flex min-h-[62px] items-center rounded-ctl px-2.5 transition-colors ${
         isSelected ? '' : 'hover:bg-surface-hover'
       }`}
     >
@@ -449,9 +477,9 @@ const RailRow = memo(function RailRow({
           layoutId="rail-selection"
           transition={SPRING_GLIDE}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-ctl bg-surface"
+          className="pointer-events-none absolute inset-0 rounded-ctl bg-surface-raised"
         >
-          <span className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-accent" />
+          <span className="absolute inset-y-0 left-0 w-[2px] bg-accent shadow-[0_0_10px_rgba(255,122,47,0.4)]" />
         </motion.span>
       ) : joined ? (
         <span
@@ -486,14 +514,14 @@ const RailRow = memo(function RailRow({
             whether the pixels have arrived or not. */}
           <ProcessIcon exeName={session.exe_name} name={name} size={16} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium text-text-primary">{name}</span>
+            <span className="block truncate text-[13px] font-medium text-text-primary">{name}</span>
             {/* One identity, and where the sound goes once there is somewhere to
               say. Two segments at most: the row is 236px wide and a line that
               carries three facts truncates the last one — which used to be the
               destination and is now the PID. Whatever falls off the end is in
               the tooltip, so nothing is lost, only ordered. */}
             <span
-              title={`${session.exe_name} · ${t('rail.pid', { pid: session.pid })}${through !== null && targets.length > 0 ? ` → ${through}` : ''}`}
+              title={`${session.exe_name} · ${t('rail.pid', { pid: session.pid })}${targets.length > 0 && through !== null ? ` → ${through}` : direct !== null ? ` → ${direct}` : ''}`}
               className="block truncate font-mono text-xs tabular-nums text-text-muted"
             >
               {through !== null && targets.length > 0 ? (
@@ -509,6 +537,17 @@ const RailRow = memo(function RailRow({
                 </>
               ) : (
                 <>
+                  {/* An unrouted programme heard somewhere other than the
+                      default says where — the row's one surprising fact, and
+                      the one the volume mixer would agree with. */}
+                  {direct !== null && (
+                    <>
+                      <span className="font-sans">{direct}</span>
+                      <span aria-hidden="true" className="opacity-50">
+                        {' · '}
+                      </span>
+                    </>
+                  )}
                   {exeDiffers && (
                     <>
                       {session.exe_name}

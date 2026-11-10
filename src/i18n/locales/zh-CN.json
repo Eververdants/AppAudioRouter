@@ -292,8 +292,8 @@
   "briefingPage": {
     "defaultFallback": "系统默认设备",
     "deviceGone": "一台已经离开的设备",
-    "defaultHint": "没有改道的程序，声音都跟着它走",
-    "following": "{{n}} 个程序跟随",
+    "defaultHint": "没有自己路由的程序，通常从这里出声",
+    "following": "其余 {{n}} 个",
     "empty": "还没有任何程序被改道",
     "emptyHint": "所有声音都跟着系统默认设备「{{device}}」走。",
     "emptyNoDevice": "所有声音都跟着系统默认设备走。",
@@ -303,6 +303,7 @@
     "rolePrimary": "主输出",
     "roleCopy": "副本",
     "roleFeed": "输入",
+    "roleDirect": "直放",
     "roleFeedHeld": "已断开",
     "roleFeedNoCarrier": "未接通",
     "quiet": "未在播放",
@@ -456,5 +457,20 @@
       "feed": "送入",
       "output": "输出"
     }
+  },
+  "table": {
+    "assigned": "已分配",
+    "available": "可用输出",
+    "sendInto": "送入程序",
+    "addOutput": "添加输出",
+    "sourceGain": "源增益",
+    "systemPlayback": "系统直放",
+    "output": "输出",
+    "level": "电平",
+    "delay": "延迟",
+    "share": "份额",
+    "empty": "Windows 没有报告任何输出设备",
+    "pickProgram": "在左侧选一个程序",
+    "programVolume": "程序音量"
   }
 }

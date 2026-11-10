@@ -292,8 +292,8 @@
   "briefingPage": {
     "defaultFallback": "System default device",
     "deviceGone": "a device that has left",
-    "defaultHint": "Programs that are not redirected follow it",
-    "following": "{{n}} following",
+    "defaultHint": "Programs with no route of their own usually play here",
+    "following": "{{n}} others",
     "empty": "Nothing is redirected yet",
     "emptyHint": "Every sound follows the system default device, {{device}}.",
     "emptyNoDevice": "Every sound follows the system default device.",
@@ -303,6 +303,7 @@
     "rolePrimary": "Main",
     "roleCopy": "Copy",
     "roleFeed": "Input",
+    "roleDirect": "Direct",
     "roleFeedHeld": "Broken",
     "roleFeedNoCarrier": "No carrier",
     "quiet": "Silent",
@@ -456,5 +457,20 @@
       "feed": "Feeds",
       "output": "Output"
     }
+  },
+  "table": {
+    "assigned": "ASSIGNED",
+    "available": "AVAILABLE",
+    "sendInto": "SEND INTO",
+    "addOutput": "Add output",
+    "sourceGain": "SOURCE GAIN",
+    "systemPlayback": "SYSTEM PLAYBACK",
+    "output": "OUTPUT",
+    "level": "LEVEL",
+    "delay": "DELAY",
+    "share": "SHARE",
+    "empty": "Windows reports no output devices",
+    "pickProgram": "Pick a programme on the left",
+    "programVolume": "Program volume"
   }
 }
