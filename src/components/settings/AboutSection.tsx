@@ -23,15 +23,20 @@ export function AboutSection({ language }: { language: 'zh-CN' | 'en' }) {
       setProfileBusy(true);
       setProfileNote(null);
       try {
-        setProfileNote(await task());
-        addLog(profileNote ?? '');
+        // Held in a local, not read back from state: `profileNote` here is still
+        // the previous run's note — the `setProfileNote(null)` above has not been
+        // rendered back into this closure, and the record would carry that stale
+        // path (or an empty line, on the first press) instead of this one's.
+        const note = await task();
+        setProfileNote(note);
+        addLog(note);
       } catch (e) {
         raiseError(t('settings.profileFailed'), { detail: String(e) });
       } finally {
         setProfileBusy(false);
       }
     },
-    [addLog, profileNote, raiseError, t],
+    [addLog, raiseError, t],
   );
 
   return (
