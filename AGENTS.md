@@ -111,7 +111,7 @@ AppAudioRouter/
 │   │   ├── settings/               # 设置页的六个分区、Rail、Row/Block/DelayRow/RememberedChip 与 hooks/
 │   │   ├── calibration/            # 校准向导的两屏、useCalibrationRun、useDialogKeys 与常量
 │   ├── hooks/                # useTheme / useLanguage / useDelayValue / useLiveness（声流闸门）/ useBackendEvent /
-│   │                         #   useProgramRoutes（把程序的账摊到它名下所有进程）/ useElementHeight（井的唯一高度）
+│   │                         #   useProgramRoutes（把程序的账摊到它名下所有进程）
 │   ├── stores/               # Zustand store：routerStore.ts 只剩 create 与两个订阅 + router/：
 │   │                         #   types/（按域的 State+Actions 切片）/ pure/（无状态助手）/ slices/（动作工厂）/
 │   │                         #   gates.ts（模块级并发闸门，每个只声明一次）/ initial.ts / liveness.ts
