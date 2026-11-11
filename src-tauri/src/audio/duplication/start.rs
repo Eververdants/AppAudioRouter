@@ -397,6 +397,25 @@ impl DuplicationManager {
         }
         drop(claim);
 
+        // The claim's own check is not the last word: a stop that stopped
+        // waiting for this start (`START_SETTLE_TIMEOUT`), a newer start that
+        // took the seat, or the exit sweep can retire the engine between the
+        // insert and this line. Spawning now would send a capture thread into a
+        // full asynchronous activation for an engine that is already out of
+        // service — it would notice the flag only once the activation answers
+        // (up to `ACTIVATION_TIMEOUT` later) and leave as a stop nobody asked
+        // about. Withdraw the way the pre-insert check does: whoever holds the
+        // seat now answers with its generation, and nobody does with `0`.
+        // Nothing here owes a teardown: `retire_engine` runs only on an engine
+        // already out of the map, it takes the volume promise this claim may
+        // have written, and a predecessor's level entry is its own exit's to
+        // forget.
+        if shared.shutdown.load(Ordering::Relaxed) {
+            warn!("the duplication start for PID {pid} withdrew: the engine was retired mid-start");
+            let engines = self.engines.lock().unwrap_or_else(|e| e.into_inner());
+            return Ok(engines.get(&pid).map(|e| e.generation).unwrap_or(0));
+        }
+
         let generation = shared.generation;
         let app = app.clone();
         let thread_shared = Arc::clone(&shared);
