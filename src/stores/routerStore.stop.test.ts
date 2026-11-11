@@ -49,6 +49,50 @@ describe('stopRoute', () => {
     expect(lastLog()?.level).toBe('error');
   });
 
+  it('puts the removed selection back when a reconciliation revived the route mid-stop', async () => {
+    // The refusal is an answer too, and it travels like one: between the
+    // optimistic clear and its arrival, a reconciliation reply can put the
+    // route back on the board. The rollback then correctly leaves the revived
+    // records alone — but the rows the clear took out of the selection are
+    // its own to return, or the board draws a live route the selection no
+    // longer names, the exact state a refused single stop exists not to leave.
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const backend = installBackend({
+      routes: { [MUSIC.pid]: ['speakers', 'tv'] },
+      routeGenerations: { [MUSIC.pid]: 3 },
+      fail: (cmd) => cmd === 'stop_route',
+      holdStop: gate,
+    });
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC],
+      routedPids: { [MUSIC.pid]: ['speakers', 'tv'] },
+      engineGenerations: { [MUSIC.pid]: 3 },
+      selectedPids: [MUSIC.pid],
+      selectedDeviceIds: ['speakers', 'tv'],
+    });
+
+    const stopping = state().stopRoute(MUSIC.pid);
+    expect(state().routedPids[MUSIC.pid]).toBeUndefined();
+    expect(state().selectedPids).toEqual([]);
+    // The reply lands while the refusal is still in the air: the engine is
+    // still listed, so the route comes back with its own generation.
+    const reconciling = state().reconcileActiveDuplications();
+    release();
+    await reconciling;
+    expect(state().routedPids[MUSIC.pid]).toEqual(['speakers', 'tv']);
+    await stopping;
+
+    expect(state().routedPids[MUSIC.pid]).toEqual(['speakers', 'tv']);
+    expect(state().engineGenerations[MUSIC.pid]).toBe(3);
+    expect(state().selectedPids).toEqual([MUSIC.pid]);
+    // And the calls the harness saw: one stopped ask, refused late.
+    expect(backend.calls.filter((c) => c.cmd === 'stop_route')).toHaveLength(1);
+  });
+
   it('does nothing for a process that was never routed', async () => {
     const backend = installBackend();
     reset({ devices: [SPEAKERS], sessions: [MUSIC] });

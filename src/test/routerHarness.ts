@@ -144,8 +144,12 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
       return cmd.endsWith('|listen') ? args.handler : null;
     }
     // `clear_route` answers through its own case so a test can hold the refusal
-    // until after a memory written meanwhile; every other command refuses at once.
-    if (cmd !== 'clear_route' && backend.fail(cmd, args)) throw new Error(`${cmd} failed`);
+    // until after a memory written meanwhile, and `stop_route` checks `fail`
+    // inside its own case for the same reason: a real refusal is an IPC round
+    // trip away, so anything waiting in front of it lands first. Every other
+    // command refuses at once.
+    if (cmd !== 'clear_route' && cmd !== 'stop_route' && backend.fail(cmd, args))
+      throw new Error(`${cmd} failed`);
 
     switch (cmd) {
       case 'list_devices':
@@ -184,8 +188,11 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
         const pid = args.pid as number;
         // The engine goes down when the service answers, not when the ask was
         // made: a reconciliation asked while a held stop is in flight still finds
-        // the engine running, which is the window the store has to survive.
+        // the engine running, which is the window the store has to survive. The
+        // refusal is checked here rather than at the top so it lands after the
+        // hold — a rejection is an answer too, and it arrives as late as any.
         const release = () => {
+          if (backend.fail(cmd, args)) throw new Error(`${cmd} failed`);
           delete backend.routes[pid];
           delete backend.routeGenerations[pid];
           return {

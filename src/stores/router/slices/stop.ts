@@ -200,24 +200,30 @@ export function createStopSlice(set: SetRouterState, get: GetRouterState): Route
         // Backend didn't actually stop: roll the route and its event identity
         // back — unless something took the seat while the stop was in flight, so
         // the entries the optimistic clear deleted have been written again by a
-        // newer route. Restoring the snapshot over that would leave the new
-        // route wearing the old engine's generation, and every later event for
+        // newer route. Restoring the snapshot over that would leave the new route
+        // wearing the old engine's generation, and every later event for
         // the new engine would be dropped as stale.
         set((s) => {
-          if (s.routedPids[pid] !== undefined || s.engineGenerations[pid] !== undefined) {
-            return {};
+          const seatTaken =
+            s.routedPids[pid] !== undefined || s.engineGenerations[pid] !== undefined;
+          // The rows the optimistic clear took out come back either way: the
+          // seat's occupant may be a revival of this very route — a
+          // reconciliation reply that landed while the refusal was still in the
+          // air — and a live route with no selected rows is the exact state the
+          // refused single stop used to leave behind. The merge is idempotent,
+          // and a selection the user rewrote meanwhile already names what it
+          // names: only the missing rows are added back.
+          const selectedPids = [
+            ...s.selectedPids,
+            ...removedSelection.filter((p) => !s.selectedPids.includes(p)),
+          ];
+          if (seatTaken) {
+            return selectedPids.length === s.selectedPids.length ? {} : { selectedPids };
           }
           return {
             routedPids: { ...s.routedPids, [pid]: previous },
             engineGenerations: { ...s.engineGenerations, [pid]: previousGeneration },
-            // The route stays live, so its rows come back into the selection
-            // too — the batch stop does the same for its failures, and a
-            // refused single stop used to leave a live route with no selected
-            // rows, the board drawing a route the selection no longer named.
-            selectedPids: [
-              ...s.selectedPids,
-              ...removedSelection.filter((p) => !s.selectedPids.includes(p)),
-            ],
+            selectedPids,
           };
         });
         get().raiseError(i18next.t('log.stopRouteFailed', { error: String(e) }), {
