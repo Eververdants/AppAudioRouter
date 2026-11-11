@@ -29,6 +29,11 @@ const WAVE_FORMAT_PCM_TAG: u16 = 1;
 const WAVE_FORMAT_IEEE_FLOAT_TAG: u16 = 3;
 const EXTENSIBLE_TAG: u16 = 0xFFFE;
 
+/// The `cbSize` a full `WAVEFORMATEXTENSIBLE` carries: the 4 bytes of
+/// `dwChannelMask` plus the 16 of `SubFormat`. Below it the tag names an
+/// extensible format the buffer cannot back.
+const EXTENSIBLE_CB_SIZE: u16 = 22;
+
 /// `IsFormatSupported`'s S_OK, by value: the HRESULT comes back raw, and 0 is
 /// the only answer that means "this exact shape, no substitution".
 const S_OK: i32 = 0;
@@ -233,19 +238,28 @@ fn read_caps_inner(device: &IMMDevice) -> Option<DeviceCaps> {
         // carries the channel mask and the true subtype — but a plain
         // WAVEFORMATEX is legal, and one that names no positions gets a mask
         // of zero rather than a guess.
-        let (mask, sample_format) = if fmt.wFormatTag == EXTENSIBLE_TAG {
-            // The GUID's natural alignment can exceed the buffer's, so the
-            // extensible fields are read by value rather than through a
-            // reference to the wider struct. Already inside the block that
-            // covers this read: the tag guarantees the buffer holds a full
-            // WAVEFORMATEXTENSIBLE, and the reads are by-value and unaligned.
-            let ext = (fmt as *const WAVEFORMATEX).cast::<WAVEFORMATEXTENSIBLE>();
-            let mask = core::ptr::addr_of!((*ext).dwChannelMask).read_unaligned();
-            let sub = core::ptr::addr_of!((*ext).SubFormat).read_unaligned();
-            (mask, sample_format_of(&sub, fmt.wBitsPerSample))
-        } else {
-            (0, sample_format_of_tag(fmt.wFormatTag, fmt.wBitsPerSample))
-        };
+        //
+        // The extension is only read when the buffer can hold it: the format
+        // is `size_of::<WAVEFORMATEX>() + cbSize` bytes, and a full extensible
+        // appends 22 (`dwChannelMask` + `SubFormat`). The tag alone is not the
+        // guarantee — a malformed driver answer naming EXTENSIBLE with a short
+        // `cbSize` would put both reads past the allocation — so the same
+        // length gate `SampleFormat::parse` keeps (`duplication/format.rs`)
+        // keeps this one; a short buffer degrades to the plain branch, mask 0
+        // and a format word of `?`.
+        let (mask, sample_format) =
+            if fmt.wFormatTag == EXTENSIBLE_TAG && fmt.cbSize >= EXTENSIBLE_CB_SIZE {
+                // The GUID's natural alignment can exceed the buffer's, so the
+                // extensible fields are read by value rather than through a
+                // reference to the wider struct — and the reads are by-value
+                // and unaligned.
+                let ext = (fmt as *const WAVEFORMATEX).cast::<WAVEFORMATEXTENSIBLE>();
+                let mask = core::ptr::addr_of!((*ext).dwChannelMask).read_unaligned();
+                let sub = core::ptr::addr_of!((*ext).SubFormat).read_unaligned();
+                (mask, sample_format_of(&sub, fmt.wBitsPerSample))
+            } else {
+                (0, sample_format_of_tag(fmt.wFormatTag, fmt.wBitsPerSample))
+            };
         DeviceCaps {
             sample_rate: fmt.nSamplesPerSec,
             channels: fmt.nChannels,
