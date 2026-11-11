@@ -327,11 +327,13 @@ export async function listFeeds(): Promise<RememberedFeed[]> {
 }
 
 /**
- * Send one program's audio into another program's input: the source's render
- * endpoint is pinned to the carrier's input side and the target's capture
- * endpoint to its output side. `delivered` is false — with a reason — when the
- * rule could only be recorded (no carrier configured, or the source is routed
- * to a device and its render slot is taken).
+ * Send one program's audio into another program's input. The source keeps
+ * playing wherever it already plays — the engine gains a *tap* that writes the
+ * same captured audio into the carrier's playback side — and the target's
+ * capture endpoint is pinned to the carrier's recording side, which is what
+ * makes it record the source. `delivered` is false — with a reason — when the
+ * rule could only be recorded (no carrier pair configured yet); the feed stays
+ * on the books and goes quiet until one is picked in settings.
  */
 export async function setFeedTarget(
   sourcePid: number,
