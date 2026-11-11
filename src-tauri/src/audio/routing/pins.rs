@@ -408,8 +408,37 @@ impl PinnedRoutes {
     /// (and its executable name standing in when that time was never read).
     pub fn forget_dead_feed_pins(&self) {
         for book in [&self.feed_sources, &self.feed_targets] {
+            // Snapshotted under the lock and judged outside of it, the shape
+            // `feed_source_pins` and `exe_routed_elsewhere` keep: the judgement
+            // opens a process, and no other path in this crate does system calls
+            // while a book is held.
+            let candidates: Vec<(u32, u64, String)> = {
+                let book = book.lock().unwrap_or_else(|e| e.into_inner());
+                book.iter()
+                    .map(|(pid, pin)| (*pid, pin.creation_time, pin.exe_name.clone()))
+                    .collect()
+            };
+            let dead: Vec<(u32, u64, String)> = candidates
+                .into_iter()
+                .filter(|(pid, created, exe)| !entry_process_is_ours(*pid, *created, exe))
+                .collect();
+            if dead.is_empty() {
+                continue;
+            }
             let mut book = book.lock().unwrap_or_else(|e| e.into_inner());
-            book.retain(|pid, pin| entry_process_is_ours(*pid, pin.creation_time, &pin.exe_name));
+            for (pid, created, exe) in dead {
+                // Only the exact entry that was judged goes: a pin re-marked
+                // between the two locks — a recycled pid would record a new
+                // creation time — speaks for a process this judgement never saw,
+                // and dropping it would strand the assignment it is the only
+                // handle to.
+                if book
+                    .get(&pid)
+                    .is_some_and(|pin| pin.creation_time == created && pin.exe_name == exe)
+                {
+                    book.remove(&pid);
+                }
+            }
         }
     }
 }
