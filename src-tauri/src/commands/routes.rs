@@ -182,6 +182,15 @@ pub async fn apply_route(
                     // default device, or admit the pin is beyond this
                     // run's reach so the settings reset can still find it.
                     pin_to_default_or_abandon(pid, &pins).await;
+                    // And what a stop does after it: the failed start took the
+                    // engine that carried this program's feed tap down with it,
+                    // and the wire into the carrier is not the rollback's to
+                    // cut — the stop path resumes the tap on every arm that
+                    // ends a route, released or not, so this one does too. The
+                    // superseded arm above deliberately does not: the newer
+                    // writer's own apply carries the tap, and restarting one
+                    // here would race it for the seat.
+                    resume_feed_taps(&exe_name, &feeds, &carrier, &pins, &app).await;
                 }
             }
             return Err(e.to_string());
