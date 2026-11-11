@@ -41,7 +41,18 @@ export function nextErrorId(): number {
  * outermost action, and identical refusals are said once.
  */
 let errorBatchDepth = 0;
-const errorBatchMessages: string[] = [];
+
+/** One failure collected while a batch is open: the sentence for the card,
+ * plus the two qualities a card can carry that must survive the collection —
+ * the backend's own words (`detail`) and whether the failure is a state the
+ * user has to act on (`sticky`). */
+interface CollectedError {
+  message: string;
+  detail?: string;
+  sticky?: true;
+}
+
+const errorBatchMessages: CollectedError[] = [];
 
 export function beginErrorBatch(): void {
   errorBatchDepth += 1;
@@ -53,18 +64,36 @@ export function isInErrorBatch(): boolean {
   return errorBatchDepth > 0;
 }
 
-/** Collect one message for the card the batch will raise when it ends. */
-export function collectErrorMessage(message: string): void {
-  errorBatchMessages.push(message);
+/** Collect one failure for the card the batch will raise when it ends. */
+export function collectErrorMessage(error: CollectedError): void {
+  errorBatchMessages.push(error);
 }
 
-/** Close one level of batch; the outermost one raises the collected card. */
+/** Close one level of batch; the outermost one raises the collected card.
+ *
+ * The card carries what was collected whole: identical sentences are said
+ * once, and the first non-empty detail stands for the batch — one card, one
+ * pair of the backend's own words. The sticky flag rides along the same way,
+ * so whichever producer's failure joins a batch keeps the quality it asked
+ * for rather than expiring into an eight-second card. */
 export function endErrorBatch(set: SetRouterState): void {
   errorBatchDepth -= 1;
   if (errorBatchDepth > 0 || errorBatchMessages.length === 0) return;
-  const message = [...new Set(errorBatchMessages)].join(' · ');
+  const collected = [...errorBatchMessages];
   errorBatchMessages.length = 0;
-  set({ errorNotice: { id: nextErrorId(), message } });
+  const message = [...new Set(collected.map((error) => error.message))].join(' · ');
+  const detail = collected.find(
+    (error) => error.detail !== undefined && error.detail !== '',
+  )?.detail;
+  const sticky = collected.some((error) => error.sticky === true);
+  set({
+    errorNotice: {
+      id: nextErrorId(),
+      message,
+      ...(detail === undefined ? {} : { detail }),
+      ...(sticky ? { sticky: true } : {}),
+    },
+  });
 }
 
 /**

@@ -32,7 +32,11 @@ export function createJournalSlice(set: SetRouterState, get: GetRouterState): Jo
       // once when the action ends (see `beginErrorBatch`). The log line is never
       // deferred — every failure is on the record the moment it happens.
       if (isInErrorBatch()) {
-        collectErrorMessage(message);
+        collectErrorMessage({
+          message,
+          ...(options.detail === undefined ? {} : { detail: options.detail }),
+          ...(options.sticky === true ? { sticky: true } : {}),
+        });
         get().addLog(message, 'error');
         return;
       }

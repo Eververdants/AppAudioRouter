@@ -109,6 +109,27 @@ describe('stop of every route', () => {
     expect(state().engineGenerations).toEqual({});
   });
 
+  it('carries a refusal’s detail into the card the batch raises', async () => {
+    // One card for the whole batch is the design; the collection is not where
+    // the backend's own words are lost. A refusal that names its reason in the
+    // single-stop case names it here too.
+    const backend = installBackend({
+      routes: { [MUSIC.pid]: ['speakers'] },
+      fail: (cmd) => cmd === 'stop_route',
+    });
+    reset({
+      devices: [SPEAKERS],
+      sessions: [MUSIC],
+      routedPids: { [MUSIC.pid]: ['speakers'] },
+    });
+
+    await state().stopAllRoutes();
+
+    expect(backend.calls.filter((c) => c.cmd === 'stop_route')).toHaveLength(1);
+    expect(state().errorNotice?.message).toContain('stop_route');
+    expect(state().errorNotice?.detail).toContain('stop_route');
+  });
+
   it('does not let a reconciliation asked during the batch put any of them back', async () => {
     // The batch's second move, and both halves of it: an answer that lands *while*
     // the stops are being processed has already drawn the engines back, which only
