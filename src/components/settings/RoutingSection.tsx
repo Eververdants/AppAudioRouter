@@ -147,10 +147,12 @@ export function RoutingSection({
         />
       </Row>
       {/* Sending one program's audio into another's input runs through
-                      a loopback pair: the source plays to the pair's playback
-                      side, the target records from its recording side. The app
-                      ships no driver, so the pair is picked here; without one,
-                      feeds are remembered and shown on the board, but silent. */}
+                      a loopback pair: the source's engine writes the audio into
+                      the pair's playback side — the source keeps playing on its
+                      own devices — and the target records from the recording
+                      side. The app ships no driver, so the pair is picked
+                      here; without one, feeds are remembered and shown on the
+                      board, but silent. */}
       <Block title={t('settings.feedCarrier')} desc={t('settings.feedCarrierDesc')}>
         {osLoopback === false && (
           <p className="mb-2 text-[11px] leading-snug text-type-feed">

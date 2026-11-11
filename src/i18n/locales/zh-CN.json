@@ -197,7 +197,7 @@
     "feedCarrier": "送入载体",
     "loopbackNotice": "这台 Windows 不支持送入与多设备输出（需要 Windows 11 build 20348+）；单设备路由不受影响",
     "routingNotice": "这台 Windows 太旧，无法按程序路由（按程序路由的通道需要 Windows 10 1809，build 17763+）",
-    "feedCarrierDesc": "送入经过一对回环端点：源程序播放到播放侧，目标从录音侧收音。目标的输入被整条替换（不是混入原输入），多条送入在目标处相加。选回环驱动的端点对（如 VB-Cable）；未配置则照记但静默。",
+    "feedCarrierDesc": "送入经过一对回环端点：引擎把源程序的音频写进播放侧，目标从录音侧收音——源程序自己仍在原设备上出声。目标的输入被整条替换（不是混入原输入），多条送入在目标处相加。选回环驱动的端点对（如 VB-Cable）；未配置则照记但静默。",
     "feedCarrierRender": "播放侧",
     "feedCarrierRenderHint": "回环对的播放端点，通常名为「… Input」",
     "feedCarrierCapture": "录音侧",

@@ -197,7 +197,7 @@
     "feedCarrier": "Feed carrier",
     "loopbackNotice": "This Windows cannot carry feeds or multi-device output (process loopback needs Windows 11, build 20348+); single-device routing is unaffected",
     "routingNotice": "This Windows is too old to route programs (the per-app channel needs Windows 10 1809, build 17763+)",
-    "feedCarrierDesc": "A feed goes through a loopback pair: the source plays to the pair's playback side, the target records from its recording side. The target's input is replaced outright (not mixed into what it had), and several feeds add up at the target. Pick a pair from a loopback driver (such as VB-Cable); without one, feeds are remembered but stay silent.",
+    "feedCarrierDesc": "A feed goes through a loopback pair: the engine writes the source's audio into the pair's playback side and the target records from its recording side — the source itself keeps playing on its own devices. The target's input is replaced outright (not mixed into what it had), and several feeds add up at the target. Pick a pair from a loopback driver (such as VB-Cable); without one, feeds are remembered but stay silent.",
     "feedCarrierRender": "Playback side",
     "feedCarrierRenderHint": "The pair's playback endpoint, often named “… Input”",
     "feedCarrierCapture": "Recording side",
