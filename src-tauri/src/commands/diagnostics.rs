@@ -78,6 +78,12 @@ pub async fn diagnose_path(
     .map_err(|e| e.to_string())
 }
 
+/// How much report this door will write, in bytes. The page's own reports run
+/// to tens of kilobytes; the bound exists so the one write this command can be
+/// asked for stays one report-sized write, not however much a caller cares to
+/// hand over.
+const DIAGNOSIS_TEXT_MAX_BYTES: usize = 1024 * 1024;
+
 /// Write one diagnosis report under `app_data_dir/diagnostics/` and return the
 /// path, so a report can be attached to a ticket or kept beside the notes that
 /// asked for it. The text is assembled by the page that shows it — this
@@ -85,6 +91,11 @@ pub async fn diagnose_path(
 #[tauri::command]
 pub async fn export_diagnosis(app: AppHandle, text: String) -> Result<String, String> {
     log::info!("cmd: export_diagnosis");
+    if text.len() > DIAGNOSIS_TEXT_MAX_BYTES {
+        return Err(format!(
+            "the report is larger than the {DIAGNOSIS_TEXT_MAX_BYTES} bytes this command writes"
+        ));
+    }
     let dir = app
         .path()
         .app_data_dir()
