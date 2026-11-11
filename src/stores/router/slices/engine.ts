@@ -34,6 +34,25 @@ export function createEngineSlice(set: SetRouterState, get: GetRouterState): Eng
       // already updated routedPids synchronously — the event may arrive after a
       // newer route was applied, so it must not clear state here.
       if (reason === 'stopped') return;
+      // The one report that outlives its own record: a parked engine — a route
+      // whose every device left — can sit out a session refresh that prunes its
+      // generation before the engine's own poll notices the process is gone.
+      // The event then names a generation the store no longer holds, and the
+      // guard below would swallow the one message that asks for the stale
+      // sweep — the pass that releases the per-app assignment the dead route
+      // left behind. The state edit is genuinely empty in this case (both
+      // tables are already without the pid), so all that is owed here is the
+      // sweep; the pass itself logs what it released. A newer route holding
+      // the pid keeps its guard: it has an identity, so this branch does not
+      // fire and the stale event still dies below.
+      if (
+        reason === 'process-exited' &&
+        get().routedPids[pid] === undefined &&
+        get().engineGenerations[pid] === undefined
+      ) {
+        queueAssignmentWork(() => get().releaseStaleRoutes());
+        return;
+      }
       // An engine that exists only for a feed tap — a programme being fed but not
       // routed — carries no generation on the board, so the guard below would
       // swallow its death and leave a wire that moves nothing. That failure is the

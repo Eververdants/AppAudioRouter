@@ -69,22 +69,30 @@ export function createAudioSlice(set: SetRouterState, get: GetRouterState): Audi
             const numericPid = Number(pid);
             const remaining = ids.filter((id) => liveIds.has(id));
             if (remaining.length > 0) routedPids[numericPid] = remaining;
-            else {
-              delete engineGenerations[numericPid];
+            else if ((s.engineGenerations[numericPid] ?? 0) === 0) {
               // A route whose *every* target vanished also ends here. A
-              // multi-device route's engine notices and stops itself through
-              // `reconcile`; a single-device route has no engine, so nothing
-              // else would release its per-app assignment — one left booked as
-              // a live route is skipped by the settings reset, skipped by the
-              // stale sweep while the program lives, and keeps outranking the
-              // system default with nothing on the board to stop. Released
-              // directly rather than through the stop action, so the unplug
-              // does not erase the memory a returning device should restore
-              // from. The release itself happens after the commit below.
-              if (devices.length > 0 && (s.engineGenerations[numericPid] ?? 0) === 0) {
-                enginelessEnded.push(numericPid);
-              }
+              // single-device route has no engine, so nothing else would
+              // release its per-app assignment — one left booked as a live
+              // route is skipped by the settings reset, skipped by the stale
+              // sweep while the program lives, and keeps outranking the system
+              // default with nothing on the board to stop. Released directly
+              // rather than through the stop action, so the unplug does not
+              // erase the memory a returning device should restore from. The
+              // release itself happens after the commit below.
+              delete engineGenerations[numericPid];
+              enginelessEnded.push(numericPid);
             }
+            // An engine-backed route loses only the badge here; its generation
+            // STAYS. The engine does not stop itself when every device it
+            // served leaves — it parks and waits for the route to end — and
+            // the pass that ends it is the next reconciliation, whose stop
+            // branch matches the live engine against exactly this generation.
+            // Deleted, that reply would read as stale (`0 !== G`), the engine
+            // would keep the assignment pinned with no badge to stop it from
+            // the board, and the process-exited report of its eventual end
+            // would be swallowed by the same guard — the sweep that releases
+            // the pin never asked for. Keeping the number is what hands the
+            // cleanup to the only pass that can still carry it out.
           }
           return { devices, selectedDeviceIds, routedPids, engineGenerations, devicesError: null };
         });

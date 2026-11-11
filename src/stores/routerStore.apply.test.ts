@@ -416,6 +416,31 @@ describe('engine events', () => {
     expect(state().engineGenerations[PLAYER.pid]).toBeUndefined();
   });
 
+  it('asks for the stale sweep when an unknown engine reports its process gone', async () => {
+    // The one report that can outlive its own record: a parked engine — a route
+    // whose every device left — sits out a session refresh that pruned its
+    // generation before the engine's poll noticed the exit. The event then
+    // names a generation the store does not hold; the guard must not swallow
+    // the one message that asks for the sweep, because the assignment the dead
+    // route pinned is otherwise reachable by nothing this session runs. There
+    // is no state to edit — both tables are already without the pid — so the
+    // pass itself is the whole answer, and it logs what it released.
+    const backend = installBackend();
+    reset({ devices: [SPEAKERS], sessions: [MUSIC] });
+
+    state().handleDuplicationStopped({
+      pid: 8402,
+      generation: 9,
+      reason: 'process-exited',
+      error: null,
+    });
+    // The sweep rides the assignment queue, one microtask behind the ask.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(backend.calls.some((c) => c.cmd === 'release_stale_routes')).toBe(true);
+    expect(state().routedPids[8402]).toBeUndefined();
+  });
+
   it('does not let a reconciliation asked before a mirror died put that device back', async () => {
     // One engine finishing its devices asks for the readings, and a mirror can go
     // quiet inside that window. The reply still names the dead device: the badge

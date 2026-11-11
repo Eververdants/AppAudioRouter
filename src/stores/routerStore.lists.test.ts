@@ -374,13 +374,16 @@ describe('hotplug', () => {
     expect(state().devicesError).toContain('list_devices');
   });
 
-  it('cannot be undone by a reconciliation asked before the unplug', async () => {
-    // Judged and pinned: unlike the three other clears, the badge work in
-    // `refreshDevices` needs no invalidation. A reply whose devices have all left
-    // the list is dropped by reconciliation's own guard — it only rewrites a
-    // route it can still name a live device for, and it hands a generation to a
-    // route only when that generation is the one on screen, which the refresh has
-    // just taken away. An engine-less route is not in the reply at all.
+  it('does not redraw the badge a refresh took, and stops the parked engine through the stale reply', async () => {
+    // Judged and pinned: the badge work in `refreshDevices` needs no
+    // invalidation — a reply whose devices have all left the list never
+    // rewrites a route it cannot name a live device for, so the badge stays
+    // gone no matter how stale the ask was. What the refresh deliberately
+    // keeps is the generation: the engine parks when its devices leave, and
+    // this very reply is the pass that ends the route — matching the parked
+    // engine against the kept generation and stopping it, which is what
+    // releases the assignment the route pinned. An engine-less route is not
+    // in the reply at all; it is released by the refresh itself.
     let release: () => void = () => {};
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -407,11 +410,18 @@ describe('hotplug', () => {
     release();
     await reconciling;
 
+    // The badge stays gone — the reply named only dead devices, and nothing
+    // puts a route the board cannot stop back on screen.
     expect(state().routedPids[PLAYER.pid]).toBeUndefined();
+    // The generation went with the route the reply ended.
     expect(state().engineGenerations[PLAYER.pid]).toBeUndefined();
     expect(state().deviceLatencyMs).toEqual({});
-    // And the engine, not the refresh, is the one that stops it.
-    expect(backend.calls.some((c) => c.cmd === 'stop_route')).toBe(false);
+    // And the reconciliation, not the refresh, is the one that stops it: the
+    // engine parked rather than ended, so this stop is what takes it down and
+    // hands the endpoint back.
+    expect(backend.calls.some((c) => c.cmd === 'stop_route' && c.args.pid === PLAYER.pid)).toBe(
+      true,
+    );
   });
 });
 
