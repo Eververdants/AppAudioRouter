@@ -46,7 +46,7 @@ describe('paired TS↔Rust literals', () => {
     expect(PRIMARY_VOLUME_MIN).toBe(5);
     expect(PRIMARY_VOLUME_MAX).toBe(100);
     expect(DELAY_MAX_MS).toBe(10_000);
-    expect(LATENCY_TARGET_MS).toBe(100);
+    expect(LATENCY_TARGET_MS).toBe(60);
   });
 
   it('still match the Rust constants they are mirrored from', () => {

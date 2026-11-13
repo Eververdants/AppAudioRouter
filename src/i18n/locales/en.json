@@ -65,7 +65,7 @@
     "roleCopy": "Copy",
     "rebaseHint": "Tap any row to re-pick the baseline — the numbers are recomputed, nothing is measured again.",
     "laggingBehind": "{{device}} measured about {{slow}} ms slower than the baseline: software delay can only hold sound back, never make it earlier, so this one cannot catch up — it will stay about {{late}} ms behind the baseline.",
-    "laggingClose": "{{device}} differs from the baseline by only {{diff}} ms, less than the engine's base pipeline (100 ms): it cannot fully align. Written as 0, it will stay about {{late}} ms behind the baseline.",
+    "laggingClose": "{{device}} differs from the baseline by only {{diff}} ms, less than the engine's base pipeline (60 ms): it cannot fully align. Written as 0, it will stay about {{late}} ms behind the baseline.",
     "applyFailed": "Not every value was written; retry, or check the per-device list below by hand.",
     "apply": "Apply & finish",
     "applying": "Applying…",

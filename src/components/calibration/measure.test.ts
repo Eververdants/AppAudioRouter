@@ -22,7 +22,7 @@ describe('computeHolds', () => {
     );
 
     expect(values.baseline).toBe(0);
-    // 160 ms measured gap, minus the 100 ms pipeline the copy arrives late by
+    // 160 ms measured gap, minus the 60 ms pipeline the copy arrives late by
     // no matter what the delay says → 60 ms of its own compensation to hold.
     expect(values.routed).toBe(60);
     // 90 ms gap minus the 60 ms base → 30 ms.

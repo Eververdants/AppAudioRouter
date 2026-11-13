@@ -17,11 +17,12 @@ pub mod sessions;
 
 use serde::Serialize;
 use thiserror::Error;
-use windows::core::PWSTR;
+use windows::core::{w, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, RPC_E_CHANGED_MODE, STILL_ACTIVE};
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
 use windows::Win32::System::Threading::{
-    GetExitCodeProcess, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    AvRevertMmThreadCharacteristics, AvSetMmThreadCharacteristicsW, GetExitCodeProcess,
+    GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 
 /// Errors that can originate from the audio module.
@@ -65,6 +66,44 @@ pub fn uninit_com(owned: bool) {
     if owned {
         // SAFETY: Balances a successful CoInitializeEx from init_com.
         unsafe { CoUninitialize() };
+    }
+}
+
+/// Register the calling thread with MMCSS's "Pro Audio" task, and hand back a
+/// guard that reverts it on drop.
+///
+/// The Windows audio engine itself schedules at "Pro Audio" priority; a pump
+/// thread left at ordinary priority can be preempted for tens of milliseconds
+/// under load, and every such stall is eaten out of the backlog the engine
+/// keeps between the capture tap and playback (`LATENCY_TARGET_MS`) — which is
+/// why that backlog could not safely sit below ~100 ms. Registering with the
+/// same task class closes most of that gap, and is the reason the target can
+/// sit at 60 ms: the thread's own cadence stops being the bottleneck. The
+/// registration is best effort: a refusal leaves the thread ordinary and this
+/// answers `None`, which the callers only log about — an unnamed task class or
+/// an exhausted scheduler must never fail an engine that would otherwise play
+/// fine.
+pub fn enter_pro_audio() -> Option<ProAudioTask> {
+    let mut index = 0;
+    // SAFETY: thread-local MMCSS registration with a static task name; the
+    // returned handle is balanced by `AvRevertMmThreadCharacteristics` in the
+    // guard's drop, which runs on this same thread — the registration is
+    // thread-specific, so it must not cross threads, and the callers hold the
+    // guard for the life of the thread that took it.
+    let handle = unsafe { AvSetMmThreadCharacteristicsW(w!("Pro Audio"), &mut index) }.ok()?;
+    Some(ProAudioTask(handle))
+}
+
+/// One thread's MMCSS registration; dropping it reverts the priority.
+pub struct ProAudioTask(HANDLE);
+
+impl Drop for ProAudioTask {
+    fn drop(&mut self) {
+        // SAFETY: balances the registration in `enter_pro_audio`; each guard
+        // owns exactly one handle, and drops on the thread that registered it.
+        unsafe {
+            let _ = AvRevertMmThreadCharacteristics(self.0);
+        }
     }
 }
 

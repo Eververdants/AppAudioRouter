@@ -98,7 +98,13 @@ const CAPTURE_WAIT_MS: u32 = 2_000;
 const ACTIVATION_TIMEOUT: Duration = Duration::from_secs(5);
 /// Pipeline latency every mirror keeps between the capture tap and playback,
 /// so all mirrors play the same sample at (approximately) the same moment.
-const LATENCY_TARGET_MS: usize = 100;
+///
+/// Six 10 ms device periods of scheduling cushion for the event-driven render
+/// threads — enough only because those threads run at MMCSS "Pro Audio"
+/// priority (`audio::enter_pro_audio`): under load an ordinary thread can be
+/// preempted for tens of milliseconds, and every such stall is eaten out of
+/// this backlog.
+const LATENCY_TARGET_MS: usize = 60;
 /// How far a mirror's pipeline may drift past the target before its render
 /// thread trims the oldest frames by the excess. Clock crystals differ by tens
 /// of ppm, so this fires rarely and each trim is a few milliseconds of audio.

@@ -40,6 +40,12 @@ use crate::audio::process_is_running;
 
 /// Entry point of one mirror's render thread.
 pub(super) fn render_main(shared: Arc<EngineShared>, mirror: Arc<MirrorChannel>, app: AppHandle) {
+    // MMCSS "Pro Audio" for this thread's whole life: the pump's own cadence
+    // is what the backlog between the capture tap and playback buys slack
+    // against, and an ordinary thread can be preempted for tens of
+    // milliseconds under load (see the module root's `LATENCY_TARGET_MS`).
+    // Held to the end; reverted on drop.
+    let _pro_audio = crate::audio::enter_pro_audio();
     let com_owned = match crate::audio::init_com() {
         Ok(owned) => owned,
         Err(e) => {

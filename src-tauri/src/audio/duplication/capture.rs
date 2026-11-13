@@ -45,6 +45,11 @@ use crate::audio::process_is_running;
 
 /// Entry point of an engine's capture thread.
 pub(super) fn capture_main(shared: Arc<EngineShared>, app: AppHandle) {
+    // MMCSS "Pro Audio" for this thread's whole life: a capture thread that
+    // loses the scheduler for tens of milliseconds starves the rings, and the
+    // mirrors answer with silence the engine then has to cover (see the
+    // module root's `LATENCY_TARGET_MS`). Held to the end; reverted on drop.
+    let _pro_audio = crate::audio::enter_pro_audio();
     let reason = run_capture(&shared, &app);
     // `capture_session` sets this itself before it joins; this covers the paths
     // that failed before any render thread existed, so no exit route can leave

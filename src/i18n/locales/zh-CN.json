@@ -65,7 +65,7 @@
     "roleCopy": "副本",
     "rebaseHint": "点任意一行可改选基准——只重算数字，不会重测。",
     "laggingBehind": "「{{device}}」测得比基准还慢约 {{slow}} ms：软件延迟只能把声音压后、不能变快，无法追平——它仍会比基准晚约 {{late}} ms。",
-    "laggingClose": "「{{device}}」与基准只差 {{diff}} ms，不足引擎基准管线（100 ms）：无法完全对齐，已写 0，它仍会比基准晚约 {{late}} ms。",
+    "laggingClose": "「{{device}}」与基准只差 {{diff}} ms，不足引擎基准管线（60 ms）：无法完全对齐，已写 0，它仍会比基准晚约 {{late}} ms。",
     "applyFailed": "写入没有全部成功；可重试，或到下方逐设备列表手动检查。",
     "apply": "应用并完成",
     "applying": "应用中…",

@@ -130,7 +130,7 @@ export const DELAY_MAX_MS = 10_000;
  * The calibration wizard subtracts it: a copy's compensation is the measured
  * latency difference minus this pipeline, which the copy would carry anyway.
  */
-export const LATENCY_TARGET_MS = 100;
+export const LATENCY_TARGET_MS = 60;
 
 export interface LogEntry {
   id: number;

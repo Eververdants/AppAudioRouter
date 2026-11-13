@@ -88,7 +88,7 @@ The board is the whole app: the programme making sound in a sidebar on the left,
 ## Good to know
 
 - Remembered routes are matched on executable name, not on a path or a PID.
-- Delay compensation can only *add* latency; the earliest device of a route is the reference. A mirrored copy carries about 100 ms of pipeline latency, and a feed arrives at its target about 100–140 ms after the source's own output.
+- Delay compensation can only *add* latency; the earliest device of a route is the reference. A mirrored copy carries about 60 ms of pipeline latency, and a feed arrives at its target about 60–100 ms after the source's own output.
 - While a program is routed, Windows keeps a fixed output device stored for it (that is the mechanism that moves a running program's audio). It is handed back when the route stops, when the app quits, and by **Settings → Reset per-app output** — which, since Windows keeps no author on those records, also releases assignments you made by hand in the volume mixer.
 - Routes for system-critical processes are refused rather than half-applied.
 - Which device a program plays through is read from its **own audio sessions**, not from the system default: a program that picks its output device itself (a game, a recorder, a player with a device menu) is shown on that device, the same one the Windows volume mixer and CheVolume report. When no session can be read, the app says unknown instead of guessing a device.
