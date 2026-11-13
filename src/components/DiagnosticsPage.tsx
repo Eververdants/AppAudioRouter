@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { diagnosePath, exportDiagnosis, revealInExplorer } from '@/lib/invoke';
-import type { PathStage } from '@/lib/types';
+import { diagnosePath, exportDiagnosis, getOsSupport, revealInExplorer } from '@/lib/invoke';
+import type { OsSupport, PathStage } from '@/lib/types';
 import { useRouterStore } from '@/stores/routerStore';
 
 /** How a stage's state paints: the dot, and nothing else — a stage is not
@@ -16,13 +16,16 @@ const STATE_DOT: Record<PathStage['state'], string> = {
 
 /** The report one copy or one save writes out: the stages as the page shows
  *  them, numbered, figures on their own line — a file a person reads, not a
- *  payload dump. */
-function reportText(stages: PathStage[]): string {
-  const lines: string[] = [
-    `App Audio Router ${__APP_VERSION__} — signal path`,
-    new Date().toISOString(),
-    '',
-  ];
+ *  payload dump. The environment rides the header, because "which build, which
+ *  WebView2" is the first thing any reader of this file asks. */
+function reportText(stages: PathStage[], env: OsSupport | null): string {
+  const lines: string[] = [`App Audio Router ${__APP_VERSION__} — signal path`];
+  if (env !== null) {
+    const build = env.build !== null ? String(env.build) : 'unknown';
+    const webview = env.webviewVersion ?? 'unknown';
+    lines.push(`windows build ${build} · WebView2 ${webview}`);
+  }
+  lines.push(new Date().toISOString(), '');
   stages.forEach((stage, i) => {
     lines.push(`${String(i + 1).padStart(2, '0')} · ${stage.id} · ${stage.title}`);
     lines.push(`    ${stage.detail}`);
@@ -68,6 +71,39 @@ export function DiagnosticsPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // The environment line: the figures a "the window never rendered" report
+  // asks for first. It rides its own read rather than `run`, so a path walk
+  // that refused cannot take these facts down with it — and a re-check, which
+  // can only change the walk, does not spend a second ask on numbers that
+  // cannot move mid-session.
+  const [env, setEnv] = useState<OsSupport | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void getOsSupport()
+      .then((support) => {
+        if (!cancelled) setEnv(support);
+      })
+      .catch(() => {
+        // A refused read leaves the line out rather than raising: the page's
+        // job here is to report what it got, and the walk's own error block
+        // already speaks for a backend that did not answer.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const envLine = env
+    ? [
+        env.build !== null
+          ? t('diag.envBuild', { build: String(env.build) })
+          : t('diag.envBuildUnknown'),
+        env.webviewVersion !== null
+          ? t('diag.envWebview', { version: env.webviewVersion })
+          : t('diag.envWebviewUnknown'),
+      ].join(' · ')
+    : null;
+
   const run = useCallback(async () => {
     setBusy(true);
     setError(null);
@@ -87,7 +123,7 @@ export function DiagnosticsPage() {
   const copyReport = async () => {
     if (stages === null) return;
     try {
-      await navigator.clipboard.writeText(reportText(stages));
+      await navigator.clipboard.writeText(reportText(stages, env));
       setCopied('done');
     } catch {
       // A clipboard the webview refuses (no permission, no focus) is a copy
@@ -100,7 +136,7 @@ export function DiagnosticsPage() {
   const saveReport = async () => {
     if (stages === null) return;
     try {
-      const path = await exportDiagnosis(reportText(stages));
+      const path = await exportDiagnosis(reportText(stages, env));
       await revealInExplorer(path);
       addLog(t('diag.saved', { path }), 'success');
     } catch (e) {
@@ -127,6 +163,9 @@ export function DiagnosticsPage() {
                   program: stages[0]?.title.replace(/^Session · /, '') ?? t('diag.nothingSelected'),
                 })}
           </p>
+          {envLine !== null && (
+            <p className="mt-1.5 font-mono text-xs tabular-nums text-text-muted">{envLine}</p>
+          )}
         </div>
         <div className="flex flex-none items-center gap-2.5">
           {worst !== undefined && (
