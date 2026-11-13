@@ -62,7 +62,7 @@ AppAudioRouter/
 │       ├── config.rs           # 配置持久化（app_data_dir 下各 json）的模块根 + config/ 子模块：
 │       │                       #   file_io / route_memory / delays / device_volumes / source_volumes /
 │       │                       #   primary_volumes / feed_memory / feed_carrier / app_settings /
-│       │                       #   profile（全部记忆与调音打成一个带 schema_version 的包，导入先备份）
+│       │                       #   window_state（主窗口几何：位置/大小/最大化，恢复前按显示器校验）/ profile（全部记忆与调音打成一个带 schema_version 的包，导入先备份）
 │       │                       #   （与 TS 配对的四枚常量仍**声明在根文件**，types.test.ts 按这个路径读它）：
 │       │                       #   route-memory（exe→设备列表）/ device-delays / device-volumes（设备份额）/
 │       │                       #   primary-volumes（主输出音量）/ source-volumes（源电平）/ feed-memory / feed-carrier /

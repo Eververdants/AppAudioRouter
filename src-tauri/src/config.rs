@@ -7,8 +7,9 @@
 //! (`device-delays.json`), `device_volumes` (`device-volumes.json`, a mirror's
 //! share), `source_volumes` (`source-volumes.json`, a program's own level),
 //! `primary_volumes` (`primary-volumes.json`, a program's session volume),
-//! `feed_memory` (`feed-memory.json`), `feed_carrier` (`feed-carrier.json`) and
-//! `app_settings` (`app-settings.json`) are the stores.
+//! `feed_memory` (`feed-memory.json`), `feed_carrier` (`feed-carrier.json`),
+//! `app_settings` (`app-settings.json`) and `window_state`
+//! (`window-state.json`, the main window's remembered geometry) are the stores.
 //!
 //! Each submodule keeps the same shape: the `XxxMap` serde type, the `XxxConfig`
 //! wrapper holding a `Mutex<XxxConfigInner>`, its load/get/set/clear methods and
@@ -30,6 +31,7 @@ mod primary_volumes;
 pub mod profile;
 mod route_memory;
 mod source_volumes;
+mod window_state;
 
 // The types the rest of the crate names, re-exported so they keep resolving as
 // `config::Xxx`. Each submodule still holds its own `XxxMap` serde type; nothing
@@ -45,6 +47,7 @@ pub(crate) use self::file_io::persist_json;
 pub use self::primary_volumes::PrimaryVolumeConfig;
 pub use self::route_memory::{DeviceList, RouteConfig};
 pub use self::source_volumes::SourceVolumeConfig;
+pub use self::window_state::WindowStateConfig;
 
 /// Hard ceiling for one device's delay compensation (±10 s).
 ///

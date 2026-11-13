@@ -91,6 +91,20 @@ fn main() {
             let settings = config::AppSettings::load(app.handle())
                 .map_err(|e| setup_failed("the app settings", e))?;
             app.manage(settings);
+            // The window's remembered geometry. The restore runs before the
+            // store is managed, so the events its own writes fire find no
+            // state to update — a restore is not a change worth recording.
+            // It is applied while the window is still hidden (`"visible":
+            // false` in the shipped config; the reveal waits for the
+            // webview's first frame), so the restore is never seen as a
+            // jump. The maximize, if the window was maximized when last
+            // seen, waits for the first focus after the reveal — see the
+            // `Focused` arm.
+            let window_state = config::WindowStateConfig::load(app.handle());
+            if let Some(window) = app.get_webview_window("main") {
+                window_state.restore_into(&window);
+            }
+            app.manage(window_state);
             // What each program's audio is measuring at. Every engine writes its
             // own program's level here and reads the others' from it, which is
             // what makes one program's level comparable with another's.
@@ -135,9 +149,11 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Two things happen here, and both are things the page cannot be
-            // trusted with: the close button's meaning, and a burst that must not
-            // outlive the window it was measured in.
+            // Three things happen here, and all are things the page cannot be
+            // trusted with: the close button's meaning, a burst that must not
+            // outlive the window it was measured in, and the window's own
+            // geometry — recorded as it happens and restored while nobody is
+            // looking (see `config/window_state.rs`).
             //
             // This cannot swallow a real quit: the tray's Quit goes through
             // `RunEvent::ExitRequested` and never closes a window, so the only
@@ -157,6 +173,16 @@ fn main() {
                             .app_handle()
                             .try_state::<config::AppSettings>()
                             .is_some_and(|settings| settings.close_to_tray());
+                        // The last geometry before the window goes away or
+                        // hides: the debounced flush may still be sleeping,
+                        // and a hide-to-tray window is not closed enough for
+                        // the exit path to be the next writer.
+                        if let Some(store) =
+                            window.app_handle().try_state::<config::WindowStateConfig>()
+                        {
+                            store.observe(window);
+                            store.flush_now();
+                        }
                         if hide {
                             api.prevent_close();
                             if let Err(e) = window.hide() {
@@ -171,6 +197,41 @@ fn main() {
                                 // the window went away — and because a webview that
                                 // died cannot ask for anything.
                                 end_any_calibration(window.app_handle());
+                            }
+                        }
+                    }
+                }
+                // The geometry the window is at, as it gets there. The
+                // startup restore runs before this store is managed, so its
+                // own writes find nothing to update; the store's dedup keeps
+                // the identical-value storms (a DPI change, a maximize
+                // cycle) from being writes at all.
+                WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
+                    if window.label() == "main" {
+                        if let Some(store) =
+                            window.app_handle().try_state::<config::WindowStateConfig>()
+                        {
+                            store.observe(window);
+                            store.schedule_flush(window.app_handle());
+                        }
+                    }
+                }
+                // The remembered maximize lands here, not in `setup`: Tauri
+                // maximizes through `ShowWindow(SW_MAXIMIZE)`, which displays
+                // a still-hidden window — applying it during setup would
+                // reveal the unstyled shell before the webview has painted.
+                // The reveal sets focus as its last step, so the first focus
+                // is the moment the window is actually on screen; the flag is
+                // taken once, and every focus after it is the user's.
+                WindowEvent::Focused(focused) => {
+                    if *focused && window.label() == "main" {
+                        if let Some(store) =
+                            window.app_handle().try_state::<config::WindowStateConfig>()
+                        {
+                            if store.take_pending_maximize() {
+                                if let Err(e) = window.maximize() {
+                                    log::warn!("could not restore the maximized window: {e}");
+                                }
                             }
                         }
                     }
@@ -282,6 +343,7 @@ fn on_run_event(app: &AppHandle, event: tauri::RunEvent) {
             // within one backstop interval, and the process out-ranking it is the
             // same rule that keeps the audio service from holding the exit open.
             end_any_calibration(app);
+            flush_window_state(app);
             release_pinned_routes(app);
         }
         _ => {}
@@ -297,6 +359,18 @@ fn on_run_event(app: &AppHandle, event: tauri::RunEvent) {
 fn end_any_calibration(app: &AppHandle) {
     if audio::calibration::cancel_live_run(app) {
         log::info!("the window cannot report it: ended the calibration burst in flight");
+    }
+}
+
+/// Land the window's remembered geometry one last time.
+///
+/// The debounced flush covers the ordinary paths, but a logoff or shutdown
+/// never reaches `CloseRequested` (the event loop is destroyed straight away),
+/// and the window may already be gone by the time this runs. The store holds
+/// the last observed geometry in memory — no window is needed to write it.
+fn flush_window_state(app: &AppHandle) {
+    if let Some(store) = app.try_state::<config::WindowStateConfig>() {
+        store.flush_now();
     }
 }
 
