@@ -4,6 +4,7 @@ import { MotionConfig } from 'framer-motion';
 import '@/i18n';
 import { installProductionGuards } from '@/lib/productionGuards';
 import App from './App';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import './styles/index.css';
 import { useRouterStore } from '@/stores/routerStore';
 
@@ -26,9 +27,14 @@ if (rootElement === null) {
 } else {
   createRoot(rootElement).render(
     <StrictMode>
-      <MotionConfig reducedMotion="user">
-        <App />
-      </MotionConfig>
+      {/* Outside MotionConfig on purpose: the boundary's fallback depends on
+          nothing the tree below may have crashed with, and it answers for the
+          whole tree, config included. */}
+      <ErrorBoundary>
+        <MotionConfig reducedMotion="user">
+          <App />
+        </MotionConfig>
+      </ErrorBoundary>
     </StrictMode>,
   );
 }
