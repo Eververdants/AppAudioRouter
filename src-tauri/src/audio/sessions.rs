@@ -258,13 +258,16 @@ fn collect_device_sessions(
 /// Fold one more sighting of a program into the row already listed for it.
 ///
 /// `active` is whether this sighting is a session in the `Active` state, and it
-/// decides the order of `device_ids`: the endpoint the program is *sounding
-/// through* goes first, whatever order the endpoints were enumerated in. That
+/// decides the order of `device_ids`: an `Active` sighting takes the front seat
+/// whenever the row is not sounding yet, so the endpoint the program is
+/// *sounding through* leads no matter where it sat in the enumeration. That
 /// order is the whole point — a program that moved from one device to another
 /// leaves an expired session behind and Core Audio may hand the old endpoint
 /// back first, which is exactly how a program ends up shown under a device it
 /// is not playing on. Sightings that are not active are appended in enumeration
-/// order, without displacing the sounding one.
+/// order, without displacing the sounding one; two `Active` sightings at once —
+/// a program genuinely sounding on two devices — keep enumeration order, where
+/// either endpoint is an equally true answer.
 ///
 /// Duplicates are dropped: a process may own several sessions (one per grouping
 /// parameter) on the very same endpoint.
