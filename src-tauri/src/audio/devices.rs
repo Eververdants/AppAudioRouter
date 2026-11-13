@@ -102,16 +102,7 @@ fn enumerate_devices_of_flow(
 
 /// Read the endpoint id and friendly name of one device.
 fn device_info(device: &IMMDevice) -> Result<AudioDevice, AudioError> {
-    // SAFETY: GetId returns a PWSTR we must free with CoTaskMemFree.
-    let id_pwstr = unsafe {
-        device
-            .GetId()
-            .map_err(|e| AudioError::Api(format!("GetId failed: {e}")))?
-    };
-    let id = crate::audio::pwstr_to_string(&id_pwstr);
-    unsafe {
-        windows::Win32::System::Com::CoTaskMemFree(Some(id_pwstr.as_ptr() as *const _));
-    }
+    let id = crate::audio::endpoint_id(device)?;
 
     // SAFETY: OpenPropertyStore with STGM_READ is valid.
     let props: IPropertyStore =

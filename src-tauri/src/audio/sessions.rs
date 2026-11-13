@@ -23,7 +23,7 @@ use windows::Win32::Media::Audio::{
     IMMDevice, IMMDeviceCollection, IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator,
     DEVICE_STATE_ACTIVE,
 };
-use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL};
+use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
 };
@@ -210,7 +210,7 @@ fn collect_device_sessions(
     // The endpoint's id travels with every session found on it: it is the only
     // fact that says where a program's sound is actually going, and it cannot
     // be recovered later — the session itself carries no device of its own.
-    let device_id = endpoint_id(device)?;
+    let device_id = crate::audio::endpoint_id(device)?;
 
     // SAFETY: Activate IAudioSessionManager2 on an active render device.
     let session_manager: IAudioSessionManager2 = unsafe {
@@ -278,20 +278,6 @@ fn absorb_session(listed: &mut AudioSession, device_id: &str, active: bool) {
     if !listed.device_ids.iter().any(|id| id == device_id) {
         listed.device_ids.push(device_id.to_string());
     }
-}
-
-/// The id of one endpoint, freed the way COM allocated it.
-fn endpoint_id(device: &IMMDevice) -> Result<String, AudioError> {
-    // SAFETY: GetId returns a PWSTR this function frees below.
-    let id = unsafe {
-        device
-            .GetId()
-            .map_err(|e| AudioError::Api(format!("GetId failed: {e}")))?
-    };
-    let text = crate::audio::pwstr_to_string(&id);
-    // SAFETY: balances GetId's allocation.
-    unsafe { CoTaskMemFree(Some(id.as_ptr() as *const _)) };
-    Ok(text)
 }
 
 /// Read one session of an enumerator into a listing entry, with whether it is

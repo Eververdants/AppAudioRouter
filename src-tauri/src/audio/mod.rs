@@ -20,7 +20,10 @@ use serde::Serialize;
 use thiserror::Error;
 use windows::core::{w, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, RPC_E_CHANGED_MODE, STILL_ACTIVE};
-use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
+use windows::Win32::Media::Audio::IMMDevice;
+use windows::Win32::System::Com::{
+    CoInitializeEx, CoTaskMemFree, CoUninitialize, COINIT_MULTITHREADED,
+};
 use windows::Win32::System::Threading::{
     AvRevertMmThreadCharacteristics, AvSetMmThreadCharacteristicsW, GetExitCodeProcess,
     GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
@@ -196,6 +199,25 @@ pub fn pwstr_to_string(pwstr: &PWSTR) -> String {
         }
         String::from_utf16_lossy(std::slice::from_raw_parts(pwstr.0, len))
     }
+}
+
+/// Read the id of one endpoint, freeing the string the way COM allocated it.
+///
+/// The endpoint id is the join key every walk shares — device enumeration,
+/// session attribution, the routing commands — and `GetId` hands it back as a
+/// raw `PWSTR`, so this is the one place the read and its `CoTaskMemFree`
+/// live.
+pub fn endpoint_id(device: &IMMDevice) -> Result<String, AudioError> {
+    // SAFETY: GetId returns a PWSTR this function frees below.
+    let id = unsafe {
+        device
+            .GetId()
+            .map_err(|e| AudioError::Api(format!("GetId failed: {e}")))?
+    };
+    let text = pwstr_to_string(&id);
+    // SAFETY: balances GetId's allocation.
+    unsafe { CoTaskMemFree(Some(id.as_ptr() as *const _)) };
+    Ok(text)
 }
 
 /// Render (playback) device info returned to frontend.
