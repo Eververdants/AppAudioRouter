@@ -6,6 +6,7 @@ mod autostart;
 mod commands;
 mod config;
 mod install;
+mod logging;
 mod platform;
 mod single_instance;
 mod tray;
@@ -22,21 +23,21 @@ const REVEAL_FALLBACK: Duration = Duration::from_secs(5);
 const RELEASE_ON_EXIT_TIMEOUT: Duration = Duration::from_millis(1500);
 
 fn main() {
-    // Release defaults to `warn` so per-session/device enumeration (which dumps
-    // window titles and endpoint ids) never lands in a shipped log file; debug
-    // builds stay at `info`. Override with RUST_LOG=app_audio_router=debug.
-    let default_filter = if cfg!(debug_assertions) {
-        "info"
-    } else {
-        "warn"
-    };
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(default_filter))
-        .init();
-
-    // Read before the window is built: the webview profile of *this* launch
-    // would otherwise look like proof that a version has run here before.
+    // Logging first: the banner names the version and the build, and every
+    // later line — including a setup failure — lands in the file it opens.
+    // The filter is `warn` in release so per-session/device enumeration (which
+    // dumps window titles and endpoint ids) never lands in a shipped log file;
+    // debug builds stay at `info`. Override with RUST_LOG=app_audio_router=debug.
+    // The file, the rotation bound and the always-on startup trace are
+    // `logging.rs`'s to explain.
     let context = tauri::generate_context!();
     let version = context.package_info().version.to_string();
+    logging::init(
+        &version,
+        platform::os_build(),
+        autostart::is_silent_launch(),
+        context.config().identifier.as_str(),
+    );
     let startup_notice = install::StartupNoticeState::for_launch(
         context.config().identifier.as_str(),
         version.as_str(),
@@ -49,6 +50,12 @@ fn main() {
             // A second launch lands in `acquire`'s `None` branch — it has already
             // asked the running instance to show its window — and exits quietly.
             let Some(guard) = single_instance::acquire(app.handle().clone()) else {
+                // The one breadcrumb this arm gets: a log that ends here says
+                // the launch lost the mutex race and left, before anything was
+                // touched.
+                logging::breadcrumb(
+                    "another instance holds the single-instance mutex; this launch exits",
+                );
                 // `exit` lives on the handle, not on `App` itself.
                 app.handle().exit(0);
                 return Ok(());
@@ -119,6 +126,12 @@ fn main() {
 
             let silent = autostart::is_silent_launch();
             spawn_reveal_watchdog(app.handle().clone(), silent);
+            // The last startup breadcrumb carries the one figure the webview
+            // side cannot report for itself: the runtime the page is about to
+            // load on. A log that ends here says setup finished and the page
+            // never came up — the white screen's own signature.
+            let webview = tauri::webview_version().unwrap_or_else(|_| "unreadable".to_string());
+            logging::breadcrumb(&format!("setup complete · webview {webview}"));
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -351,15 +364,23 @@ fn release_pinned_routes(app: &AppHandle) {
 fn spawn_reveal_watchdog(app: AppHandle, silent: bool) {
     tauri::async_runtime::spawn(async move {
         if silent {
+            logging::breadcrumb("silent launch: the reveal watchdog stands down");
             return;
         }
         tokio::time::sleep(REVEAL_FALLBACK).await;
         let Some(window) = app.get_webview_window("main") else {
             return;
         };
-        if matches!(window.is_visible(), Ok(false)) {
-            log::warn!("frontend did not reveal the window in time; showing it now");
-            let _ = window.show();
+        match window.is_visible() {
+            Ok(false) => {
+                log::warn!("frontend did not reveal the window in time; showing it now");
+                let _ = window.show();
+            }
+            Ok(true) => {
+                logging::breadcrumb("the frontend revealed the window before the watchdog fired");
+            }
+            // A visibility the window would not say is no verdict to record.
+            Err(_) => {}
         }
     });
 }
