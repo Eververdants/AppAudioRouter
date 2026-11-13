@@ -14,12 +14,15 @@ use tauri::State;
 use crate::audio;
 use crate::audio::duplication::{ActiveRoute, DuplicationManager};
 
-/// What this Windows can carry: the build number (`winver`'s own number) and
-/// the two capability floors read off it — whether process loopback (the thing
+/// What this Windows can carry: the build number (`winver`'s own number), the
+/// two capability floors read off it — whether process loopback (the thing
 /// multi-device output and feeds are built on) is available, and whether the
-/// per-app routing channel is old enough to be attested. The interface reads
-/// it once at boot and says at the entry points what this machine cannot do,
-/// instead of in an error card after.
+/// per-app routing channel is old enough to be attested — and the WebView2
+/// runtime the webview itself runs on. The interface reads it once at boot and
+/// says at the entry points what this machine cannot do, instead of in an
+/// error card after; the diagnostics page repeats the whole line, because the
+/// "which version, which webview" questions of a window that never rendered
+/// are answered by exactly these figures.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OsSupport {
@@ -28,10 +31,15 @@ pub struct OsSupport {
     pub build: Option<u32>,
     pub loopback: bool,
     pub routing: bool,
+    /// The WebView2 runtime version the loader reports, or `None` when it
+    /// would not say. Not a capability floor — a fact about the environment
+    /// the interface itself renders in.
+    pub webview_version: Option<String>,
 }
 
-/// Read the platform once. No COM, no blocking walk: the number is already in
-/// memory after the first ask.
+/// Read the platform once. No COM, no blocking walk: the build number is
+/// already in memory after the first ask, and the WebView2 read is the
+/// loader's one registry-level query — neither belongs on a blocking thread.
 #[tauri::command]
 pub fn os_support() -> OsSupport {
     let build = crate::platform::os_build();
@@ -39,6 +47,7 @@ pub fn os_support() -> OsSupport {
         build,
         loopback: crate::platform::build_supports_loopback(build),
         routing: crate::platform::build_supports_routing(build),
+        webview_version: tauri::webview_version().ok(),
     }
 }
 

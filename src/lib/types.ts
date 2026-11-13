@@ -25,11 +25,14 @@ export interface AudioDevice {
  *  multi-device output and feeds stand on — is available on it, and whether
  *  the build is new enough for the per-app routing channel to be attested
  *  (Windows 10 1809+). `build` is null when the machine would not say, which
- *  is not a refusal. */
+ *  is not a refusal. `webviewVersion` is the WebView2 runtime the interface
+ *  itself renders on — not a capability, but the first figure a "the window
+ *  never rendered" report asks for, so it rides the same answer. */
 export interface OsSupport {
   build: number | null;
   loopback: boolean;
   routing: boolean;
+  webviewVersion: string | null;
 }
 
 /** One stage of the signal path, as the diagnostics page shows it. A route's
