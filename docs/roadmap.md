@@ -297,6 +297,8 @@ ring 是 `VecDeque<u8>`，渲染周期里只有 `apply_gain`；延迟是 `i32` �
   - **导入的原生 IFileDialog 与诊断的设置页第三入口**：维持 v0 口径（`commands/profile.rs` 的注释与 `acceptance.md` 的 2.4.0 小节已记）。
   - **唤醒预算对照**：保留为 `acceptance.md` 的人工条目（`powercfg /energy` 真机对照），不做自动化。
 
+**低延迟口径追记（2026-11-14，回应「复制链 100 ms 延迟」的反馈）：** 维持**不做**，并把 2026-11-07 那句「否则只是把爆音调快」展开成可复核的理由。这 100 ms 不是 WASAPI 缓冲（`STREAM_BUFFER_DURATION` 的 200 ms 只是容量上限），是引擎垫在「捕获 → 播放」之间的软件积压（`LATENCY_TARGET_MS`），它同时是事件驱动渲染线程的调度缓冲——40 ms 约合 4 个 10 ms 设备周期，系统忙时的唤醒抖动在 100 ms 下不可闻、在 40 ms 下就是爆音；`TRIM_SLACK_MS`（20 ms 容差带）不同步缩的话，40 ms 的目标实际在 40–60 ms 间振荡，等于白降；统一压低对蓝牙副本最危险（period 更大、时钟漂得更远），按设备分层则要重写组时间线对齐的账（`mix.rs` 整本）。**重开条件**：2.5.0 的管线账本落地之后，作为独立小改动开实验分支（`LATENCY_TARGET_MS` 与 `TRIM_SLACK_MS` 联动缩放，可选配 MMCSS「Pro Audio」线程优先级），以真机 underrun 浸泡与蓝牙设备表现判收，不承诺数字；用户看到的数字是活账（`total_latency_ms` / `pipeline_ms`），改常量不动 README 的「约 100 ms / 100–140 ms」口径。
+
 ---
 
 ### S1 · 2.5.0 第一个处理器：参数均衡器
