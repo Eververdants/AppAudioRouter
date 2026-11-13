@@ -63,12 +63,13 @@ export interface BridgeState {
 }
 
 /** The `os_support` answer, mirrored from `commands/discovery.rs` — the build
- *  `winver` shows, and the floors the per-app routing channel and process
- *  loopback sit on. */
+ *  `winver` shows, the floors the per-app routing channel and process loopback
+ *  sit on, and the WebView2 runtime the interface renders on. */
 export interface BridgeOsSupport {
   build: number | null;
   loopback: boolean;
   routing: boolean;
+  webviewVersion: string | null;
 }
 
 /** Commands the fake backend should reject, by name. */

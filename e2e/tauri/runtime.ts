@@ -37,7 +37,12 @@ export function bridgeCore(initial: BridgeState): void {
     /** The machine's capability floors (`os_support`): a current Windows 11
      *  unless the spec installed an older machine. The spread above already
      *  carried an override in; this line is the default it falls back to. */
-    osSupport: initial.osSupport ?? { build: 26200, loopback: true, routing: true },
+    osSupport: initial.osSupport ?? {
+      build: 26200,
+      loopback: true,
+      routing: true,
+      webviewVersion: '141.0.0.0',
+    },
     routes: {} as Record<string, string[]>,
     /** Per-route engine generation, as `apply_route` handed it out. */
     routeGenerations: {} as Record<string, number>,

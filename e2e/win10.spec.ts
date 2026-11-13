@@ -12,7 +12,12 @@ import { addDevice, appRow, callsFor, changePrimary, openApp, applyPlan } from '
  * tab. Single-device routing, which needs none of that machinery, still lands.
  */
 
-const WIN10: BridgeOsSupport = { build: 19045, loopback: false, routing: true };
+const WIN10: BridgeOsSupport = {
+  build: 19045,
+  loopback: false,
+  routing: true,
+  webviewVersion: '109.0.1518.78',
+};
 
 /** Stage one programme's input onto the plan, through the dashed card. */
 async function addFeedTarget(page: Page, process: string) {
