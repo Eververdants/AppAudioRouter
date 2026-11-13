@@ -15,6 +15,7 @@ pub mod process_meta;
 pub mod routing;
 pub mod sessions;
 
+use log::warn;
 use serde::Serialize;
 use thiserror::Error;
 use windows::core::{w, PWSTR};
@@ -79,10 +80,12 @@ pub fn uninit_com(owned: bool) {
 /// why that backlog could not safely sit below ~100 ms. Registering with the
 /// same task class closes most of that gap, and is the reason the target can
 /// sit at 60 ms: the thread's own cadence stops being the bottleneck. The
-/// registration is best effort: a refusal leaves the thread ordinary and this
-/// answers `None`, which the callers only log about — an unnamed task class or
-/// an exhausted scheduler must never fail an engine that would otherwise play
-/// fine.
+/// registration is best effort: a refusal leaves the thread ordinary, and this
+/// answers `None` after logging the refusal — an unnamed task class or an
+/// exhausted scheduler must never fail an engine that would otherwise play
+/// fine. The log matters because a machine whose MMCSS tasks are gone (some
+/// system "optimizers" delete them) would otherwise lose the scheduling guard
+/// the 60 ms target leans on, silently and without a trace.
 pub fn enter_pro_audio() -> Option<ProAudioTask> {
     let mut index = 0;
     // SAFETY: thread-local MMCSS registration with a static task name; the
@@ -90,8 +93,14 @@ pub fn enter_pro_audio() -> Option<ProAudioTask> {
     // guard's drop, which runs on this same thread — the registration is
     // thread-specific, so it must not cross threads, and the callers hold the
     // guard for the life of the thread that took it.
-    let handle = unsafe { AvSetMmThreadCharacteristicsW(w!("Pro Audio"), &mut index) }.ok()?;
-    Some(ProAudioTask(handle))
+    let handle = unsafe { AvSetMmThreadCharacteristicsW(w!("Pro Audio"), &mut index) };
+    match handle {
+        Ok(handle) => Some(ProAudioTask(handle)),
+        Err(e) => {
+            warn!("MMCSS \"Pro Audio\" registration refused: {e}; audio threads keep ordinary priority");
+            None
+        }
+    }
 }
 
 /// One thread's MMCSS registration; dropping it reverts the priority.
