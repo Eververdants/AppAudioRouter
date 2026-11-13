@@ -204,7 +204,7 @@ AppAudioRouter/
 - 成对字面量**只有 `src/lib/types.ts` 一个家**，别再"记住两个文件"：`src/lib/types.test.ts` 直接读 Rust 源码逐条比对
   （TS ↔ Rust：`SOURCE_LEVEL_MAX` 400 ↔ `config::SOURCE_VOLUME_MAX`、`PRIMARY_VOLUME_MIN` 5 ↔ `config::PRIMARY_VOLUME_MIN_PERCENT`、
   `PRIMARY_VOLUME_MAX` 100 ↔ `config::SOURCE_VOLUME_NEUTRAL`、`DELAY_MAX_MS` 10000 ↔ `config::DELAY_MAX_MS`、
-  `LATENCY_TARGET_MS` 100 ↔ `audio/duplication.rs` 同名常量），**任何一边漂移就是一条测试红**，不再等人来肉眼对两种语言。
+  `LATENCY_TARGET_MS` 60 ↔ `audio/duplication.rs` 同名常量），**任何一边漂移就是一条测试红**，不再等人来肉眼对两种语言。
   ⚠️ 同一个测试还扫遍 `src/` 禁止第二处声明——组件里就地写一份数字就是它要抓的形状；`knownDuplicates` 白名单只准缩短，不是许可证。
   `lib/delay.ts` 只是把两枚延迟常量**转发**出去（数值仍在 `types.ts`）。主输出音量的上限**就是**源电平的中性值（同一枚 Rust 常量），两条轴不许当成一条改。
 
