@@ -1,9 +1,11 @@
 # Planning docs — not committed
 .planning/
 docs/mockups/
+docs/drafts/
 
 # Local agent workspace metadata
 .workbuddy/
+.zcode/
 
 # Dependencies
 node_modules/
