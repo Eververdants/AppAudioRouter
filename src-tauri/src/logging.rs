@@ -50,6 +50,14 @@ const MAX_LOG_BYTES: u64 = 1024 * 1024;
 /// The log file, inside `app_data_dir/logs`.
 const LOG_FILE: &str = "app-audio-router.log";
 
+/// The directory under `app_data_dir` that holds the log file. [`init`] creates
+/// it on every launch — the very first one included — so its presence is not
+/// evidence that an earlier version ran here. `install.rs` reads this name to
+/// exclude a directory whose only content is this folder when it tells a first
+/// run from an upgrade; the two share the constant so the exclusion cannot drift
+/// from the directory actually created.
+pub(crate) const LOGS_DIR: &str = "logs";
+
 /// The open log file. A separate static so both record paths and breadcrumbs
 /// reach it — and so one dead handle is dropped once for everyone.
 static FILE_HANDLE: OnceLock<Mutex<Option<File>>> = OnceLock::new();
@@ -185,7 +193,7 @@ fn log_file_path(identifier: &str) -> Option<PathBuf> {
     Some(
         Path::new(&base)
             .join(identifier)
-            .join("logs")
+            .join(LOGS_DIR)
             .join(LOG_FILE),
     )
 }

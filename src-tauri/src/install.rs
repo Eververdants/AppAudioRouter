@@ -16,7 +16,10 @@
 //! evidence is the two directories this app's own files live in.
 //!
 //! - `%APPDATA%\<identifier>` holds the JSON configuration, written only when
-//!   something was actually saved.
+//!   something was actually saved. The one exception is the `logs` folder
+//!   `logging::init` creates on every launch including the first, so a directory
+//!   whose only content is that folder is this launch's footprint, not a
+//!   predecessor's — see `InstallProbe::ran_before`.
 //! - `%LOCALAPPDATA%\<identifier>\EBWebView` is WebView2's profile, which a single
 //!   launch of any version creates.
 //!
@@ -86,6 +89,30 @@ fn version_below(a: &str, b: &str) -> bool {
     }
 }
 
+/// Whether `dir` holds nothing but the `logs` folder [`crate::logging::init`]
+/// creates on every launch, the first one included.
+///
+/// That footprint is not evidence of a prior run: a genuinely fresh machine has
+/// it the moment its log file is opened, which happens before this probe asks.
+/// An empty directory is *not* this footprint (it has no entries at all), so it
+/// still counts as evidence — it is what an installer or a pre-config version
+/// leaves. A directory that cannot be read is not treated as the footprint
+/// either: the conservative answer is to keep counting it, as the rest of this
+/// module does when the evidence is unclear.
+fn is_logs_only_footprint(dir: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    let mut any = false;
+    for entry in entries.flatten() {
+        any = true;
+        if entry.file_name().as_os_str() != std::ffi::OsStr::new(crate::logging::LOGS_DIR) {
+            return false;
+        }
+    }
+    any
+}
+
 /// The two kinds of launch the app comments on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -144,8 +171,20 @@ impl InstallProbe {
     /// has none of it — so the webview profile counts too. Its exact folder name
     /// is used because an installer is free to create the directory that holds
     /// it, while only a real launch creates the profile inside.
+    ///
+    /// The roaming directory is evidence with one exception: `logging::init`
+    /// creates `<app_dir>/logs` on *every* launch, the first one included, and it
+    /// runs before this probe. A directory whose entire content is that logs
+    /// folder is therefore the footprint of *this* launch, not of a predecessor,
+    /// and counting it read a genuinely fresh machine as an upgrade. Anything
+    /// else the directory holds — a saved config file, the state file — still
+    /// vouches for a prior run, and so does an empty directory, which is what an
+    /// installer or a pre-config version leaves behind.
     fn ran_before(&self) -> bool {
-        let configured = self.app_dir.as_ref().is_some_and(|dir| dir.exists());
+        let configured = self
+            .app_dir
+            .as_ref()
+            .is_some_and(|dir| dir.exists() && !is_logs_only_footprint(dir));
         let launched = self
             .local_dir
             .as_ref()
@@ -177,7 +216,8 @@ impl InstallProbe {
                 previous_version: None,
                 leftover_endpoints: true,
             }),
-            // Neither directory exists: an empty machine.
+            // No prior-run evidence: an empty machine, or one whose only
+            // footprint is the logs folder this launch just opened.
             None => Some(StartupNotice {
                 kind: NoticeKind::FirstRun,
                 previous_version: None,
@@ -422,6 +462,59 @@ mod tests {
         assert_eq!(notice.kind, NoticeKind::Upgrade);
         assert_eq!(notice.previous_version, None);
         assert!(notice.leftover_endpoints);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The regression the logs directory caused: `logging::init` creates
+    /// `<app_dir>/logs` before this probe runs, on the very first launch. A
+    /// roaming directory whose only content is that folder is this launch's own
+    /// footprint, so a genuinely fresh machine must still be welcomed as new —
+    /// not asked to inherit settings or reset endpoints it never had.
+    #[test]
+    fn a_logs_only_directory_is_a_first_run() {
+        let dir = std::env::temp_dir().join("aar-install-probe-logs-only");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("roaming").join(crate::logging::LOGS_DIR)).unwrap();
+        let notice = probe(Some(dir.join("roaming")), Some(dir.join("local")))
+            .notice("2.3.0")
+            .expect("a first run still says something");
+        assert_eq!(notice.kind, NoticeKind::FirstRun);
+        assert!(!notice.leftover_endpoints);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Real evidence beside the logs folder still vouches for a prior run: a
+    /// machine that saved a config file under the same directory is an upgrade,
+    /// logs folder or not.
+    #[test]
+    fn a_config_file_beside_the_logs_directory_is_an_update() {
+        let dir = std::env::temp_dir().join("aar-install-probe-logs-config");
+        let _ = std::fs::remove_dir_all(&dir);
+        let roaming = dir.join("roaming");
+        std::fs::create_dir_all(roaming.join(crate::logging::LOGS_DIR)).unwrap();
+        std::fs::write(roaming.join("route-memory.json"), r#"{"memory":{}}"#).unwrap();
+        let notice = probe(Some(roaming), Some(dir.join("local")))
+            .notice("2.3.0")
+            .expect("an update is worth mentioning");
+        assert_eq!(notice.kind, NoticeKind::Upgrade);
+        assert!(notice.leftover_endpoints);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The webview profile is the other half of the evidence and outranks the
+    /// logs footprint: a machine that ran any version has `EBWebView`, so even a
+    /// roaming directory holding nothing but logs is an upgrade once the profile
+    /// is there.
+    #[test]
+    fn a_webview_profile_beside_the_logs_directory_is_an_update() {
+        let dir = std::env::temp_dir().join("aar-install-probe-logs-profile");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("roaming").join(crate::logging::LOGS_DIR)).unwrap();
+        std::fs::create_dir_all(dir.join("local").join(PROFILE_DIR)).unwrap();
+        let notice = probe(Some(dir.join("roaming")), Some(dir.join("local")))
+            .notice("2.3.0")
+            .expect("an update is worth mentioning");
+        assert_eq!(notice.kind, NoticeKind::Upgrade);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
