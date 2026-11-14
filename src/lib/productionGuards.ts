@@ -29,13 +29,15 @@ export function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * Standard editing shortcuts must keep working while an input is focused.
- * None of these are in the inspector block list today, but keeping the
- * exemption explicit prevents a future browser-shortcut guard from eating
- * copy/paste/select-all/undo in editable controls.
+ * Standard editing shortcuts must keep working while an input is focused:
+ * copy/paste/select-all/undo and their shifted variants (Ctrl+Shift+Z redo,
+ * Ctrl+Shift+V paste without formatting). A combo the inspector guard claims is
+ * not one of them — Ctrl+Shift+C is the element picker, not copy — so it is
+ * never exempted, not even inside an input.
  */
 export function isEditingShortcut(event: KeyboardEvent): boolean {
   if (!isEditableTarget(event.target)) return false;
+  if (isInspectorShortcut(event)) return false;
 
   const key = event.key.toLowerCase();
   const commandKey = event.ctrlKey || event.metaKey;

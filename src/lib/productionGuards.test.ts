@@ -90,6 +90,35 @@ describe('isEditingShortcut', () => {
     expect(isEditingShortcut(keyEvent({ key: 'r', ctrlKey: true, target: input }))).toBe(false);
     expect(isEditingShortcut(keyEvent({ key: 'a', target: input }))).toBe(false);
   });
+
+  it('does not exempt the inspector triples inside an input', () => {
+    // Ctrl+Shift+C is the element picker, not copy: an exemption here would let
+    // the one combo the guard exists for through whenever an input has focus.
+    const input = editingTarget('INPUT');
+    for (const code of ['KeyI', 'KeyJ', 'KeyC']) {
+      const event = keyEvent({
+        key: code.slice(3),
+        code,
+        ctrlKey: true,
+        shiftKey: true,
+        target: input,
+      });
+      expect(isEditingShortcut(event)).toBe(false);
+      expect(isInspectorShortcut(event)).toBe(true);
+    }
+    // macOS spells the same picker Cmd+Option+C.
+    const mac = keyEvent({ key: 'C', code: 'KeyC', metaKey: true, altKey: true, target: input });
+    expect(isEditingShortcut(mac)).toBe(false);
+  });
+
+  it('keeps the shifted editing variants the inspector does not claim', () => {
+    const input = editingTarget('INPUT');
+    // Redo and paste-without-formatting: shifted, and still editing.
+    for (const key of ['z', 'v']) {
+      const event = keyEvent({ key, ctrlKey: true, shiftKey: true, target: input });
+      expect(isEditingShortcut(event)).toBe(true);
+    }
+  });
 });
 
 describe('isInspectorShortcut', () => {
