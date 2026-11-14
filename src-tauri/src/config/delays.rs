@@ -62,8 +62,12 @@ struct DelayConfigInner {
 
 impl DelayMap {
     /// Pull every stored value into the supported bounds: ones past the hard
-    /// ceiling are clamped to it, and ones clamped to 0 are dropped. Both
-    /// layers: an override is the same kind of number a default is.
+    /// ceiling are clamped to it, and device entries clamped to 0 are dropped.
+    /// The route layer keeps the delete-on-equal rule [`DelayMap::store_override`]
+    /// writes with: an override that repeats the device's own value is a second
+    /// copy of the same number, not a fact — but a 0 standing over a non-zero
+    /// device is a real ask ("this copy plays with no added delay") and survives
+    /// the load, exactly as the write path and the engine honor it.
     ///
     /// The file is user-editable and was written by older versions, and neither
     /// is bound by what this build supports: a delay past the engine's ring
@@ -76,7 +80,20 @@ impl DelayMap {
         for delay in self.overrides.values_mut() {
             *delay = (*delay).clamp(-DELAY_MAX_MS, DELAY_MAX_MS);
         }
-        self.overrides.retain(|_, delay| *delay != 0);
+        // Collect then remove: the judgement reads the device layer, so it
+        // cannot run inside a `retain` that borrows the overrides mutably.
+        let repeats: Vec<String> = self
+            .overrides
+            .iter()
+            .filter(|(key, delay)| {
+                let device = key.split_once(OVERRIDE_SEP).map(|(_, d)| d).unwrap_or("");
+                **delay == self.default_of(device)
+            })
+            .map(|(key, _)| key.clone())
+            .collect();
+        for key in repeats {
+            self.overrides.remove(&key);
+        }
     }
 
     /// The device's own delay — the layer the settings page and the calibration
@@ -336,6 +353,35 @@ mod tests {
         map.sanitize();
         assert_eq!(map.overrides[&override_key("a.exe", "dev")], DELAY_MAX_MS);
         assert!(!map.overrides.contains_key(&override_key("b.exe", "dev")));
+    }
+
+    /// A 0 route override over a non-zero device is a real ask — "this copy
+    /// plays with no added delay" — and the load must not erase it: the write
+    /// path stores it and the engine honors it, so dropping it on sanitize
+    /// would silently revert the route to the device's delay after a restart.
+    /// Only an override that *repeats* the device's own value is the drift the
+    /// delete-on-equal rule removes (a 0 over an unset device repeats its 0).
+    #[test]
+    fn a_zero_override_over_a_nonzero_device_survives_the_load() {
+        let mut map = DelayMap::default();
+        map.store("dev", 120).unwrap();
+        map.store_override("a.exe", "dev", 0).unwrap();
+        assert_eq!(map.effective("a.exe", "dev"), 0);
+
+        // The published file says the same thing, and a later load reads it
+        // back with the override still standing — not reverted to the device.
+        let json = serde_json::to_string(&map).unwrap();
+        let mut back: DelayMap = serde_json::from_str(&json).unwrap();
+        back.sanitize();
+        assert_eq!(back.overrides.get(&override_key("a.exe", "dev")), Some(&0));
+        assert_eq!(back.effective("a.exe", "dev"), 0);
+
+        // A 0 over an *unset* device repeats that device's 0 and is the drift
+        // the rule removes. The write path would never store it (delete-on-equal),
+        // so plant it the way a hand-edited file would and let the load clean it.
+        map.overrides.insert(override_key("b.exe", "bare"), 0);
+        map.sanitize();
+        assert!(!map.overrides.contains_key(&override_key("b.exe", "bare")));
     }
 
     /// The other half of the same rule, on the way *in* rather than on the way
