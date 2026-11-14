@@ -64,7 +64,10 @@ pub struct ImportReport {
 
 /// Pack the eight files into one profile value. A file that is absent or does
 /// not parse stays out of the map; both facts are the exporting machine's
-/// truth, and neither is an error.
+/// truth, and neither is an error. A file that cannot be read for any other
+/// reason also stays out — import treats absent as "do not touch", so a failed
+/// read never deletes anything — but is logged, so a transient failure is not
+/// silently mistaken for absence.
 pub fn pack(app_data: &Path) -> Profile {
     let mut files = BTreeMap::new();
     for name in PROFILE_FILES {
@@ -76,9 +79,17 @@ pub fn pack(app_data: &Path) -> Profile {
                 }
                 Err(e) => log::warn!("profile export: {name} does not parse; skipped: {e}"),
             },
-            Err(_) => {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 // Absent: the machine had nothing there. Recorded as a fact,
                 // not an error, by leaving it out of the map.
+            }
+            Err(e) => {
+                // A read that failed for any other reason — a permission denial,
+                // a transient lock — is not the same fact as absence. It is still
+                // left out (import never deletes on a failed read), but said out
+                // loud: a silent skip would export a profile that looks like the
+                // machine had nothing there.
+                log::warn!("profile export: {name} could not be read; skipped: {e}");
             }
         }
     }
@@ -161,9 +172,10 @@ fn timestamp() -> String {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
-        .as_secs();
-    // Seconds since the epoch are already sortable and unique enough for a
-    // directory a person visits twice a year.
+        .as_millis();
+    // Milliseconds since the epoch are sortable and fine-grained enough that two
+    // exports — or two import backups — in the same second no longer collide on
+    // one name and overwrite each other.
     format!("{now}")
 }
 
@@ -284,6 +296,38 @@ mod tests {
         let report = import_from(&dir, &dir.join("p.json")).unwrap();
         assert_eq!(report.imported, vec!["route-memory.json".to_string()]);
         assert!(!dir.join("someday.json").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The name carries millisecond precision, not seconds: two exports (or two
+    /// import backups) in the same second no longer collide on one name. A revert
+    /// to `as_secs` would put the stamp three orders of magnitude below this
+    /// floor and fail.
+    #[test]
+    fn the_timestamp_carries_millisecond_precision() {
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let stamp: u128 = timestamp().parse().unwrap();
+        assert!(
+            stamp >= u128::from(secs) * 1000,
+            "{stamp} is not milliseconds"
+        );
+        assert!(stamp < u128::from(secs + 2) * 1000);
+    }
+
+    /// A read that fails for a reason other than absence is still skipped — the
+    /// export never fails over one unreadable file — but it is the branch that
+    /// now warns instead of silently treating the failure as "nothing there".
+    #[test]
+    fn a_file_that_cannot_be_read_is_skipped_not_fatal() {
+        let dir = temp_dir("pack-unreadable");
+        // A directory where a config file would be: `read_to_string` fails with
+        // something other than `NotFound`.
+        std::fs::create_dir_all(dir.join("device-delays.json")).unwrap();
+        let profile = pack(&dir);
+        assert!(!profile.files.contains_key("device-delays.json"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
