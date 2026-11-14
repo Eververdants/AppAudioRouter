@@ -248,6 +248,9 @@ impl AudioPolicyConfig {
             )));
         }
 
+        // SAFETY: a COM object begins with a pointer to its vtable; `raw` is the
+        // live factory the activation handed back, so its first word is that
+        // pointer.
         let vtable = unsafe { *(raw as *const usize) };
         let activated = Self::discover_interface_iid(raw, vtable)
             .and_then(|target_iid| Self::query_interface(raw, &target_iid));
@@ -303,6 +306,8 @@ impl AudioPolicyConfig {
             out: *mut *mut core::ffi::c_void,
         ) -> windows::core::HRESULT;
 
+        // SAFETY: `raw` is the live factory; its first word is the vtable pointer
+        // every COM object begins with.
         let vtable = unsafe { *(raw as *const usize) };
         // SAFETY: QI is IUnknown slot 0.
         let qi: QIFn = unsafe { core::mem::transmute(*(vtable as *const usize)) };
@@ -315,6 +320,8 @@ impl AudioPolicyConfig {
                 iid, hr.0
             )));
         }
+        // SAFETY: `obj` is the interface the QI just returned (checked non-null
+        // above); its first word is that interface's vtable pointer.
         let vtable = unsafe { *(obj as *const usize) };
         Ok(Self { obj, vtable })
     }
@@ -388,6 +395,9 @@ impl AudioPolicyConfig {
                 device_id: *mut HSTRING, // HSTRING out
             ) -> windows::core::HRESULT;
 
+        // SAFETY: slot 26's signature is the one documented at module level and
+        // attested by the IID discovery; the vtable word at that position is the
+        // function this transmute names.
         let f: GetPersistedDefaultAudioEndpointFn = unsafe {
             core::mem::transmute(*((self.vtable + SLOT_GET_PERSISTED_DEFAULT * 8) as *const usize))
         };
