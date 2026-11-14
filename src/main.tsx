@@ -1,12 +1,15 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+
 import { MotionConfig } from 'framer-motion';
+
 import '@/i18n';
-import { installProductionGuards } from '@/lib/productionGuards';
-import App from './App';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import './styles/index.css';
+import { installProductionGuards } from '@/lib/productionGuards';
 import { useRouterStore } from '@/stores/routerStore';
+
+import App from './App';
+import './styles/index.css';
 
 // Release builds only: suppress the browser context menu and inspector shortcuts.
 installProductionGuards();

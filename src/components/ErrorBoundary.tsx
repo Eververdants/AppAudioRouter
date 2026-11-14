@@ -63,7 +63,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           程序本身还在运行，点下面的按钮重新加载界面。 The app itself is still running — reload the
           interface below.
         </p>
-        <pre className="well max-h-40 max-w-[640px] overflow-auto rounded-ctl p-3 text-left font-mono text-xs leading-relaxed text-text-muted">
+        <pre
+          tabIndex={0}
+          className="well max-h-40 max-w-[640px] overflow-auto rounded-ctl p-3 text-left font-mono text-xs leading-relaxed text-text-muted outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+        >
           {error.message || String(error)}
         </pre>
         <button

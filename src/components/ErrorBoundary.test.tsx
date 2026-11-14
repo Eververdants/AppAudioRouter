@@ -45,6 +45,7 @@ afterEach(() => {
   container?.remove();
   root = null;
   container = null;
+  consoleError?.mockRestore();
   consoleError = null;
 });
 

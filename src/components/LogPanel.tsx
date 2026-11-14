@@ -65,6 +65,15 @@ export function LogPanel() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const [errorsOnly, setErrorsOnly] = useState(false);
   const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle');
+  // The copy button's one-word answer resets on a timer; leaving the record
+  // must not leave it firing into an unmounted panel.
+  const copyTimer = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+    },
+    [],
+  );
 
   const errorCount = useMemo(() => logs.filter((log) => log.level === 'error').length, [logs]);
   const shown = useMemo(
@@ -89,7 +98,8 @@ export function LogPanel() {
       // that did not happen, and the button has to say so rather than pretend.
       setCopied('failed');
     }
-    window.setTimeout(() => setCopied('idle'), 1600);
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopied('idle'), 1600);
   };
 
   return (

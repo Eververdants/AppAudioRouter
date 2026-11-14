@@ -179,7 +179,14 @@ export function TitleBar({
                 )}
                 <span className="relative">{t(item.labelKey)}</span>
                 {item.id === 'activity' && unreadErrors > 0 && (
-                  <span aria-hidden="true" className="led led-error relative ml-1.5" />
+                  <>
+                    <span aria-hidden="true" className="led led-error relative ml-1.5" />
+                    {/* The dot is a lamp, not a word: the count beside it is what
+                        a screen reader reads, so the mark is not silent. */}
+                    <span className="sr-only">
+                      {unreadErrors} {t('logPanel.errorsOnly')}
+                    </span>
+                  </>
                 )}
               </button>
             );

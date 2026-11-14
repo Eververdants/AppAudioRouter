@@ -44,7 +44,7 @@ export function RememberedChip({
         onClick={() => onForget(entry.exeName)}
         aria-label={label}
         title={label}
-        className="pressable flex h-4 w-4 flex-none items-center justify-center rounded-full text-text-muted outline-none hover:bg-error/10 hover:text-error focus-visible:ring-2 focus-visible:ring-error/50"
+        className="hit pressable flex h-4 w-4 flex-none items-center justify-center rounded-full text-text-muted outline-none hover:bg-error/10 hover:text-error focus-visible:ring-2 focus-visible:ring-error/50"
       >
         <svg
           width="8"

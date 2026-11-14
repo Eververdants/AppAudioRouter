@@ -112,15 +112,25 @@ export function Toast() {
   const entries = snapshot?.entries ?? [];
   const only = entries[0];
 
+  // The card unmounts with the press, so the caret needs a host that stays: the
+  // title bar's chosen view key is always present and always able, the way the
+  // settings page keeps its back button for a dialog whose opener has gone. The
+  // "why" door needs none of this — the sheet it opens takes the caret itself.
+  const focusHost = () => {
+    const host =
+      document.querySelector<HTMLElement>('header [aria-current="page"]') ??
+      document.querySelector<HTMLElement>('header [data-view]');
+    host?.focus();
+  };
+
   return (
     // The layer spans the bottom of the window but takes no pointer events: only
     // the cards themselves are clickable, so whatever is behind it stays usable.
     // Two cards can stand at once (a route undo and an error); they stack.
-    // Anchored above the standing chrome rather than under it: the tuning
-    // strip takes the bottom band, the routed capsule sits 56px up, and a
-    // toast at the very bottom covered whichever of them was on screen. A
-    // stack of two rises away from the board instead of over it.
-    <div className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex flex-col items-center justify-center gap-2 px-4">
+    // Anchored near the bottom edge: the tuning strip and routed capsule that
+    // once owned the bottom band are gone (2026-11-14), so nothing stands there
+    // for a toast to cover. A stack of two rises away from the board.
+    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex flex-col items-center justify-center gap-2 px-4">
       <AnimatePresence>
         {errorNotice !== null && (
           <motion.div
@@ -188,6 +198,7 @@ export function Toast() {
                 onClick={() => {
                   setView('activity');
                   dismissError();
+                  focusHost();
                 }}
                 className="pressable h-5 rounded-full px-2 text-xs font-semibold text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
               >
@@ -195,7 +206,10 @@ export function Toast() {
               </button>
               <button
                 type="button"
-                onClick={() => dismissError()}
+                onClick={() => {
+                  dismissError();
+                  focusHost();
+                }}
                 className="pressable mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full text-xs text-text-muted outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:bg-surface-hover focus-visible:text-text-primary"
                 title={t('toast.dismiss')}
                 aria-label={t('toast.dismiss')}
