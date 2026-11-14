@@ -173,15 +173,17 @@ export function ScrubReadout({
   // listener has to be attached by hand to keep a scroll over the stage from
   // also scrolling whatever is behind it. The handler reads the latest closure
   // through a ref, so re-subscribing per render is not needed.
-  const latest = useRef({ stepBy, editing, flushSteps });
+  const latest = useRef({ stepBy, editing, flushSteps, commit });
   useEffect(() => {
-    latest.current = { stepBy, editing, flushSteps };
+    latest.current = { stepBy, editing, flushSteps, commit };
   });
   useEffect(
     () => () => {
-      // The control can disappear with a step still pending — a device unplugged
-      // mid-scroll, or the view switching away. Write it rather than lose it.
+      // The control can disappear with a step still pending or a figure half-typed
+      // — a device unplugged mid-scroll, or the view switching away. Write both
+      // rather than lose them, exactly as a blur would; Escape still abandons.
       latest.current.flushSteps();
+      latest.current.commit();
     },
     [],
   );

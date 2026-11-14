@@ -103,4 +103,22 @@ describe('ScrubReadout typing', () => {
     // The key went back to the host span, not to the document.
     expect(document.activeElement).toBe(container?.querySelector('[role="slider"]') ?? null);
   });
+
+  // The same promise `useDelayValue` makes: a figure the user can see is not lost
+  // because the control went away — an unmount commits it, exactly as a blur would.
+  it('commits a typed figure when the control unmounts mid-edit', () => {
+    edit('250');
+    act(() => root?.unmount());
+    root = null;
+    expect(onCommit.mock.calls).toEqual([[250]]);
+  });
+
+  it('keeps Escape as the only way to drop an edit, even on unmount', () => {
+    const input = edit('222');
+    press(input, 'Escape');
+    expect(onCommit).not.toHaveBeenCalled();
+    act(() => root?.unmount());
+    root = null;
+    expect(onCommit).not.toHaveBeenCalled();
+  });
 });

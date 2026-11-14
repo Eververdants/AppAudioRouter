@@ -152,7 +152,7 @@ export function Select({
         }
         break;
       case 'End':
-        if (open) {
+        if (open && options.length > 0) {
           event.preventDefault();
           setActiveIndex(options.length - 1);
         }
