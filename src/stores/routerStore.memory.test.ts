@@ -276,4 +276,32 @@ describe('remembered routes', () => {
     const applied = backend.calls.filter((c) => c.cmd === 'apply_route');
     expect(applied[applied.length - 1]?.args).toMatchObject({ deviceIds: ['speakers'] });
   });
+
+  it('writes the memory on a remembered plug, and the next launch reads it back', async () => {
+    // The fake backend saves the row on `remember: true` the way the real
+    // command does (`commands/routes.rs`); without that write this round-trip
+    // would pass on an empty file and prove nothing.
+    const backend = installBackend();
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC],
+      selectedPids: [MUSIC.pid],
+      autoRemember: true,
+      defaultDeviceId: 'speakers',
+    });
+
+    await state().plugDevice('tv');
+    expect(backend.remembered).toEqual([['music.exe', ['tv']]]);
+
+    // The next launch: the memory read is what puts the row back on the
+    // settings list. Auto-remember off keeps the queued restore from claiming
+    // the process — this test is about the file, not the delivery.
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC],
+      autoRemember: false,
+    });
+    await state().loadRememberedRoutes();
+    expect(state().rememberedRoutes).toEqual([{ exeName: 'music.exe', deviceIds: ['tv'] }]);
+  });
 });

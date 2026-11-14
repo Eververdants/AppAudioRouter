@@ -671,8 +671,14 @@ describe('engine events', () => {
 
 describe('retryRegainedMirrors', () => {
   // The retry claims a pid+device pair for the whole run (mirrorRetryDecided),
-  // so these use pids nothing else in this file has decided about.
+  // and the set is never reset between tests. Each test therefore uses its own
+  // pid: sharing one would let the first test's claim empty `regains` for the
+  // rest, so a deleted guard (device-back / applying / auto-remember) would
+  // still read as green.
   const RETURNING: AudioSession = { pid: 6301, exe_name: 'returning.exe' };
+  const AWAY: AudioSession = { pid: 6302, exe_name: 'returning.exe' };
+  const IN_FLIGHT: AudioSession = { pid: 6303, exe_name: 'returning.exe' };
+  const UNBACKED: AudioSession = { pid: 6304, exe_name: 'returning.exe' };
 
   it('re-lands the remembered copy the route lost, once per device', async () => {
     const backend = installBackend();
@@ -708,9 +714,9 @@ describe('retryRegainedMirrors', () => {
     const backend = installBackend();
     reset({
       devices: [SPEAKERS],
-      sessions: [RETURNING],
-      routedPids: { [RETURNING.pid]: ['speakers'] },
-      engineGenerations: { [RETURNING.pid]: 3 },
+      sessions: [AWAY],
+      routedPids: { [AWAY.pid]: ['speakers'] },
+      engineGenerations: { [AWAY.pid]: 3 },
       rememberedRoutes: [{ exeName: 'returning.exe', deviceIds: ['speakers', 'tv'] }],
     });
 
@@ -724,10 +730,10 @@ describe('retryRegainedMirrors', () => {
     const backend = installBackend();
     reset({
       devices: [SPEAKERS, TV],
-      sessions: [RETURNING],
+      sessions: [IN_FLIGHT],
       applying: true,
-      routedPids: { [RETURNING.pid]: ['speakers'] },
-      engineGenerations: { [RETURNING.pid]: 3 },
+      routedPids: { [IN_FLIGHT.pid]: ['speakers'] },
+      engineGenerations: { [IN_FLIGHT.pid]: 3 },
       rememberedRoutes: [{ exeName: 'returning.exe', deviceIds: ['speakers', 'tv'] }],
     });
 
@@ -743,10 +749,10 @@ describe('retryRegainedMirrors', () => {
     const backend = installBackend();
     reset({
       devices: [SPEAKERS, TV],
-      sessions: [RETURNING],
+      sessions: [UNBACKED],
       autoRemember: false,
-      routedPids: { [RETURNING.pid]: ['speakers'] },
-      engineGenerations: { [RETURNING.pid]: 3 },
+      routedPids: { [UNBACKED.pid]: ['speakers'] },
+      engineGenerations: { [UNBACKED.pid]: 3 },
       rememberedRoutes: [{ exeName: 'returning.exe', deviceIds: ['speakers', 'tv'] }],
     });
 

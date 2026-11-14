@@ -518,4 +518,85 @@ describe('feeds', () => {
       ),
     ).toBe(true);
   });
+
+  it('logs a refused restore once, without a card, and leaves the claim spent', async () => {
+    // A background pass nobody asked for: the refusal is a line in the record,
+    // not a Toast — and the claim stays spent so the next refresh cannot retry
+    // (and re-log) the same failure. The rule stays on file for the next launch.
+    const SOURCE: AudioSession = { pid: 8701, exe_name: 'refused-restore-source.exe' };
+    const TARGET: AudioSession = { pid: 8702, exe_name: 'refused-restore-target.exe' };
+    const backend = installBackend({
+      sessions: [SOURCE, TARGET],
+      feeds: [['refused-restore-source.exe', 'refused-restore-target.exe']],
+      carrier: { render: 'cable-in', capture: 'cable-out' },
+      fail: (cmd) => cmd === 'set_feed_target',
+    });
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [SOURCE, TARGET],
+      feedCarrier: { render: 'cable-in', capture: 'cable-out' },
+    });
+
+    await state().loadFeeds();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(lastLog()?.level).toBe('error');
+    expect(lastLog()?.message).toContain('set_feed_target');
+    expect(state().errorNotice).toBeNull();
+    expect(state().rememberedFeeds).toHaveLength(1);
+
+    // The pass a refresh provokes has nothing left to ask — or to log.
+    await state().restoreRememberedFeeds();
+    expect(backend.calls.filter((c) => c.cmd === 'set_feed_target')).toHaveLength(1);
+    expect(state().logs.filter((entry) => entry.level === 'error')).toHaveLength(1);
+  });
+
+  it('cuts a feed aimed at a silent app through the pool, and the rule stays gone', async () => {
+    // The receiving end is on no session list — the window pool is what names
+    // it, on the landing and on the cut alike. A removal the backend could not
+    // resolve would leave the rule standing to come back on the next read.
+    const SOURCE: AudioSession = { pid: 7201, exe_name: 'window-cut-source.exe' };
+    const IDLE_TARGET: AudioSession = { pid: 7202, exe_name: 'window-cut-target.exe' };
+    const backend = installBackend({ sessions: [SOURCE], windowApps: [IDLE_TARGET] });
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [SOURCE],
+      windowApps: [IDLE_TARGET],
+      feedCarrier: backend.carrier,
+    });
+
+    await state().addFeed(SOURCE.pid, IDLE_TARGET.pid);
+    expect(backend.feeds).toEqual([['window-cut-source.exe', 'window-cut-target.exe']]);
+
+    await state().removeFeed(SOURCE.pid, IDLE_TARGET.pid);
+    expect(state().feeds[SOURCE.pid]).toBeUndefined();
+    expect(state().rememberedFeeds).toEqual([]);
+    expect(backend.feeds).toEqual([]);
+
+    // The next memory read must find nothing to put back.
+    await state().loadFeeds();
+    expect(state().rememberedFeeds).toEqual([]);
+    expect(state().feeds[SOURCE.pid]).toBeUndefined();
+  });
+
+  it('says a removal it cannot resolve, and puts the wire back', async () => {
+    // The target left both lists while its wire stood: the backend cannot name
+    // the rule to forget, and the refusal rolls the optimistic cut back rather
+    // than leaving the board empty over a rule still on file.
+    const SOURCE: AudioSession = { pid: 7211, exe_name: 'gone-source.exe' };
+    const GONE_PID = 7212;
+    installBackend({ sessions: [SOURCE] });
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [SOURCE],
+      feeds: { [SOURCE.pid]: [GONE_PID] },
+      rememberedFeeds: [{ sourceExe: 'gone-source.exe', targetExe: ['gone-target.exe'] }],
+    });
+
+    await state().removeFeed(SOURCE.pid, GONE_PID);
+
+    expect(state().feeds[SOURCE.pid]).toEqual([GONE_PID]);
+    expect(state().rememberedFeeds[0]?.targetExe).toEqual(['gone-target.exe']);
+    expect(state().errorNotice?.message).toContain('is gone');
+  });
 });

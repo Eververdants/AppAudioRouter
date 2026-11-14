@@ -170,6 +170,17 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
         const pid = args.pid as number;
         const deviceIds = [...(args.deviceIds as string[])];
         backend.routes[pid] = deviceIds;
+        // The real command saves the memory when `remember` is set
+        // (`commands/routes.rs`), case-insensitively replacing the executable's
+        // one entry — so a remembered apply round-trips through the file the
+        // next launch reads, and a restore (`remember: false`) does not re-write it.
+        if (args.remember === true) {
+          const exeName = args.exeName as string;
+          backend.remembered = [
+            ...backend.remembered.filter(([name]) => name.toLowerCase() !== exeName.toLowerCase()),
+            [exeName, deviceIds],
+          ];
+        }
         // The real command starts an engine only when there are copies; a
         // single-device route is just the per-app endpoint and reports 0.
         let reply = 0;
@@ -278,8 +289,26 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
         return backend.holdFeed === null ? answer() : backend.holdFeed.then(answer);
       }
       case 'remove_feed_target': {
-        const source = backend.sessions.find((s2) => s2.pid === args.sourcePid)?.exe_name ?? '';
-        const target = backend.sessions.find((s2) => s2.pid === args.targetPid)?.exe_name ?? '';
+        const sourcePid = args.sourcePid as number;
+        const targetPid = args.targetPid as number;
+        if (sourcePid === 0 || targetPid === 0) {
+          throw new Error('a feed needs two real processes');
+        }
+        // The real command asks the pins first and the live process second
+        // (`commands/feeds.rs`); the fake has no pins, so the process lists —
+        // sessions and the window pool a silent target lives in — are the whole
+        // answer. A name neither can give is a refusal, not a silent release of
+        // everything: an `Ok([])` here would report a removal that never happened.
+        const nameOf = (pid: number): string =>
+          [...backend.sessions, ...backend.windowApps].find((s2) => s2.pid === pid)?.exe_name ?? '';
+        const source = nameOf(sourcePid);
+        const target = nameOf(targetPid);
+        if (source === '' || target === '') {
+          throw new Error(
+            `the program behind this feed (PID ${sourcePid} in, PID ${targetPid} out) is gone, ` +
+              'so its rule cannot be found to be forgotten — clear the remembered feed instead',
+          );
+        }
         backend.feeds = backend.feeds.filter(
           ([s2, t]) =>
             !(
@@ -305,6 +334,10 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
         backend.feeds = [];
         backend.delays = [];
         backend.volumes = [];
+        // The real wipe clears both tuning layers (`DelayConfig::clear`,
+        // `VolumeConfig::clear`), overrides included.
+        backend.routeDelays = [];
+        backend.routeVolumes = [];
         return null;
       case 'get_device_delays':
         return backend.delays;
@@ -319,9 +352,12 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
         if (Math.abs(delay) > DELAY_MAX_MS) {
           throw new Error(`delay ${delay} ms is outside the supported ±${DELAY_MAX_MS} ms bound`);
         }
+        // The real store drops an override that repeats the device's own value
+        // (`config/delays.rs`): inheriting is the absence, not a second copy.
+        const deviceDelay = backend.delays.find(([d]) => d === device)?.[1] ?? 0;
         backend.routeDelays = [
           ...backend.routeDelays.filter(([e, d]) => e !== exe || d !== device),
-          ...(delay === 0 ? [] : [[exe, device, delay] as [string, string, number]]),
+          ...(delay === deviceDelay ? [] : [[exe, device, delay] as [string, string, number]]),
         ];
         return null;
       }
@@ -336,9 +372,15 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
         const device = String(args.deviceId);
         const percent = Number(args.percent);
         if (percent > 100) throw new Error('volume out of range 0-100');
+        // The real store drops an override at the neutral 100 *or* the device's
+        // own share (`config/device_volumes.rs`), the same delete-on-equal rule
+        // the delay overrides keep.
+        const deviceShare = backend.volumes.find(([d]) => d === device)?.[1] ?? 100;
         backend.routeVolumes = [
           ...backend.routeVolumes.filter(([e, d]) => e !== exe || d !== device),
-          ...(percent >= 100 ? [] : [[exe, device, percent] as [string, string, number]]),
+          ...(percent >= 100 || percent === deviceShare
+            ? []
+            : [[exe, device, percent] as [string, string, number]]),
         ];
         return null;
       }

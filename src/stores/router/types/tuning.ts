@@ -95,7 +95,9 @@ export interface TuningActions {
    * strip returns to the inherited number and says so.
    */
   setRouteDelayValue: (exeName: string, deviceId: string, delayMs: number) => Promise<boolean>;
-  /** Set one route's share override for a device; the neutral 100 drops it. */
+  /** Set one route's share override for a device; writing the device's own
+   * share (or the neutral 100) drops it, so the strip returns to the inherited
+   * number and says so. */
   setRouteVolume: (exeName: string, deviceId: string, percent: number) => Promise<void>;
   setDelayStep: (stepMs: number) => void;
 }

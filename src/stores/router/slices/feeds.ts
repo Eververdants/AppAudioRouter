@@ -11,8 +11,8 @@ import type { FeedsActions, GetRouterState, SetRouterState } from '../types';
  *
  *  A feed is an *additional* destination — the source's own device output is
  *  untouched — and both ends are keyed by executable. Landing goes through
- *  `addFeed` / `removeFeed`, which is also the only way the hub's apply writes a
- *  feed; the picker edits the plan, never this. */
+ *  `addFeed` / `removeFeed`, the two immediate verbs the rack's feed sockets
+ *  call; there is no plan to stage and nothing to confirm. */
 /** The loop refusal's stable first words (`commands/feeds.rs`, before any name
  *  is interpolated). The refusal is the one feed error with a sentence of its
  *  own in the interface language — the raw line stays the detail, the bridge
@@ -371,6 +371,12 @@ export function createFeedsSlice(set: SetRouterState, get: GetRouterState): Feed
             i18next.t('log.feedRestored', { source: pair.sourceExe, target: pair.targetExe }),
             'info',
           );
+        } else if (result.status === 'rejected') {
+          // Left claimed, like the route restore's refusals: retrying on every
+          // refresh would fill the log with the same failure. This pass is
+          // background work nobody asked for, so the log is the whole report —
+          // no card. The rule stays on file for the next launch.
+          get().addLog(i18next.t('log.feedSetFailed', { error: String(result.reason) }), 'error');
         }
         // A missing carrier stays silent in a restore pass: the board shows that
         // state, and a boot sweep has no business scolding the user for a

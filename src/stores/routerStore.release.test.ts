@@ -295,6 +295,45 @@ describe('stop of every route', () => {
     // own error line.
     expect(state().logs.filter((entry) => entry.level === 'error')).toHaveLength(3);
   });
+
+  it('raises the still-pinned batch as a card, merged with any refusal', async () => {
+    // A stop that came down but left the program pinned is the user's action
+    // failing too, so it belongs on the same card as a refused stop — and on
+    // the record beside it, not only in the log.
+    const PINNED: AudioSession = { pid: 9201, exe_name: 'batch-pinned.exe' };
+    const REFUSED: AudioSession = { pid: 9202, exe_name: 'batch-refused.exe' };
+    installBackend({
+      sessions: [PINNED, REFUSED],
+      stopOutcomes: {
+        [PINNED.pid]: { released: false, pinned_device: 'tv', sibling_held: false },
+      },
+      fail: (cmd, args) => cmd === 'stop_route' && args.pid === REFUSED.pid,
+    });
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [PINNED, REFUSED],
+      routedPids: { [PINNED.pid]: ['tv'], [REFUSED.pid]: ['speakers'] },
+    });
+
+    const noticeIds: number[] = [];
+    const unwatch = useRouterStore.subscribe((s, previous) => {
+      if (s.errorNotice !== null && s.errorNotice !== previous.errorNotice) {
+        noticeIds.push(s.errorNotice.id);
+      }
+    });
+    await state().stopAllRoutes();
+    unwatch();
+
+    expect(noticeIds).toHaveLength(1);
+    const pinnedMsg = i18next.t('log.stoppedAllStillPinned', {
+      n: 1,
+      processes: 'batch-pinned.exe',
+    });
+    const refusedMsg = i18next.t('log.stopRouteFailed', { error: 'Error: stop_route failed' });
+    expect(state().errorNotice?.message).toBe([refusedMsg, pinnedMsg].join(' · '));
+    // The refusal, the pinned line and the batch's own error line.
+    expect(state().logs.filter((entry) => entry.level === 'error')).toHaveLength(3);
+  });
 });
 
 describe("the tour's start clean", () => {
@@ -304,6 +343,8 @@ describe("the tour's start clean", () => {
       feeds: [['music.exe', 'game.exe']],
       delays: [['tv', 120]],
       volumes: [['tv', 80]],
+      routeDelays: [['music.exe', 'tv', 200]],
+      routeVolumes: [['music.exe', 'tv', 60]],
     });
     reset({
       devices: [SPEAKERS, TV],
@@ -315,6 +356,8 @@ describe("the tour's start clean", () => {
       feeds: { [MUSIC.pid]: [GAME.pid] },
       deviceDelays: { tv: 120 },
       deviceVolumes: { tv: 80 },
+      routeDelays: { 'music.exe|tv': 200 },
+      routeVolumes: { 'music.exe|tv': 60 },
       defaultDeviceId: 'speakers',
     });
 
@@ -338,6 +381,14 @@ describe("the tour's start clean", () => {
     expect(state().deviceVolumes).toEqual({});
     expect(backend.remembered).toEqual([]);
     expect(backend.delays).toEqual([]);
+    // Both override layers are re-read too: left standing, the strip would keep
+    // showing orange route overrides over values the wipe already cleared.
+    expect(seen).toContain('get_route_delays');
+    expect(seen).toContain('get_route_volumes');
+    expect(state().routeDelays).toEqual({});
+    expect(state().routeVolumes).toEqual({});
+    expect(backend.routeDelays).toEqual([]);
+    expect(backend.routeVolumes).toEqual([]);
   });
 
   it('refuses out loud when the memory would not go', async () => {

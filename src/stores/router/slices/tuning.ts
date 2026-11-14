@@ -14,8 +14,10 @@ const routeKey = (exeName: string, deviceId: string) => `${exeName.toLowerCase()
  *
  *  - **device share** (`setDeviceVolume`) attenuates a copy, 100 = as produced;
  *  - **primary volume** (`setPrimaryVolume`) is the program's own session volume
- *    and reaches only its primary device — the backend refuses it for a program
- *    this store does not hold a route for, and no path here writes it directly;
+ *    and reaches only its primary device — the backend stores the preference for
+ *    any program, but the session write is gated by engine existence in
+ *    `update_primary_volume`, so an unrouted program's value waits for its next
+ *    route; no path here writes a session volume directly;
  *  - **source level** (`setSourceVolume`) is what the engines apply to the
  *    program's audio on its way out.
  *
@@ -358,8 +360,15 @@ export function createTuningSlice(set: SetRouterState, get: GetRouterState): Tun
       if (current === percent) return;
       set((s) => {
         const routeVolumes = { ...s.routeVolumes };
-        if (percent >= 100) delete routeVolumes[key];
-        else routeVolumes[key] = percent;
+        // The backend drops an override that repeats the device's own share (or
+        // the neutral 100) — inheriting is the absence, the same rule the delay
+        // overrides keep. This side mirrors it so the strip's layer word flips
+        // in the same breath the number settles.
+        if (percent >= 100 || percent === (s.deviceVolumes[deviceId] ?? 100)) {
+          delete routeVolumes[key];
+        } else {
+          routeVolumes[key] = percent;
+        }
         return { routeVolumes };
       });
       try {
@@ -375,8 +384,11 @@ export function createTuningSlice(set: SetRouterState, get: GetRouterState): Tun
         set((s) => {
           if ((s.routeVolumes[key] ?? s.deviceVolumes[deviceId] ?? 100) !== percent) return {};
           const routeVolumes = { ...s.routeVolumes };
-          if (current >= 100) delete routeVolumes[key];
-          else routeVolumes[key] = current;
+          if (current >= 100 || current === (s.deviceVolumes[deviceId] ?? 100)) {
+            delete routeVolumes[key];
+          } else {
+            routeVolumes[key] = current;
+          }
           return { routeVolumes };
         });
         get().raiseError(i18next.t('log.routeVolumeSetFailed', { error: String(e) }), {

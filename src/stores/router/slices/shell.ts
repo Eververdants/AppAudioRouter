@@ -64,7 +64,10 @@ export function createShellSlice(set: SetRouterState, get: GetRouterState): Shel
         await api.setCloseToTray(next);
         get().addLog(i18next.t(next ? 'log.closeToTrayOn' : 'log.closeToTrayOff'), 'info');
       } catch (e) {
-        set({ closeToTray: !next });
+        // Only while this is still the state on screen: the switch fires without
+        // waiting, so a second toggle can have flipped it while this write was in
+        // flight, and that one stands.
+        set((s) => (s.closeToTray === next ? { closeToTray: !next } : {}));
         get().raiseError(i18next.t('log.closeToTrayFailed', { error: String(e) }), {
           detail: String(e),
         });
@@ -79,8 +82,10 @@ export function createShellSlice(set: SetRouterState, get: GetRouterState): Shel
         get().addLog(i18next.t(next ? 'log.autostartOn' : 'log.autostartOff'), 'info');
       } catch (e) {
         // Writing HKCU\...\Run can genuinely fail; the switch must snap back rather
-        // than lie about an entry that is not there.
-        set({ autostart: !next });
+        // than lie about an entry that is not there — but only while this is still
+        // the state on screen: a second toggle can have flipped it while this write
+        // was in flight, and that one stands.
+        set((s) => (s.autostart === next ? { autostart: !next } : {}));
         get().raiseError(i18next.t('log.autostartFailed', { error: String(e) }), {
           detail: String(e),
         });

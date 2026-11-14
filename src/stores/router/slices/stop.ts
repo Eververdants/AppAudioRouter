@@ -262,28 +262,45 @@ export function createStopSlice(set: SetRouterState, get: GetRouterState): Route
       // One card for this whole batch: a stop refused per route would replace the
       // notice before it as fast as the batch answers, and the tour's wipe —
       // which calls this — is one user action failing in several places at once.
-      beginErrorBatch();
-      const results = await Promise.allSettled(pids.map((pid) => api.stopRoute(pid)));
+      // The finally is what keeps a throw mid-batch from latching the gate open:
+      // a depth left standing would collect every later error and never raise it.
       const failed: number[] = [];
-      const stillPinned: string[] = [];
-      results.forEach((result, index) => {
-        const pid = pids[index];
-        if (pid === undefined) return;
-        if (result.status === 'rejected') {
-          failed.push(pid);
-          get().raiseError(i18next.t('log.stopRouteFailed', { error: String(result.reason) }), {
-            detail: String(result.reason),
-          });
-        } else if (!result.value.released && !result.value.sibling_held) {
-          // Stopped, but the program keeps a fixed output device: one line for the
-          // whole batch is enough, the single-stop case names the device. A stop
-          // held by a sibling is not that: the sibling is in this same batch, and
-          // whichever of the two lands last is the one that releases it — or says
-          // so here.
-          stillPinned.push(names.get(pid) ?? `PID ${pid}`);
+      beginErrorBatch();
+      try {
+        const results = await Promise.allSettled(pids.map((pid) => api.stopRoute(pid)));
+        const stillPinned: string[] = [];
+        results.forEach((result, index) => {
+          const pid = pids[index];
+          if (pid === undefined) return;
+          if (result.status === 'rejected') {
+            failed.push(pid);
+            get().raiseError(i18next.t('log.stopRouteFailed', { error: String(result.reason) }), {
+              detail: String(result.reason),
+            });
+          } else if (!result.value.released && !result.value.sibling_held) {
+            // Stopped, but the program keeps a fixed output device: one line for the
+            // whole batch is enough, the single-stop case names the device. A stop
+            // held by a sibling is not that: the sibling is in this same batch, and
+            // whichever of the two lands last is the one that releases it — or says
+            // so here.
+            stillPinned.push(names.get(pid) ?? `PID ${pid}`);
+          }
+        });
+        if (stillPinned.length > 0) {
+          // The same channel the single stop uses for a release Windows refused:
+          // the user asked for these routes to come down and a fixed device
+          // stayed, so it is a card — collected into this batch's one — and not
+          // only a line in the record.
+          get().raiseError(
+            i18next.t('log.stoppedAllStillPinned', {
+              n: stillPinned.length,
+              processes: stillPinned.join(', '),
+            }),
+          );
         }
-      });
-      endErrorBatch(set);
+      } finally {
+        endErrorBatch(set);
+      }
       // Same second retirement as a single stop: an ask made while this batch was in
       // the air still lists engines that are now down. When every stop refused the
       // engines are all still running, so nothing is thrown away.
@@ -336,15 +353,6 @@ export function createStopSlice(set: SetRouterState, get: GetRouterState): Route
         i18next.t('log.stoppedAll', { n: pids.length - failed.length }),
         failed.length > 0 ? 'error' : 'info',
       );
-      if (stillPinned.length > 0) {
-        get().addLog(
-          i18next.t('log.stoppedAllStillPinned', {
-            n: stillPinned.length,
-            processes: stillPinned.join(', '),
-          }),
-          'error',
-        );
-      }
     },
   };
 }
