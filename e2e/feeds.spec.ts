@@ -2,52 +2,37 @@ import { expect, test } from '@playwright/test';
 import {
   appRow,
   callsFor,
-  changePrimary,
-  deviceRowShell,
-  feedRow,
+  feedSearch,
+  feedTargetRow,
+  landRoute,
   openApp,
   railRow,
   resetCalls,
   stopAllRail,
-  applyPlan,
 } from './fixtures';
 
 /**
  * Sending one programme's audio into another's input — the "programme to
- * programme" half of 2.3.0.
+ * programme" half of the product.
  *
- * A feed is a plan member like every destination: picking an input stages the
- * amber row, and the hub — the same press that lands a device plan — connects
- * it, and lands taking it back out. What these specs hold the UI to is that
- * shape, plus the honest states for the ways a recorded feed can be silent.
+ * A feed is an additional path: the source keeps playing on its own devices,
+ * and the target's input is replaced outright. On the rack it lives in its own
+ * group at the bottom — one row per candidate programme, the wires already
+ * feeding it named underneath, each with its own way out. The 送入 socket is
+ * the one verb that works on the selection from the left list.
+ *
+ * What these specs hold the UI to is that shape, plus the honest states for
+ * the ways a recorded feed can be silent.
  */
 
-/** Stage one programme's input onto the plan, through the dashed card. */
-async function addFeedTarget(page: import('@playwright/test').Page, process: string) {
-  await page.locator('main [data-add-output]').click();
-  // Scoped to the menu: the change-primary picker can still be mid-exit when
-  // this opens, and both lists carry the same programme names.
-  await page
-    .getByRole('menu', { name: 'Add destination' })
-    .getByRole('menuitem', { name: `${process}'s input` })
-    .click();
-}
-
-test('a programme can be sent into another programmé’s input, and taken back', async ({ page }) => {
+test('a programme can be sent into another programme’s input, and taken back', async ({ page }) => {
   await openApp(page);
   await appRow(page, 'music.exe').click();
 
-  await addFeedTarget(page, 'game.exe');
+  await feedTargetRow(page, 'game.exe').locator('[data-feed-plug]').click();
 
-  // Staged, not connected: the plan holds the row, the backend has been asked
-  // for nothing, and the hub is the press that connects it.
-  await expect(feedRow(page, 1002)).toBeVisible();
-  await expect(feedRow(page, 1002)).toContainText('Send in');
-  expect(await callsFor(page, 'set_feed_target')).toHaveLength(0);
-  expect(await callsFor(page, 'apply_route')).toHaveLength(0);
-
-  await applyPlan(page);
-
+  // Landed at once: the backend was asked, the rule is in the memory, and the
+  // wire names its source under the target.
   const feeds = await callsFor(page, 'set_feed_target');
   expect(feeds).toHaveLength(1);
   expect(feeds[0]?.args).toMatchObject({
@@ -56,18 +41,15 @@ test('a programme can be sent into another programmé’s input, and taken back'
     targetPid: 1002,
     targetExe: 'game.exe',
   });
-  await expect(feedRow(page, 1002)).toContainText('Send in');
-  // No undo capsule rides the landing: the way back out is the same two beats
-  // the way in was — the ✕ stages the removal, the hub lands it.
-  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
-  await feedRow(page, 1002).getByRole('button').click();
-  expect(await callsFor(page, 'remove_feed_target')).toHaveLength(0);
-  await expect(feedRow(page, 1002)).toHaveCount(0);
-  await applyPlan(page);
+  const wire = feedTargetRow(page, 'game.exe').locator('[data-feed-wire="music.exe"]');
+  await expect(wire).toContainText('Feeding');
+
+  // The wire's own ✕ is the way out, and it lands the same way.
+  await wire.locator('[data-feed-cut]').click();
   const removed = await callsFor(page, 'remove_feed_target');
   expect(removed).toHaveLength(1);
   expect(removed[0]?.args).toMatchObject({ sourcePid: 1001, targetPid: 1002 });
-  await expect(feedRow(page, 1002)).toHaveCount(0);
+  await expect(wire).toHaveCount(0);
 });
 
 test('a feed with no carrier configured is recorded and says why it is silent', async ({
@@ -76,18 +58,17 @@ test('a feed with no carrier configured is recorded and says why it is silent', 
   await openApp(page, { feedCarrier: { render: null, capture: null } });
   await appRow(page, 'music.exe').click();
 
-  await addFeedTarget(page, 'game.exe');
-  await applyPlan(page);
+  await feedTargetRow(page, 'game.exe').locator('[data-feed-plug]').click();
 
-  // Recorded: the rule is in the memory and on the board.
+  // Recorded: the rule is in the memory and on the rack. Honest: the wire says
+  // the rule has nothing to carry it yet, rather than showing one that moves
+  // no sound.
   expect(await callsFor(page, 'set_feed_target')).toHaveLength(1);
-  await expect(feedRow(page, 1002)).toBeVisible();
-  // Honest: the card says the rule has nothing to carry it yet, rather than
-  // showing a wire that moves no sound.
-  await expect(feedRow(page, 1002)).toContainText('No carrier');
+  const wire = feedTargetRow(page, 'game.exe').locator('[data-feed-wire="music.exe"]');
+  await expect(wire).toContainText('No carrier');
 });
 
-test('the wire a sibling process shows is its programme’s own, and its ✕ stages the way out', async ({
+test('the wire a sibling process shows is its programme’s own, and its cut lands from there', async ({
   page,
 }) => {
   await openApp(page, {
@@ -99,74 +80,44 @@ test('the wire a sibling process shows is its programme’s own, and its ✕ sta
     feeds: [['music.exe', 'game.exe']],
   });
 
-  // A feed is the program's, addressed at its lowest pid; the board is being
-  // looked at through a sibling process of that program. The amber row is the
-  // same wire — so its ✕ has to address the wire, not the process on screen,
+  // A feed is the program's, addressed at its lowest pid; the rack is being
+  // read through a sibling process of that program. The wire under game.exe is
+  // the same wire — so its cut addresses the wire, not the process on screen,
   // which is the press that used to do nothing at all.
   await railRow(page, 1003).locator('button').first().click();
-  await expect(feedRow(page, 1002)).toBeVisible();
+  const wire = feedTargetRow(page, 'game.exe').locator('[data-feed-wire="music.exe"]');
+  await expect(wire).toBeVisible();
   await resetCalls(page);
 
-  await feedRow(page, 1002).getByRole('button').click();
+  await wire.locator('[data-feed-cut]').click();
 
-  // Staged, not cut: the row leaves the plan at once, the wire the backend is
-  // still holding comes down when the hub lands it.
-  expect(await callsFor(page, 'remove_feed_target')).toHaveLength(0);
-  await expect(feedRow(page, 1002)).toHaveCount(0);
-  await applyPlan(page);
   const removed = await callsFor(page, 'remove_feed_target');
   expect(removed).toHaveLength(1);
   expect(removed[0]?.args).toMatchObject({ sourcePid: 1001, targetPid: 1002 });
+  await expect(wire).toHaveCount(0);
 });
 
-test('a device route and a feed land from the same press', async ({ page }) => {
-  await openApp(page);
-  await appRow(page, 'music.exe').click();
-
-  // Naming the TV as main replaces the staged guess, so the plan the hub lands
-  // is the device the user named — not that device plus the guess.
-  await changePrimary(page, 'Speakers', 'TV');
-  await addFeedTarget(page, 'game.exe');
-  await applyPlan(page);
-
-  const applied = await callsFor(page, 'apply_route');
-  expect(applied).toHaveLength(1);
-  expect(applied[0]?.args.deviceIds).toEqual(['tv']);
-  // The feed landed with it — one press, both halves of the plan.
-  const feeds = await callsFor(page, 'set_feed_target');
-  expect(feeds).toHaveLength(1);
-  expect(feeds[0]?.args).toMatchObject({ sourcePid: 1001, targetPid: 1002 });
-  await expect(feedRow(page, 1002)).toBeVisible();
-});
-
-test('a feed moves sound beside a device route, and the route stops without it', async ({
+test('a device route and a feed are two verbs, and neither takes the other down', async ({
   page,
 }) => {
   await openApp(page);
-  await appRow(page, 'music.exe').click();
-  // Routing is the change the hub lands; it must not take the feed below with it.
-  await changePrimary(page, 'Speakers', 'TV');
-  await applyPlan(page);
-
-  await addFeedTarget(page, 'game.exe');
-  // A feeds-only press: the route already stands, so this one must not ask for
-  // it again — only the feed half of the plan moves.
+  await landRoute(page, 'music.exe', ['TV']);
   await resetCalls(page);
-  await applyPlan(page);
 
-  // A feed is a second destination now: the programme keeps playing on the TV
-  // while the engine writes the same audio into the carrier, so the card reads
-  // as moving — the state a route used to make impossible.
+  // The feed is an additional path: no route is asked for again, and no undo
+  // capsule rides it — the way back out is the wire's own cut.
+  await appRow(page, 'music.exe').click();
+  await feedTargetRow(page, 'game.exe').locator('[data-feed-plug]').click();
+
   expect(await callsFor(page, 'apply_route')).toHaveLength(0);
   expect(await callsFor(page, 'set_feed_target')).toHaveLength(1);
-  await expect(feedRow(page, 1002)).toContainText('Send in');
-  expect(await callsFor(page, 'remove_feed_target')).toHaveLength(0);
 
   // And stopping the route leaves the wire alone: the backend puts the tap back
-  // on an engine of its own, so the board has nothing to change.
+  // on an engine of its own, so the rack has nothing to change.
   await stopAllRail(page).click();
-  await appRow(page, 'music.exe').click();
-  await expect(feedRow(page, 1002)).toContainText('Send in');
+  await expect(
+    feedTargetRow(page, 'game.exe').locator('[data-feed-wire="music.exe"]'),
+  ).toContainText('Feeding');
   expect(await callsFor(page, 'remove_feed_target')).toHaveLength(0);
 });
 
@@ -179,17 +130,9 @@ test('a feed target that has never made a sound is found by search, and lands', 
   await openApp(page, { windowApps: [{ pid: 1004, exe_name: 'obs.exe' }] });
   await appRow(page, 'music.exe').click();
 
-  await page.locator('main [data-add-output]').click();
-  const menu = page.getByRole('menu', { name: 'Add destination' });
-  await menu.getByRole('textbox').fill('obs');
-  await menu.getByRole('menuitem', { name: "obs.exe's input" }).click();
+  await feedSearch(page).fill('obs');
+  await feedTargetRow(page, 'obs.exe').locator('[data-feed-plug]').click();
 
-  // Staged from the pool: the amber row is on the board, the backend has been
-  // asked for nothing.
-  await expect(feedRow(page, 1004)).toBeVisible();
-  expect(await callsFor(page, 'set_feed_target')).toHaveLength(0);
-
-  await applyPlan(page);
   const feeds = await callsFor(page, 'set_feed_target');
   expect(feeds).toHaveLength(1);
   expect(feeds[0]?.args).toMatchObject({
@@ -199,7 +142,21 @@ test('a feed target that has never made a sound is found by search, and lands', 
   });
 });
 
-test('a remembered feed to a running-but-silent app shows on the board, and is pinned', async ({
+test('the search narrows both tiers, and Escape clears it', async ({ page }) => {
+  await openApp(page, { windowApps: [{ pid: 1004, exe_name: 'obs.exe' }] });
+  await appRow(page, 'music.exe').click();
+
+  await feedSearch(page).fill('obs');
+  await expect(feedTargetRow(page, 'game.exe')).toHaveCount(0);
+  await expect(feedTargetRow(page, 'obs.exe')).toBeVisible();
+
+  // Escape belongs to the field first: it clears the query instead of
+  // dismissing whatever stands behind the rack.
+  await feedSearch(page).press('Escape');
+  await expect(feedTargetRow(page, 'game.exe')).toBeVisible();
+});
+
+test('a remembered feed to a running-but-silent app shows on the rack, and is pinned', async ({
   page,
 }) => {
   await openApp(page, {
@@ -208,9 +165,10 @@ test('a remembered feed to a running-but-silent app shows on the board, and is p
   });
   await appRow(page, 'music.exe').click();
 
-  // The pool resolves the target half at boot, so the row is on the board —
+  // The pool resolves the target half at boot, so the wire is on the rack —
   // and the restore pinned it, which the session list alone could never do.
-  await expect(feedRow(page, 1004)).toBeVisible();
+  const wire = feedTargetRow(page, 'obs.exe').locator('[data-feed-wire="music.exe"]');
+  await expect(wire).toBeVisible();
   await expect
     .poll(async () => (await callsFor(page, 'set_feed_target')).length, { timeout: 5_000 })
     .toBe(1);
@@ -223,66 +181,21 @@ const CARRIER = 'CABLE Input (VB-Audio Virtual Cable)';
 /**
  * The carrier is a pipe, not an output.
  *
- * The user named its playback side in settings, so the board must not hand it
+ * The user named its playback side in settings, so the rack must not hand it
  * back as a destination — a programme routed into the pipe is a feed's job, and
- * a feed owns both of its ends. The two lists are where the board offers
- * devices, so both are where the name has to be missing. Each assertion is
- * paired with a real device that is still there: "the carrier is not in this
- * menu" on its own would also hold for a menu that never opened.
+ * a feed owns both of its ends. The device cards are where the rack offers
+ * outputs, so the name has to be missing there; the feed group is where it
+ * belongs.
  */
-test('the table does not offer the carrier as a destination', async ({ page }) => {
+test('the rack does not offer the carrier as a destination', async ({ page }) => {
   await openApp(page);
   await appRow(page, 'music.exe').click();
 
-  await page.locator('main [data-add-output]').click();
-  const addMenu = page.getByRole('menu', { name: 'Add destination' });
-  // Both halves of the picker read the same inventory, so neither offers the
-  // carrier: "play through this one instead" and "also play through this one"
-  // are two questions with the same answer.
-  await expect(
-    addMenu
-      .locator('[data-picker-section="switch"]')
-      .getByRole('menuitem', { name: 'TV', exact: true }),
-  ).toBeVisible();
-  await expect(
-    addMenu
-      .locator('[data-picker-section="copy"]')
-      .getByRole('menuitem', { name: 'TV', exact: true }),
-  ).toBeVisible();
-  await expect(addMenu.getByRole('menuitem', { name: CARRIER })).toHaveCount(0);
-
-  // The switch section reads the whole inventory rather than what is left to
-  // add, so it has to reach the same answer by its own route — one menu, two
-  // sections, no carrier in either.
-  await expect(
-    addMenu.locator('[data-picker-section="switch"]').getByRole('menuitem', { name: CARRIER }),
-  ).toHaveCount(0);
+  await expect(deviceCardByName(page, 'TV')).toBeVisible();
+  await expect(deviceCardByName(page, CARRIER)).toHaveCount(0);
 });
 
-/**
- * A plan the carrier already stands on keeps its row — and its way out.
- *
- * The carrier can be on the plan without ever having been handed out: the
- * system default may be the pipe itself. Hiding that row would take away the
- * only gesture that moves the programme off it, so a device already drawn stays
- * drawn, and the change-primary menu still ticks the seat it holds.
- */
-test('a plan the carrier already stands on keeps its row and its seat', async ({ page }) => {
-  await openApp(page, { defaultDeviceId: 'cable-in' });
-  await appRow(page, 'music.exe').click();
-
-  // The carrier can be on the plan without ever having been handed out: the
-  // system default may be the pipe itself. Hiding that row would take away the
-  // only gesture that moves the programme off it.
-  await expect(deviceRowShell(page, CARRIER)).toContainText('Main');
-
-  // And out is still walkable: the switch section names every device but the
-  // seat, carrier or not.
-  await page.locator('main [data-add-output]').click();
-  await page
-    .getByRole('menu', { name: 'Add destination' })
-    .locator('[data-picker-section="switch"]')
-    .getByRole('menuitem', { name: 'TV', exact: true })
-    .click();
-  await expect(deviceRowShell(page, 'TV')).toContainText('Main');
-});
+/** A card by name without colliding with the feed group's own rows. */
+function deviceCardByName(page: import('@playwright/test').Page, name: string) {
+  return page.locator('main [data-device-card]').filter({ hasText: name });
+}

@@ -20,7 +20,7 @@ import {
 export async function openApp(page: Page, overrides: Partial<BridgeState> = {}): Promise<void> {
   await installBridge(page, { ...DEFAULT_STATE, ...overrides });
   await page.goto('/');
-  // The window opens on Home. Every spec below is about the board, so walk in
+  // The window opens on the rack. Every spec below is about routing, so walk in
   // through the one door that leads to it.
   await page.locator('[data-view="router"]').click();
   // The list is the first thing that carries real data; waiting for it means
@@ -88,53 +88,6 @@ export async function calibrationTones(page: Page): Promise<BridgeToneMarker[]> 
 }
 
 /**
- * One assigned output row, by the device it names.
- *
- * A device the plan does not reach is not a row here — it is an *available*
- * row, drawn as a button, so "is it on the plan" is answered by which
- * collection a device is in rather than by anything it says.
- */
-export function deviceRowShell(page: Page, name: string) {
-  return page.locator('main [data-device-row]').filter({ hasText: name });
-}
-
-/** One available output — the whole row is the button that adds it. */
-export function availableRow(page: Page, name: string) {
-  return page.locator('main [data-available-row]').filter({ hasText: name });
-}
-
-/** The routing table itself. */
-export function outputTable(page: Page) {
-  return page.locator('main [data-output-table]');
-}
-
-/**
- * The programme being routed: its heading, its count, and the apply button.
- *
- * This is where the old hub went. The heading carries the same accessible
- * sentence the hub did — every device the plan reaches, joined in order — so a
- * spec that read the hub's aria-label reads this one unchanged.
- */
-export function hub(page: Page) {
-  return page.locator('main [data-output-table] header');
-}
-
-/** The apply button. It exists only while the plan is still a proposal. */
-export function applyButton(page: Page) {
-  return page.locator('main [data-apply-route]');
-}
-
-/** Land the plan — the press that used to be the hub's. */
-export async function applyPlan(page: Page): Promise<void> {
-  await applyButton(page).click();
-}
-
-/** One figure inside an assigned row, as the slider it is. */
-export function rowValue(page: Page, name: string, kind: 'delay' | 'share' | 'primary') {
-  return deviceRowShell(page, name).locator(`[data-row-value="${kind}"] [role="slider"]`);
-}
-
-/**
  * One row of the app list, by the executable it routes by.
  *
  * Addressed through the row's own hook rather than by its words: a program whose
@@ -168,62 +121,69 @@ export function stopAllRail(page: Page) {
   });
 }
 
-/**
- * The floating capsule that counts the routed programmes and opens their list:
- * the one place to see every live route and stop one, wherever it sits on the
- * table. Matched by its own hook.
- */
-export function routedCapsule(page: Page) {
-  return page.locator('main [data-routed-capsule]');
+/** The selection checkbox of one app-list row — the multi-select gesture. */
+export function selectionToggle(page: Page, exeName: string) {
+  return page.locator(`aside [data-exe="${exeName}"] [data-select-toggle]`);
 }
 
-/** The expanded list of routed programmes, floating above the capsule. */
-export function routedPanel(page: Page) {
-  return page.locator('main [data-routed-panel]');
+/** The rack itself. */
+export function rack(page: Page) {
+  return page.locator('main [data-rack]');
 }
 
-/** One programme's row in the expanded list. */
-export function routedRow(page: Page, pid: number) {
-  return page.locator(`main [data-routed-row="${pid}"]`);
+/** The strip that says what the plug buttons will act on. */
+export function selectionStrip(page: Page) {
+  return page.locator('main [data-selection-strip]');
 }
 
-/** One feed row on the table: the programme this one's sound goes into. */
-export function feedRow(page: Page, pid: number) {
-  return page.locator(`main [data-feed-row="${pid}"]`);
+/** One device card of the rack, by the device it names. */
+export function deviceCard(page: Page, name: string) {
+  return page.locator('main [data-device-card]').filter({ hasText: name });
 }
 
-/**
- * Add one destination through the table's add menu — as a *copy*, which is the
- * section that appends.
- *
- * The same menu asks the other question ("play through this one instead"), so
- * a row is addressed by its section: the device names alone appear in both.
- */
-export async function addDevice(page: Page, name: string): Promise<void> {
-  await page.locator('main [data-add-output]').click();
-  await page
-    .getByRole('menu')
-    .locator('[data-picker-section="copy"]')
-    .getByRole('menuitem', { name, exact: true })
-    .click();
+/** The plug socket on one device card — the verb that lands on the selection. */
+export function plugButton(page: Page, deviceName: string) {
+  return deviceCard(page, deviceName).locator('[data-plug]');
+}
+
+/** One (device, program) pair: a plugged row on a device card. */
+export function pairRow(page: Page, deviceName: string, exeName: string) {
+  return deviceCard(page, deviceName).locator('[data-pair]').filter({ hasText: exeName });
 }
 
 /**
- * Hand the seat to another device.
- *
- * The table has two doors for this and both matter: a device already on the
- * plan swaps seats by its own order number, and a device outside it takes the
- * seat through the same menu the old primary row opened. This helper walks the
- * second door, because that is the one that also works from a plan with a
- * single, staged guess in it.
+ * Plug the current selection into a device — the gesture everything begins
+ * with. Clicking is landing: there is no apply to press afterwards.
  */
-export async function changePrimary(page: Page, from: string, to: string): Promise<void> {
-  void from;
-  await page.locator('main [data-add-output]').click();
-  await page
-    .getByRole('menu')
-    .locator('[data-picker-section="switch"]')
-    .getByRole('menuitem', { name: to, exact: true })
-    .click();
-  await expect(hub(page)).toHaveAttribute('aria-label', new RegExp(to));
+export async function plug(page: Page, deviceName: string): Promise<void> {
+  await plugButton(page, deviceName).click();
+}
+
+/**
+ * Land a route through the real gestures: select the programme, then plug each
+ * device in order. The first device becomes the main output, the rest copies.
+ */
+export async function landRoute(page: Page, exeName: string, devices: string[]): Promise<void> {
+  await appRow(page, exeName).click();
+  for (const name of devices) await plug(page, name);
+}
+
+/** One figure inside a plugged pair's row, as the slider it is. */
+export function rowValue(
+  page: Page,
+  deviceName: string,
+  exeName: string,
+  kind: 'delay' | 'share' | 'primary',
+) {
+  return pairRow(page, deviceName, exeName).locator(`[data-row-value="${kind}"] [role="slider"]`);
+}
+
+/** One target-programme row of the rack's feed group. */
+export function feedTargetRow(page: Page, exeName: string) {
+  return page.locator(`main [data-feed-target="${exeName}"]`);
+}
+
+/** The feed search box of the rack's feed group. */
+export function feedSearch(page: Page) {
+  return page.getByRole('textbox', { name: 'Search other running apps…' });
 }

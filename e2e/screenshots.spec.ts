@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addDevice, appRow, applyPlan, changePrimary } from './fixtures';
+import { appRow, landRoute } from './fixtures';
 import { installBridge, type BridgeState } from './tauri/bridge';
 
 /**
@@ -12,7 +12,7 @@ import { installBridge, type BridgeState } from './tauri/bridge';
  *
  * The audio graph is the same fake runtime the specs use, so the shot does not
  * depend on what is plugged into the machine that took it — the device names in
- * it are scripted, and the route is applied through the real UI rather than
+ * it are scripted, and the routes are applied through the real UI rather than
  * poked into the store.
  */
 
@@ -27,18 +27,17 @@ test.skip(
   'README screenshots are captured on demand: CAPTURE_SCREENSHOTS=1 playwright test e2e/screenshots.spec.ts',
 );
 
-/** One programme routed to three devices at once — the case the stage is for,
- *  and the only one in which a delay or a level has anything to act on: the
- *  copies carry the numbered badges that open the tuning strip. Chrome goes to
- *  the built-in speakers as well, so the rail shows two programmes with somewhere
+/** One programme routed to three devices at once — the case the rack exists
+ *  for, and the only one in which a delay or a share has anything to act on:
+ *  the copies carry the rows whose levers are the numbers. Chrome goes to the
+ *  built-in speakers as well, so the rail shows two programmes with somewhere
  *  to be. The rest of the hardware is deliberately not part of any route, so
- *  the shot also shows where the plan stops and the dashed "add destination"
- *  card begins. Both routed programmes are marked as playing, because that is
- *  the resting truth when music is on: the wires carry their moving dash. The list is filled out to a plausible desktop rather
- *  than trimmed to two rows: a screenshot that is nine tenths empty reads as a
- *  broken layout, not as a quiet one. Typed as `BridgeState` so a field added to
- *  the fake cannot be quietly missing here — an absent `primaryVolumes` made the
- *  boot read throw, and nothing in a skipped file would ever have said so. */
+ *  the shot also shows where the plugged list stops and the plug sockets of the
+ *  idle cards begin. Both routed programmes are marked as playing, because that
+ *  is the resting truth when music is on. The list is filled out to a plausible
+ *  desktop rather than trimmed to two rows: a screenshot that is nine tenths
+ *  empty reads as a broken layout, not as a quiet one. Typed as `BridgeState`
+ *  so a field added to the fake cannot be quietly missing here. */
 const STATE: BridgeState = {
   devices: [
     { id: 'bt', name: 'WH-1000XM5' },
@@ -68,8 +67,8 @@ const STATE: BridgeState = {
     ['hdmi', 70],
     ['usb', 85],
   ],
-  // The copies' numbers on the strip come from the device layer here: no
-  // route override stands, so the strip's layer words read "device".
+  // The copies' numbers on the rack come from the device layer here: no route
+  // override stands, so the rows' layer words read "device".
   routeDelays: [] as [string, string, number][],
   routeVolumes: [] as [string, string, number][],
   sourceVolumes: [['Music.exe', 80]],
@@ -95,30 +94,20 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('heading', { name: 'Apps' })).toBeVisible();
     await expect(appRow(page, 'Music.exe')).toBeVisible();
 
-    // Selecting the programme stages the system default device as the seat, so
-    // the shot's route is the headset plus the two wired outputs it is copied
-    // to — which is what puts a delay and a share under the two copies. Only
-    // the dashed card adds, and it never lists a device the plan already holds
-    // (nor the carrier's playback side, 'spdif'), so every name below is one
-    // that the picker really hands out.
-    await appRow(page, 'Music.exe').click();
-    await addDevice(page, 'HDMI output');
-    await addDevice(page, 'USB headphones');
-    await applyPlan(page);
+    // The shot's route is the headset plus the two wired outputs it is copied
+    // to — which is what puts a delay and a share under the two copies.
+    await landRoute(page, 'Music.exe', ['HDMI output', 'USB headphones']);
 
     // A second programme, on one output of its own, so the rail shows two of
-    // them with somewhere to be rather than one. Named through the seat's
-    // picker: it replaces the staged guess instead of piling a copy on it.
-    await appRow(page, 'chrome.exe').click();
-    await changePrimary(page, 'WH-1000XM5', 'Speakers (Realtek)');
-    await applyPlan(page);
+    // them with somewhere to be rather than one.
+    await landRoute(page, 'chrome.exe', ['Speakers (Realtek)']);
     // The offer is up, so the wait below is a wait for it to expire rather than
     // a check of a button that was never there: `toBeHidden` is just as pleased
     // with an element that does not exist.
     await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
 
-    // Back to the three-device programme with one copy's strip open: the shot
-    // shows the board and the levers a copy actually has.
+    // Back to the three-device programme, through the same single click the
+    // rack is read with.
     await appRow(page, 'Music.exe').click();
 
     // Let the undo offer expire: the shot is of the resting state, not of the

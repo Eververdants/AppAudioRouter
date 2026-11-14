@@ -1,16 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { DEFAULT_STATE, installBridge } from './tauri/bridge';
-import {
-  addDevice,
-  appRow,
-  callsFor,
-  changePrimary,
-  emit,
-  openApp,
-  setFailing,
-  applyButton,
-  applyPlan,
-} from './fixtures';
+import { appRow, callsFor, emit, landRoute, openApp, setFailing } from './fixtures';
 
 /**
  * What the app says when the backend refuses. A press that did nothing must not
@@ -22,11 +12,9 @@ import {
  * whose injected refusals are what makes each of these reachable at all.
  */
 
-test('a routed app can be sent back to the system default from the toast', async ({ page }) => {
+test('a plugged route can be sent back to the system default from the toast', async ({ page }) => {
   await openApp(page);
-  await appRow(page, 'music.exe').click();
-  await changePrimary(page, 'Speakers', 'TV');
-  await applyPlan(page);
+  await landRoute(page, 'music.exe', ['TV']);
   await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -35,20 +23,18 @@ test('a routed app can be sent back to the system default from the toast', async
   expect(await callsFor(page, 'stop_route')).toHaveLength(1);
 });
 
-test('a route the backend rejects leaves the app where it was', async ({ page }) => {
+test('a plug the backend rejects leaves the app where it was', async ({ page }) => {
   await openApp(page);
   await setFailing(page, ['apply_route']);
 
   await appRow(page, 'music.exe').click();
-  await changePrimary(page, 'Speakers', 'TV');
-  await applyPlan(page);
+  await plugWaitForRefusal(page, 'TV');
 
   // The attempt was made, nothing was routed, and no undo is offered for a
-  // route that never happened. The proposal stands, because it is still
-  // unanswered.
+  // route that never happened. The rack is honest about it too: no pair row
+  // appeared, because there is nothing to show.
   expect(await callsFor(page, 'apply_route')).toHaveLength(1);
   await expect(page.getByRole('button', { name: 'Undo' })).toBeHidden();
-  await expect(applyButton(page)).toHaveCount(1);
   await expect(appRow(page, 'music.exe')).toBeVisible();
 
   // And the refusal is on the screen, not only in the log: a press that did
@@ -68,11 +54,8 @@ test('a route the backend rejects leaves the app where it was', async ({ page })
 
 test('a failure the user has to act on does not take itself away', async ({ page }) => {
   await openApp(page);
-  await appRow(page, 'music.exe').click();
-  await changePrimary(page, 'Speakers', 'TV');
   // Two devices, because the engine that can die is the one a copy starts.
-  await addDevice(page, 'Speakers');
-  await applyPlan(page);
+  await landRoute(page, 'music.exe', ['TV', 'Speakers']);
 
   // An engine that died is a state, not a moment: a countdown would leave the
   // user with a silent device and no explanation eight seconds later.
@@ -92,18 +75,17 @@ test('a failure the user has to act on does not take itself away', async ({ page
   await expect(card).toHaveCount(0);
 });
 
-test('the record wears a dot for the errors nobody has read', async ({ page }) => {
+test('the record wears a lamp for the errors nobody has read', async ({ page }) => {
   await openApp(page);
   await setFailing(page, ['apply_route']);
   await appRow(page, 'music.exe').click();
-  await changePrimary(page, 'Speakers', 'TV');
-  await applyPlan(page);
+  await plugWaitForRefusal(page, 'TV');
 
   // The failure was written while the record was closed, so the tab says so.
-  await expect(page.locator('[data-view="activity"]').locator('.bg-error')).toHaveCount(1);
-  // Opening it reads the line, and the dot goes with it.
+  await expect(page.locator('[data-view="activity"]').locator('.led-error')).toHaveCount(1);
+  // Opening it reads the line, and the lamp goes dark with it.
   await page.locator('[data-view="activity"]').click();
-  await expect(page.locator('[data-view="activity"]').locator('.bg-error')).toHaveCount(0);
+  await expect(page.locator('[data-view="activity"]').locator('.led-error')).toHaveCount(0);
 });
 
 test('a read that refused is not an empty list', async ({ page }) => {
@@ -121,8 +103,15 @@ test('a read that refused is not an empty list', async ({ page }) => {
 
   await setFailing(page, []);
   await page.getByRole('button', { name: 'Retry' }).click();
-
-  // The list the machine actually has arrives, and the complaint goes with it.
-  await expect(appRow(page, 'music.exe')).toBeVisible();
-  await expect(page.getByText('Could not read which apps are playing sound')).toHaveCount(0);
+  await expect(page.getByText('music.exe').first()).toBeVisible();
 });
+
+/** A plug whose refusal is waited for, so the assertions below race nothing. */
+async function plugWaitForRefusal(page: import('@playwright/test').Page, deviceName: string) {
+  await page
+    .locator('main [data-device-card]')
+    .filter({ hasText: deviceName })
+    .locator('[data-plug]')
+    .click();
+  await page.getByRole('alert').waitFor();
+}

@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { appRow, callsFor, changePrimary, openApp, applyPlan } from './fixtures';
+import { callsFor, landRoute, openApp } from './fixtures';
 
 /**
- * The route record, end to end: what "auto-remember" writes when a landing
- * takes, where the app shows what it wrote, and the way back out of one entry.
+ * The route record, end to end: what a plug writes when "auto-remember" is on,
+ * where the app shows what it wrote, and the way back out of one entry.
  *
  * The backend side is the fake in `e2e/tauri/` — `apply_route` writes the
  * remembered book the way `commands/routes.rs` does (one entry per executable,
@@ -13,7 +13,7 @@ import { appRow, callsFor, changePrimary, openApp, applyPlan } from './fixtures'
  * thing under test.
  */
 
-/** Turn auto-remember on in the routing section, then go back to the board. */
+/** Turn auto-remember on in the routing section, then go back to the rack. */
 async function turnAutoRememberOn(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.locator('[data-settings-rail]').getByRole('button', { name: 'Routing' }).click();
@@ -26,7 +26,7 @@ async function openRememberedSection(page: import('@playwright/test').Page) {
   await page.locator('[data-settings-rail]').getByRole('button', { name: 'Routing' }).click();
 }
 
-test('a landing with auto-remember on writes the record, and the record can be cleared', async ({
+test('a plug with auto-remember on writes the record, and the record can be cleared', async ({
   page,
 }) => {
   await openApp(page);
@@ -39,11 +39,9 @@ test('a landing with auto-remember on writes the record, and the record can be c
   ).toHaveCount(0);
   await page.getByRole('button', { name: 'Back', exact: true }).click();
 
-  // Land a route: the record is written by the landing, naming the executable
+  // Plug a route: the record is written by the landing, naming the executable
   // and the devices it went to.
-  await appRow(page, 'music.exe').click();
-  await changePrimary(page, 'Speakers', 'TV');
-  await applyPlan(page);
+  await landRoute(page, 'music.exe', ['TV']);
 
   await openRememberedSection(page);
   const forget = page.getByRole('button', { name: 'Clear the route remembered for music.exe' });
@@ -59,12 +57,10 @@ test('a landing with auto-remember on writes the record, and the record can be c
   expect(await callsFor(page, 'clear_route')).toHaveLength(1);
 });
 
-test('a landing with auto-remember off writes no record', async ({ page }) => {
+test('a plug with auto-remember off writes no record', async ({ page }) => {
   await openApp(page);
 
-  await appRow(page, 'music.exe').click();
-  await changePrimary(page, 'Speakers', 'TV');
-  await applyPlan(page);
+  await landRoute(page, 'music.exe', ['TV']);
 
   await openRememberedSection(page);
   await expect(

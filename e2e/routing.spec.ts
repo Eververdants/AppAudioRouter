@@ -1,129 +1,49 @@
 import { expect, test } from '@playwright/test';
 import {
-  addDevice,
   appRow,
-  applyButton,
-  applyPlan,
-  availableRow,
   callsFor,
-  changePrimary,
-  deviceRowShell,
+  deviceCard,
   emit,
-  hub,
+  landRoute,
   openApp,
+  pairRow,
+  plug,
+  rack,
+  selectionStrip,
+  selectionToggle,
   setSessions,
+  stopAllRail,
 } from './fixtures';
 
 /**
- * The plan/fact two-step at the centre of the table: what the app list reports,
- * what picking a programme stages, and what pressing apply actually asks the
- * backend for.
- *
- * Staging is a question and the route is the answer, so these tests are about
- * when an apply button exists at all — and about the one record a landed route
- * leaves on the screen. The table, unlike the board it replaced, always lists
- * every output: the ones the plan reaches as rows, the rest as available
- * buttons. "Is it on the plan" is therefore answered by which collection a
- * device sits in, not by whether it is drawn.
+ * The plugboard: clicking a plug lands the route immediately, and the toast
+ * offers the way back. There is no plan to stage and no apply to press — so
+ * these specs are about what a click asks the backend for, what the rack shows
+ * once it has landed, and the two halves of the interaction: the plug, which
+ * works on the selection from the left list, and the unplug / make-main pair,
+ * which belong to the (device, program) row they sit on.
  *
  * The audio backend behind them is the fake runtime in `e2e/tauri/bridge.ts`, so
  * these run the same on any machine — including CI.
  */
 
-test('shows the apps the backend reports, and stages a plan once one is picked', async ({
-  page,
-}) => {
+test('an empty selection leaves the rack ready but idle', async ({ page }) => {
   await openApp(page);
 
-  await expect(appRow(page, 'music.exe')).toBeVisible();
-  await expect(appRow(page, 'game.exe')).toBeVisible();
-  // Nothing is picked, so nothing is staged: an empty table is a heading asking
-  // for a programme, not an inventory of hardware with nowhere to be.
-  await expect(deviceRowShell(page, 'Speakers')).toHaveCount(0);
-  await expect(applyButton(page)).toHaveCount(0);
-
-  // Picking a programme stages the device it already plays through, and that is
-  // what turns it into the seat. The row is where the plan is read, not where a
-  // device is switched off — the seat has no remove button at all.
-  await appRow(page, 'music.exe').click();
-  await expect(deviceRowShell(page, 'Speakers')).toBeVisible();
-  await expect(deviceRowShell(page, 'Speakers')).toContainText('Main');
-
-  // A device the plan does not reach is an *available* row rather than a row on
-  // the plan, and it is one press away.
-  await expect(deviceRowShell(page, 'TV')).toHaveCount(0);
-  await expect(availableRow(page, 'TV')).toBeVisible();
-});
-
-test('selecting an app stages the device it plays through, without routing it', async ({
-  page,
-}) => {
-  await openApp(page);
-
-  await appRow(page, 'music.exe').click();
-
-  // The system default is what an unrouted app plays through, and it is what
-  // the table stages — the screen opens on the reality, not on a guess.
-  await expect(hub(page)).toHaveAttribute('aria-label', /Speakers/);
-  // The app list stays quiet about it: every unrouted programme plays through
-  // the same system default, so replaying that down the list would be a column
-  // of identical text.
-  await expect(appRow(page, 'music.exe')).not.toContainText('Speakers');
-
-  // One assigned row, and no button to press: where the sound already goes is
-  // not a change.
-  await expect(page.locator('main [data-device-row]')).toHaveCount(1);
-  await expect(applyButton(page)).toHaveCount(0);
+  await expect(rack(page)).toBeVisible();
+  // The strip says what is missing, and every plug socket says so too: a press
+  // with nothing selected has nothing to land on.
+  await expect(selectionStrip(page)).toContainText('Pick a programme');
+  await expect(deviceCard(page, 'TV').locator('[data-plug]')).toBeDisabled();
   expect(await callsFor(page, 'apply_route')).toHaveLength(0);
 });
 
-test('shows an unrouted app on the device its own session is on', async ({ page }) => {
-  // The multi-sound-card shape from issue #2: a program with its own device
-  // menu (a game, a recorder) plays through the TV without ever writing the
-  // per-app assignment Windows keeps, so the system default — the speakers —
-  // is not where its sound goes. The list and the table have to say TV; the
-  // system default was the answer that put the program under the wrong device.
-  await openApp(page, {
-    sessions: [{ pid: 1001, exe_name: 'music.exe', device_ids: ['tv'] }],
-  });
-
-  // The list only speaks when the answer is surprising: an unrouted program
-  // heard on the default says nothing, this one names the device.
-  await expect(appRow(page, 'music.exe')).toContainText('TV');
-
-  await appRow(page, 'music.exe').click();
-
-  // The seat is the endpoint the sound is really on, and nothing is asked:
-  // where the audio already goes is not a change.
-  await expect(deviceRowShell(page, 'TV')).toContainText('Main');
-  await expect(deviceRowShell(page, 'Speakers')).toHaveCount(0);
-  await expect(applyButton(page)).toHaveCount(0);
-  expect(await callsFor(page, 'apply_route')).toHaveLength(0);
-});
-
-test('a plan that is where the sound already goes is not a question', async ({ page }) => {
+test('plugging lands the route at once, with the undo offer beside it', async ({ page }) => {
   await openApp(page);
   await appRow(page, 'music.exe').click();
+  await expect(selectionStrip(page)).toContainText('music.exe');
 
-  // Pressing here would move nothing audible and would pin the programme to the
-  // endpoint it is already on — the state the startup notice apologises for. So
-  // the control does not exist, which is a stronger statement than "disabled".
-  await expect(applyButton(page)).toHaveCount(0);
-  expect(await callsFor(page, 'apply_route')).toHaveLength(0);
-});
-
-test('applying routes a real change, and a re-selected app is not asked again', async ({
-  page,
-}) => {
-  await openApp(page);
-  await appRow(page, 'music.exe').click();
-  // Naming another device as the seat is the change: the plan now departs from
-  // where the sound is going, and the press is a question again.
-  await changePrimary(page, 'Speakers', 'TV');
-  await expect(applyButton(page)).toHaveCount(1);
-
-  await applyPlan(page);
-  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+  await plug(page, 'TV');
 
   const applied = await callsFor(page, 'apply_route');
   expect(applied).toHaveLength(1);
@@ -132,116 +52,163 @@ test('applying routes a real change, and a re-selected app is not asked again', 
     exeName: 'music.exe',
     deviceIds: ['tv'],
   });
+  // The rack shows the pair on the device it landed on, and the undo offer
+  // stands for eight seconds — the safety the old apply button used to be.
+  await expect(pairRow(page, 'TV', 'music.exe')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+  await expect(appRow(page, 'music.exe')).toContainText('out ×1');
+});
 
-  // What was staged is now playing, so the press is gone — asking would be
-  // asking the user to confirm what they can hear.
-  await expect(applyButton(page)).toHaveCount(0);
+test('one programme per click: each selection gets its own route', async ({ page }) => {
+  await openApp(page);
 
-  // Another app stages its own target...
+  // The everyday path — Music to the TV, then Game to the Speakers — is two
+  // selections and two plugs, with no mode to leave and nothing to accumulate.
+  await landRoute(page, 'music.exe', ['TV']);
+
   await appRow(page, 'game.exe').click();
-  await expect(hub(page)).toContainText('game.exe');
-  // ...and coming back to the routed one does not ask to confirm what the user
-  // is already looking at.
-  await appRow(page, 'music.exe').click();
-  await expect(applyButton(page)).toHaveCount(0);
-  // The rail now says where the programme is going, because now there is
-  // somewhere to name.
-  await expect(appRow(page, 'music.exe')).toContainText('TV');
+  await plug(page, 'Speakers');
+
+  const applied = await callsFor(page, 'apply_route');
+  expect(applied).toHaveLength(2);
+  expect(applied[0]?.args).toMatchObject({ pid: 1001, deviceIds: ['tv'] });
+  expect(applied[1]?.args).toMatchObject({ pid: 1002, deviceIds: ['speakers'] });
 });
 
-test('the row that carries the route is the one that names the seat', async ({ page }) => {
+test('a second plug joins as a copy; the seat never moves on its own', async ({ page }) => {
   await openApp(page);
+  await landRoute(page, 'music.exe', ['TV']);
 
-  await appRow(page, 'music.exe').click();
-  // "Play through the TV instead" is said through the add menu's switch
-  // section: a device from outside the plan takes the seat and the staged
-  // guess — the app's own guess, nothing the user asked for — leaves with it.
-  await changePrimary(page, 'Speakers', 'TV');
-  await expect(hub(page)).toHaveAttribute('aria-label', /TV/);
+  await plug(page, 'Speakers');
 
-  await applyPlan(page);
-
-  await expect(deviceRowShell(page, 'TV')).toContainText('Main');
-  await expect(deviceRowShell(page, 'Speakers')).toHaveCount(0);
+  const applied = await callsFor(page, 'apply_route');
+  expect(applied).toHaveLength(2);
+  // The route keeps its order: the TV stays the device Windows plays directly,
+  // and the Speakers join the tail as a copy.
+  expect(applied[1]?.args.deviceIds).toEqual(['tv', 'speakers']);
+  await expect(pairRow(page, 'TV', 'music.exe').locator('[data-make-main]')).toHaveCount(0);
+  await expect(pairRow(page, 'Speakers', 'music.exe').locator('[data-make-main]')).toBeVisible();
 });
 
-test('naming another device as main replaces the staged guess', async ({ page }) => {
+test('the checkbox selects several programmes, and one plug lands on all of them', async ({
+  page,
+}) => {
+  await openApp(page);
+
+  await selectionToggle(page, 'music.exe').click();
+  await selectionToggle(page, 'game.exe').click();
+  await expect(selectionStrip(page)).toContainText('2 programmes selected');
+
+  await plug(page, 'TV');
+
+  const applied = await callsFor(page, 'apply_route');
+  expect(applied).toHaveLength(2);
+  expect(applied[0]?.args).toMatchObject({ pid: 1001, deviceIds: ['tv'] });
+  expect(applied[1]?.args).toMatchObject({ pid: 1002, deviceIds: ['tv'] });
+  // One undo offer for the whole gesture: it puts both programmes back.
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+});
+
+test('a plug that changes nothing asks for nothing', async ({ page }) => {
+  await openApp(page);
+  await landRoute(page, 'music.exe', ['TV']);
+
+  // The programme is already plugged into the TV: the socket is honest about
+  // it — the press lands nothing rather than putting the device on twice.
+  await appRow(page, 'music.exe').click();
+  const before = await callsFor(page, 'apply_route');
+  await plug(page, 'TV');
+  expect(await callsFor(page, 'apply_route')).toHaveLength(before.length);
+});
+
+test('unplug takes one device off; the last one stops the whole route', async ({ page }) => {
+  await openApp(page);
+  await landRoute(page, 'music.exe', ['TV', 'Speakers']);
+
+  // One pair, one way out: the row's own unplug, whatever the selection is.
+  await pairRow(page, 'TV', 'music.exe').locator('[data-unplug]').click();
+  const applied = await callsFor(page, 'apply_route');
+  expect(applied.at(-1)?.args.deviceIds).toEqual(['speakers']);
+  await expect(pairRow(page, 'TV', 'music.exe')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+
+  // The program's only device: pulling it takes the route down, so it asks
+  // first — the same courtesy a stop has always shown.
+  const last = pairRow(page, 'Speakers', 'music.exe').locator('[data-unplug] button');
+  await last.click();
+  expect(await callsFor(page, 'stop_route')).toHaveLength(0);
+  await last.click();
+  expect(await callsFor(page, 'stop_route')).toHaveLength(1);
+  await expect(pairRow(page, 'Speakers', 'music.exe')).toHaveCount(0);
+
+  // And the undo covers the last move — it puts back the route as it stood
+  // when the final device left: one output, still on the Speakers.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  const restored = await callsFor(page, 'apply_route');
+  expect(restored.at(-1)?.args.deviceIds).toEqual(['speakers']);
+  await expect(pairRow(page, 'Speakers', 'music.exe')).toBeVisible();
+});
+
+test('the open socket of a copy moves the seat there', async ({ page }) => {
+  await openApp(page);
+  await landRoute(page, 'music.exe', ['TV', 'Speakers']);
+
+  await pairRow(page, 'Speakers', 'music.exe').locator('[data-make-main]').click();
+
+  const applied = await callsFor(page, 'apply_route');
+  expect(applied.at(-1)?.args.deviceIds).toEqual(['speakers', 'tv']);
+  // Roles have swapped in place: the Speakers' socket is lit now, the TV's is
+  // open and offering the move back.
+  await expect(pairRow(page, 'Speakers', 'music.exe').locator('[data-make-main]')).toHaveCount(0);
+  await expect(pairRow(page, 'TV', 'music.exe').locator('[data-make-main]')).toBeVisible();
+});
+
+test('an unrouted programme can be pinned to the device it already follows', async ({ page }) => {
+  // An unrouted programme plays through the system default without any per-app
+  // assignment. Plugging it there is the intent to pin — the click is explicit,
+  // so the app asks the backend for it instead of deciding the user meant
+  // nothing.
   await openApp(page);
   await appRow(page, 'music.exe').click();
 
-  // The table staged "Speakers" on its own — the app's guess about where the
-  // programme plays, not something the user asked for. Handing the seat to the
-  // TV must mean "play through the TV instead", never "play through both": a
-  // second copy on a device nobody picked is the one mistake this screen exists
-  // to prevent.
-  await changePrimary(page, 'Speakers', 'TV');
-  await expect(hub(page)).toHaveAttribute('aria-label', /TV/);
-  await expect(hub(page)).not.toHaveAttribute('aria-label', /Speakers/);
+  await plug(page, 'Speakers');
 
-  await applyPlan(page);
   const applied = await callsFor(page, 'apply_route');
   expect(applied).toHaveLength(1);
-  expect(applied[0]?.args.deviceIds).toEqual(['tv']);
-});
-
-test('adding a device appends a copy and leaves the seat alone', async ({ page }) => {
-  await openApp(page);
-  await appRow(page, 'music.exe').click();
-
-  await addDevice(page, 'TV');
-  await expect(hub(page)).toHaveAttribute('aria-label', /TV/);
-  // The add menu only ever appends: the staged guess keeps the seat it was
-  // staged in, and the TV joins the plan's tail as a copy.
-  await expect(deviceRowShell(page, 'Speakers')).toContainText('Main');
-  await expect(deviceRowShell(page, 'TV')).toContainText('Copy');
-
-  // Re-reading the programme's own route back into the table is the whole of
-  // "undo my picks": selecting a programme prefills the plan from reality, so
-  // nothing has been applied and there is nothing to reverse.
-  await appRow(page, 'music.exe').click();
-  await expect(hub(page)).toHaveAttribute('aria-label', /Speakers/);
-
-  expect(await callsFor(page, 'apply_route')).toHaveLength(0);
-});
-
-test('a route may never be left with nowhere to play', async ({ page }) => {
-  await openApp(page);
-  await appRow(page, 'music.exe').click();
-
-  // Only the copies carry a way out. The seat is the seat: a programme whose
-  // sound goes nowhere is not a state this app offers, and there is no way back
-  // from it that does not involve the system default anyway.
-  const removeButtons = page
-    .locator('main [data-device-row]')
-    .getByRole('button', { name: /from the plan$/ });
-  await expect(removeButtons).toHaveCount(0);
-  await expect(hub(page)).toHaveAttribute('aria-label', /Speakers/);
-
-  // And that zero is a guard rather than an empty selector: the copy added below
-  // is found by this very locator, so pressing it is what shows the seat has no
-  // such button — the row going away is the only evidence that the plan still
-  // holds one device.
-  await addDevice(page, 'TV');
-  await expect(removeButtons).toHaveCount(1);
-  await removeButtons.click();
-  await expect(deviceRowShell(page, 'TV')).toHaveCount(0);
-  await expect(deviceRowShell(page, 'Speakers')).toBeVisible();
-  await expect(removeButtons).toHaveCount(0);
-  await expect(hub(page)).toHaveAttribute('aria-label', /Speakers/);
-  expect(await callsFor(page, 'apply_route')).toHaveLength(0);
+  expect(applied[0]?.args.deviceIds).toEqual(['speakers']);
 });
 
 test('the activity tab shows what the app did', async ({ page }) => {
   await openApp(page);
-  await appRow(page, 'music.exe').click();
-  await changePrimary(page, 'Speakers', 'TV');
-  await applyPlan(page);
+  await landRoute(page, 'music.exe', ['TV']);
 
   await page.locator('[data-view="activity"]').click();
-  await expect(page.getByText('Routed music.exe to TV')).toBeVisible();
+  await expect(page.getByText('Plugged music.exe into TV')).toBeVisible();
 
   await page.locator('[data-view="router"]').click();
-  await expect(deviceRowShell(page, 'TV')).toBeVisible();
+  await expect(pairRow(page, 'TV', 'music.exe')).toBeVisible();
+});
+
+test('the rail header offers a way back for everything, and asks once before taking it', async ({
+  page,
+}) => {
+  await openApp(page);
+
+  // Nothing is routed, so there is nothing to take back.
+  await expect(stopAllRail(page)).toBeHidden();
+
+  await landRoute(page, 'music.exe', ['TV']);
+
+  // The way out of every route at once sits in the list header.
+  await expect(stopAllRail(page)).toBeVisible();
+  await stopAllRail(page).click();
+  // First press only asks.
+  expect(await callsFor(page, 'stop_route')).toHaveLength(0);
+
+  await stopAllRail(page).click();
+  expect(await callsFor(page, 'stop_route')).toHaveLength(1);
+  // And with nothing left routed, the offer goes away with it.
+  await expect(stopAllRail(page)).toBeHidden();
 });
 
 test('a backend notification brings a newly playing app onto the list', async ({ page }) => {

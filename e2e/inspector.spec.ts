@@ -1,60 +1,58 @@
 import { expect, test } from '@playwright/test';
 import {
-  addDevice,
   appRow,
-  applyPlan,
   callsFor,
-  changePrimary,
-  deviceRowShell,
-  hub,
+  landRoute,
   openApp,
+  pairRow,
   rowValue,
+  selectionStrip,
 } from './fixtures';
 
 /**
- * The numbers a row carries, now inside the row.
+ * The numbers a plugged pair carries, on the pair's own row.
  *
  * The seat is played by Windows itself: no stream of ours runs on that path, so
  * it has no delay and no share — its one lever is the programme's own session
  * volume. A copy is the only thing a delay can hold back or a share can
- * attenuate, and those two live in the copy's row rather than in a strip at the
- * bottom of the screen.
+ * attenuate, and the two live on the copy's row, appearing only once the
+ * programme has a second output for them to act on.
  *
  * The audio backend behind them is the fake runtime in `e2e/tauri/bridge.ts`.
  */
 
 test('a second device makes a copy, and only the copy carries the two levers', async ({ page }) => {
   await openApp(page);
-  await appRow(page, 'music.exe').click();
-
-  // Naming the TV as main replaced the guess; from here on adding another
-  // device piles on. Two devices means one of them is a copy this app
-  // duplicates to — and a copy is the only thing a delay or a share can act on.
-  await changePrimary(page, 'Speakers', 'TV');
-  await addDevice(page, 'Speakers');
-
-  await expect(deviceRowShell(page, 'Speakers')).toContainText('Copy');
-  await expect(deviceRowShell(page, 'TV')).toContainText('Main');
-
-  await applyPlan(page);
-  expect((await callsFor(page, 'apply_route'))[0]?.args.deviceIds).toEqual(['tv', 'speakers']);
+  await landRoute(page, 'music.exe', ['TV', 'Speakers']);
 
   // The seat keeps the session volume and nothing else…
-  await expect(deviceRowShell(page, 'TV').locator('[data-row-value="primary"]')).toHaveCount(1);
-  await expect(deviceRowShell(page, 'TV').locator('[data-row-value="delay"]')).toHaveCount(0);
+  await expect(pairRow(page, 'TV', 'music.exe').locator('[data-row-value="primary"]')).toHaveCount(
+    1,
+  );
+  await expect(pairRow(page, 'TV', 'music.exe').locator('[data-row-value="delay"]')).toHaveCount(0);
   // …while the copy has the two levers only a copy can have.
-  await expect(deviceRowShell(page, 'Speakers').locator('[data-row-value="delay"]')).toHaveCount(1);
-  await expect(deviceRowShell(page, 'Speakers').locator('[data-row-value="share"]')).toHaveCount(1);
+  await expect(
+    pairRow(page, 'Speakers', 'music.exe').locator('[data-row-value="delay"]'),
+  ).toHaveCount(1);
+  await expect(
+    pairRow(page, 'Speakers', 'music.exe').locator('[data-row-value="share"]'),
+  ).toHaveCount(1);
+
+  // And a programme with a single output shows no levers at all: there is no
+  // copy for a delay to hold back.
+  await openApp(page);
+  await landRoute(page, 'music.exe', ['TV']);
+  await expect(pairRow(page, 'TV', 'music.exe').locator('[data-row-value="primary"]')).toHaveCount(
+    1,
+  );
+  await expect(pairRow(page, 'TV', 'music.exe').locator('[data-row-value="delay"]')).toHaveCount(0);
 });
 
 test("stepping a copy's delay writes this route's own layer", async ({ page }) => {
   await openApp(page);
-  await appRow(page, 'music.exe').click();
-  await changePrimary(page, 'Speakers', 'TV');
-  await addDevice(page, 'Speakers');
-  await applyPlan(page);
+  await landRoute(page, 'music.exe', ['TV', 'Speakers']);
 
-  const delay = rowValue(page, 'Speakers', 'delay');
+  const delay = rowValue(page, 'Speakers', 'music.exe', 'delay');
   await expect(delay).toHaveAttribute('aria-valuenow', '0');
 
   // The figure is the shared scrub control: the arrows step it, and one gesture
@@ -75,11 +73,9 @@ test("stepping a copy's delay writes this route's own layer", async ({ page }) =
 
 test('the seat tunes the session volume of the programme', async ({ page }) => {
   await openApp(page);
-  await appRow(page, 'music.exe').click();
-  await changePrimary(page, 'Speakers', 'TV');
-  await addDevice(page, 'Speakers');
+  await landRoute(page, 'music.exe', ['TV', 'Speakers']);
 
-  const volume = rowValue(page, 'TV', 'primary');
+  const volume = rowValue(page, 'TV', 'music.exe', 'primary');
   await expect(volume).toHaveAttribute('aria-valuenow', '100');
 
   // Stepping it talks to the backend per *programme* — music.exe, not per
@@ -107,47 +103,52 @@ test('the seat tunes the session volume of the programme', async ({ page }) => {
 
 test('a copy can be promoted to what the system plays directly', async ({ page }) => {
   await openApp(page);
-  await appRow(page, 'music.exe').click();
+  await landRoute(page, 'music.exe', ['TV', 'Speakers']);
 
-  // The TV took the seat through the add menu's switch section, replacing the
-  // guess; the second pick added Speakers as the copy. The plan's own order
-  // decides who plays directly — the TV, for being there first.
-  await changePrimary(page, 'Speakers', 'TV');
-  await addDevice(page, 'Speakers');
-  await expect(deviceRowShell(page, 'TV')).toContainText('Main');
-  await expect(deviceRowShell(page, 'Speakers')).toContainText('Copy');
+  // The open socket is the door to the seat: pressing it re-orders the route so
+  // Windows plays that device directly — and because routing lands as you plug,
+  // the reorder is already on the backend when the click answers.
+  await pairRow(page, 'Speakers', 'music.exe').locator('[data-make-main]').click();
 
-  // The order number is the door to the seat: a copy's number is a button that
-  // swaps the two, and the accessible name says what the press does rather than
-  // what the row is.
-  const promote = deviceRowShell(page, 'Speakers').getByRole('button', { name: 'Make primary' });
-  await promote.click();
-  await expect(deviceRowShell(page, 'Speakers')).toContainText('Main');
-  await expect(deviceRowShell(page, 'TV')).toContainText('Copy');
-  await expect(hub(page)).toHaveAttribute('aria-label', /Speakers \+ TV/);
-  expect(await callsFor(page, 'apply_route')).toHaveLength(0);
-
-  await applyPlan(page);
-  expect((await callsFor(page, 'apply_route'))[0]?.args.deviceIds).toEqual(['speakers', 'tv']);
+  const applied = await callsFor(page, 'apply_route');
+  expect(applied.at(-1)?.args.deviceIds).toEqual(['speakers', 'tv']);
+  await expect(
+    pairRow(page, 'Speakers', 'music.exe').locator('[data-row-value="primary"]'),
+  ).toHaveCount(1);
+  await expect(pairRow(page, 'TV', 'music.exe').locator('[data-row-value="delay"]')).toHaveCount(1);
 });
 
 test("stepping a copy's delay never moves the primary seat", async ({ page }) => {
   await openApp(page);
-  await appRow(page, 'music.exe').click();
-  await changePrimary(page, 'Speakers', 'TV');
-  await addDevice(page, 'Speakers');
-  await expect(deviceRowShell(page, 'TV')).toContainText('Main');
+  await landRoute(page, 'music.exe', ['TV', 'Speakers']);
 
   // The delay is the copy's compensation, not a vote on the seat: stepping it
   // earlier than the primary holds the sound back, and the seat stays where the
   // user put it.
-  const delay = rowValue(page, 'Speakers', 'delay');
+  const delay = rowValue(page, 'Speakers', 'music.exe', 'delay');
   await delay.focus();
   await page.keyboard.press('ArrowLeft');
   // `aria-valuenow` is the figure as the control reports it: the label on screen
   // uses a typographic minus, and a test that matched that character would be
   // testing the font, not the value.
   await expect(delay).toHaveAttribute('aria-valuenow', '-10');
-  await expect(deviceRowShell(page, 'TV')).toContainText('Main');
-  await expect(deviceRowShell(page, 'Speakers')).toContainText('Copy');
+  await expect(pairRow(page, 'TV', 'music.exe').locator('[data-make-main]')).toHaveCount(0);
+  await expect(pairRow(page, 'Speakers', 'music.exe').locator('[data-make-main]')).toBeVisible();
+});
+
+test('the selection strip carries the one per-programme lever: the source gain', async ({
+  page,
+}) => {
+  await openApp(page, { sourceVolumes: [['music.exe', 80]] });
+  await appRow(page, 'music.exe').click();
+
+  const gain = selectionStrip(page).locator('[role="slider"]');
+  await expect(gain).toHaveAttribute('aria-valuenow', '80');
+
+  await gain.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(gain).toHaveAttribute('aria-valuenow', '85');
+  await expect
+    .poll(async () => (await callsFor(page, 'set_source_volume')).at(-1)?.args)
+    .toMatchObject({ exeName: 'music.exe', percent: 85 });
 });

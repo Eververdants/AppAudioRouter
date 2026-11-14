@@ -1,14 +1,5 @@
 import { expect, test } from '@playwright/test';
-import {
-  appRow,
-  callsFor,
-  changePrimary,
-  emit,
-  hub,
-  openApp,
-  setSessions,
-  applyPlan,
-} from './fixtures';
+import { appRow, callsFor, emit, landRoute, openApp, setSessions } from './fixtures';
 
 /**
  * The display layer a person reads: the window's name leads, the executable
@@ -16,7 +7,7 @@ import {
  * without pretending the process list changed.
  */
 test.describe('display names', () => {
-  test('the rail and the hub lead with the window name', async ({ page }) => {
+  test('the rail and the selection strip lead with the window name', async ({ page }) => {
     await openApp(page, {
       sessions: [
         { pid: 1001, exe_name: 'music.exe', display_name: 'Music Player', playing: true },
@@ -32,14 +23,13 @@ test.describe('display names', () => {
     await expect(row).toContainText('music.exe');
 
     await appRow(page, 'music.exe').click();
-    await expect(hub(page)).toContainText('Music Player');
+    await expect(page.locator('main [data-selection-strip]')).toContainText('Music Player');
 
     // The name is a display layer only: what the route is written under — and
     // with it the memory, the levels and the endpoint record — is the exe. If a
     // window title ever reached that argument, the route would survive the next
     // tab switch exactly as long as the title did.
-    await changePrimary(page, 'Speakers', 'TV');
-    await applyPlan(page);
+    await landRoute(page, 'music.exe', ['TV']);
     const applied = await callsFor(page, 'apply_route');
     expect(applied).toHaveLength(1);
     expect(applied[0]?.args).toMatchObject({ pid: 1001, exeName: 'music.exe' });
@@ -52,7 +42,7 @@ test.describe('display names', () => {
     await expect(row).toContainText('game.exe');
     await expect(row).not.toContainText(' · PID');
     await appRow(page, 'game.exe').click();
-    await expect(hub(page)).toContainText('game.exe');
+    await expect(page.locator('main [data-selection-strip]')).toContainText('game.exe');
   });
 
   test('search matches the display name and the exe', async ({ page }) => {
@@ -79,21 +69,15 @@ test.describe('display names', () => {
     await setSessions(page, [{ pid: 1001, exe_name: 'music.exe', display_name: 'Now Playing: X' }]);
     await emit(page, 'audio-changed', { devices: false, sessions: true });
 
-    await expect(hub(page)).toContainText('Now Playing:');
-    // The hub's name slot is a fixed stage that clips nothing, so a title
-    // longer than its budget is capped in data: the visible word truncates
-    // where the budget runs out, while the accessible name keeps the whole
-    // title. The retitle is still a swap on stage — both layers moved.
-    await expect(hub(page)).toHaveAttribute('aria-label', /Now Playing: X/);
+    await expect(page.locator('main [data-selection-strip]')).toContainText('Now Playing:');
     // The refresh behind the notification only logs when the list — pid and
     // exe, deliberately not the display name — actually differs. Routing first
     // is what makes that absence mean something: a record panel that never
     // wrote a line at all would pass it too, so the test asks for the line the
     // action earned before it counts the line the retitle did not.
-    await changePrimary(page, 'Speakers', 'TV');
-    await applyPlan(page);
+    await landRoute(page, 'music.exe', ['TV']);
     await page.locator('[data-view="activity"]').click();
-    await expect(page.getByText('Routed music.exe to TV')).toBeVisible();
+    await expect(page.getByText('Plugged music.exe into TV')).toBeVisible();
     await expect(page.getByText('Session list changed')).toHaveCount(0);
   });
 });

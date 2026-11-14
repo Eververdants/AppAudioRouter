@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { BridgeOsSupport } from './tauri/types';
-import { addDevice, appRow, callsFor, changePrimary, openApp, applyPlan } from './fixtures';
+import { appRow, callsFor, landRoute, openApp, pairRow, plug } from './fixtures';
 
 /**
  * A Windows without process loopback — Windows 10, the machine the README
@@ -19,38 +19,20 @@ const WIN10: BridgeOsSupport = {
   webviewVersion: '109.0.1518.78',
 };
 
-/** Stage one programme's input onto the plan, through the dashed card. */
-async function addFeedTarget(page: Page, process: string) {
-  await page.locator('main [data-add-output]').click();
-  // Scoped to the menu: the change-primary picker can still be mid-exit when
-  // this opens, and both lists carry the same programme names.
-  await page
-    .getByRole('menu', { name: 'Add destination' })
-    .getByRole('menuitem', { name: `${process}'s input` })
-    .click();
-}
-
-test('the add-destination picker says what this Windows cannot carry', async ({ page }) => {
+test('the rack says what this Windows cannot carry', async ({ page }) => {
   await openApp(page, { osSupport: WIN10 });
   await appRow(page, 'music.exe').click();
 
-  await page.locator('main [data-add-output]').click();
-
-  // The notice names the machine, before a plan that cannot land is built —
-  // the same words the real picker shows on a loopback-less Windows.
-  await expect(
-    page
-      .getByRole('menu', { name: 'Add destination' })
-      .getByText('cannot carry multi-device output or feeds'),
-  ).toBeVisible();
+  // The notice names the machine, before a plug that cannot land is pressed —
+  // the same words the old picker showed on a loopback-less Windows, moved to
+  // the head of the rack where the plugs live now.
+  await expect(page.getByText('cannot carry multi-device output or feeds')).toBeVisible();
 });
 
-test('a single-device route lands with no engine behind it', async ({ page }) => {
+test('a single-device plug lands with no engine behind it', async ({ page }) => {
   await openApp(page, { osSupport: WIN10 });
 
-  await appRow(page, 'music.exe').click();
-  await changePrimary(page, 'Speakers', 'TV');
-  await applyPlan(page);
+  await landRoute(page, 'music.exe', ['TV']);
 
   // The route is real: the per-app endpoint is the whole of it on this
   // Windows, Windows plays the device itself, and no engine ever runs.
@@ -59,18 +41,21 @@ test('a single-device route lands with no engine behind it', async ({ page }) =>
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('a multi-device route is refused with the reason on the screen', async ({ page }) => {
+test('a second plug is refused with the reason on the screen', async ({ page }) => {
   await openApp(page, { osSupport: WIN10 });
-  await appRow(page, 'music.exe').click();
-  await changePrimary(page, 'Speakers', 'TV');
-  await addDevice(page, 'Speakers');
+  await landRoute(page, 'music.exe', ['TV']);
 
-  await applyPlan(page);
+  await plug(page, 'Speakers');
 
-  // The attempt was made and the backend refused it; the undo offer is for a
-  // route that exists, and none does.
-  expect(await callsFor(page, 'apply_route')).toHaveLength(1);
-  await expect(page.getByRole('button', { name: 'Undo' })).toBeHidden();
+  // The attempt was made and the backend refused it. The rack is honest about
+  // it: the route is still the single device that landed, and no pair exists
+  // for the copy that never started.
+  expect(await callsFor(page, 'apply_route')).toHaveLength(2);
+  await expect(pairRow(page, 'TV', 'music.exe')).toBeVisible();
+  await expect(pairRow(page, 'Speakers', 'music.exe')).toHaveCount(0);
+  // The undo offer still standing is the first plug's — undoing it takes the
+  // one working route down, which is exactly what it says it does.
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('Routing failed');
   // The engine door's own words travel with the sentence: the machine, not a
   // cryptic HRESULT, is what the card names.
@@ -78,12 +63,11 @@ test('a multi-device route is refused with the reason on the screen', async ({ p
   await expect(page.getByRole('alert')).toContainText('this machine reports 19045');
 });
 
-test('a feed is refused at the landing, rule and all', async ({ page }) => {
+test('a feed is refused at the plug, rule and all', async ({ page }) => {
   await openApp(page, { osSupport: WIN10 });
   await appRow(page, 'music.exe').click();
 
-  await addFeedTarget(page, 'game.exe');
-  await applyPlan(page);
+  await feedTargetRow(page, 'game.exe').locator('[data-feed-plug]').click();
 
   // The tap that would deliver the feed needs loopback; the backend refused
   // and its rollback took the rule with it, so the same machine asked again
@@ -95,3 +79,8 @@ test('a feed is refused at the landing, rule and all', async ({ page }) => {
     "feeding a program's input needs process loopback",
   );
 });
+
+/** The rack's feed group, addressed by the target program's exe. */
+function feedTargetRow(page: Page, exeName: string) {
+  return page.locator(`main [data-feed-target="${exeName}"]`);
+}

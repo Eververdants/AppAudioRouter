@@ -1,12 +1,22 @@
 import { expect, test } from '@playwright/test';
-import { appRow, callsFor, changePrimary, openApp, railRow, applyPlan } from './fixtures';
+import {
+  appRow,
+  callsFor,
+  feedSearch,
+  feedTargetRow,
+  landRoute,
+  openApp,
+  pairRow,
+  railRow,
+  selectionToggle,
+} from './fixtures';
 
 /**
- * Every entry point reachable without a pointer: one tab stop for the tab row,
- * the arrows that walk the board's picker, the search box's Escape — and a
- * machine that reports `hover: none`, where an affordance the mouse reveals has
- * to be painted from the start. The picker's sections are the fake's own device
- * graph, so the walk is over names a spec can pin.
+ * Every entry point reachable without a pointer: the nav keys, the checkboxes
+ * that make a selection, the plug and unplug buttons on the rack (all of them
+ * ordinary buttons in the tab order), the search box's Escape — and a machine
+ * that reports `hover: none`, where an affordance the mouse reveals has to be
+ * painted from the start.
  *
  * The audio backend behind them is the fake runtime in `e2e/tauri/bridge.ts`.
  */
@@ -19,9 +29,7 @@ test.describe('a machine with no hover to ask with', () => {
 
   test('the row’s way back is ordinary, not something to discover', async ({ page }) => {
     await openApp(page);
-    await appRow(page, 'music.exe').click();
-    await changePrimary(page, 'Speakers', 'TV');
-    await applyPlan(page);
+    await landRoute(page, 'music.exe', ['TV']);
 
     // No pointer has rested anywhere, so this is the touch screen's first look
     // at the row: the ✕ is painted, and it is live. (Opacity, not the box —
@@ -37,66 +45,68 @@ test.describe('a machine with no hover to ask with', () => {
     expect(await callsFor(page, 'stop_route')).toHaveLength(1);
   });
 
-  test('the batch toggle is visible without a pointer on the row', async ({ page }) => {
+  test('the selection checkbox is visible without a pointer on the row', async ({ page }) => {
     await openApp(page);
-    const toggle = railRow(page, 1002).getByRole('button', {
-      name: 'Change this app too',
-    });
+    const toggle = selectionToggle(page, 'music.exe');
     await expect(toggle).toHaveCSS('opacity', '1');
+  });
+
+  test('the unplug button is visible without a pointer on the pair', async ({ page }) => {
+    await openApp(page);
+    await landRoute(page, 'music.exe', ['TV', 'Speakers']);
+
+    const unplug = pairRow(page, 'TV', 'music.exe').locator('[data-unplug]');
+    await expect(unplug).toBeVisible();
+    await unplug.click();
+    // Immediate, and honest about it: the pair leaves with the click.
+    await expect(pairRow(page, 'TV', 'music.exe')).toHaveCount(0);
   });
 });
 
-test('the sidebar is walkable, and Enter switches the surface', async ({ page }) => {
+test('the tab row is walkable, and Enter switches the surface', async ({ page }) => {
   await openApp(page);
-  // Routing is the surface the app opens on; focusing its nav row is how the
+  // Routing is the surface the app opens on; focusing its nav key is how the
   // walk starts from a known place.
   const routing = page.locator('[data-view="router"]');
   await routing.focus();
   await page.keyboard.press('Tab');
-  const status = page.locator('[data-view="status"]');
-  await expect(status).toBeFocused();
+  const activity = page.locator('[data-view="activity"]');
+  await expect(activity).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(status).toHaveAttribute('aria-current', 'page');
+  await expect(activity).toHaveAttribute('aria-current', 'page');
   await expect(routing).not.toHaveAttribute('aria-current', 'page');
 });
 
-test('the board’s picker answers the arrow keys', async ({ page }) => {
+test('the rack is walkable, and Enter on a plug lands the route', async ({ page }) => {
   await openApp(page);
   await appRow(page, 'music.exe').click();
-  await page.locator('main [data-add-output]').click();
 
-  // A `role=menu` is walked with the arrows, one stop for the whole list: the
-  // walk runs the picker's sections in order — the devices to switch to, the
-  // devices to also play through, the programme inputs — and Home/End jump to
-  // the ends of the menu rather than out of it.
-  const switchRow = page
-    .locator('[data-picker-section="switch"]')
-    .getByRole('menuitem', { name: 'TV', exact: true });
-  const copyRow = page
-    .locator('[data-picker-section="copy"]')
-    .getByRole('menuitem', { name: 'TV', exact: true });
-  const input = page.getByRole('menuitem', { name: "game.exe's input" });
+  // The plug sockets are ordinary buttons in the tab order: focus one, press
+  // Enter, and the route lands — the same landing a pointer's click gets.
+  const plug = page
+    .locator('main [data-device-card]')
+    .filter({ hasText: 'TV' })
+    .locator('[data-plug]');
+  await plug.focus();
+  await page.keyboard.press('Enter');
 
-  // Opening walks in. The menu's rows sit after the whole panel in the
-  // document, so a keyboard left outside would Tab past every device on the
-  // board before reaching one it could choose; Escape hands the caret back to
-  // the button the menu came out of.
-  await expect(switchRow).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('main [data-add-output]')).toBeFocused();
-  await page.locator('main [data-add-output]').click();
+  expect(await callsFor(page, 'apply_route')).toHaveLength(1);
+  await expect(pairRow(page, 'TV', 'music.exe')).toBeVisible();
+});
 
-  await switchRow.focus();
-  await page.keyboard.press('ArrowDown');
-  await expect(copyRow).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await expect(input).toBeFocused();
-  await page.keyboard.press('ArrowUp');
-  await expect(copyRow).toBeFocused();
-  await page.keyboard.press('ArrowUp');
-  await expect(switchRow).toBeFocused();
-  await page.keyboard.press('End');
-  await expect(input).toBeFocused();
+test('the checkbox is keyboard-reachable, and the strip says what a plug will do', async ({
+  page,
+}) => {
+  await openApp(page);
+
+  // The checkboxes are a keyboard user's multi-select: Tab to one, Space to
+  // toggle, and the strip counts what a plug will now land on.
+  await selectionToggle(page, 'music.exe').focus();
+  await page.keyboard.press('Space');
+  await selectionToggle(page, 'game.exe').focus();
+  await page.keyboard.press('Space');
+
+  await expect(page.locator('main [data-selection-strip]')).toContainText('2 programmes selected');
 });
 
 test('search narrows the app list', async ({ page }) => {
@@ -111,4 +121,17 @@ test('search narrows the app list', async ({ page }) => {
   // Escape clears the box the way it does everywhere else.
   await page.getByLabel('Search apps').press('Escape');
   await expect(appRow(page, 'music.exe')).toBeVisible();
+});
+
+test('the feed search narrows the rack’s targets, and Escape clears it', async ({ page }) => {
+  await openApp(page, { windowApps: [{ pid: 1004, exe_name: 'obs.exe' }] });
+  await appRow(page, 'music.exe').click();
+
+  await feedSearch(page).fill('obs');
+  await expect(feedTargetRow(page, 'obs.exe')).toBeVisible();
+  await expect(feedTargetRow(page, 'game.exe')).toHaveCount(0);
+
+  // Escape belongs to the field first: the query goes, the rows come back.
+  await feedSearch(page).press('Escape');
+  await expect(feedTargetRow(page, 'game.exe')).toBeVisible();
 });
