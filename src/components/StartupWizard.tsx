@@ -99,6 +99,8 @@ export function StartupWizard() {
       // failure the user did not cause is one bubble-phase listener away, and a
       // bubble-phase `stopPropagation` here could not keep the key from it.
       e.stopPropagation();
+      // The footer's buttons refuse the same way while a reset is in flight.
+      if (resetBusy) return;
       void leave();
     };
     window.addEventListener('keydown', onKey, true);
@@ -425,7 +427,7 @@ function WelcomeStep() {
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ ...FADE, delay: 0.02 }}
+        transition={FADE}
         transformTemplate={MAIN_THREAD_TRANSFORM}
         className="mb-5"
       >
