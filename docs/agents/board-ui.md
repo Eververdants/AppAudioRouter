@@ -1,44 +1,81 @@
-# 节点看板 UI 规范（2026-10-05 改版，2026-10-10 分组，专题）
+# 路由页与看板 UI 规范（专题）
 
-> 本文是 [AGENTS.md](../../AGENTS.md) 的专题延伸。改 `NodeStage`、`ProgramRail`、`BriefingPage`（现状页）、`RoutedCapsule`、`SettingsPage`、调音条、看板几何之前先读这里；每条 ⚠️ 都是踩过的坑。令牌与阴影见 [theme.md](./theme.md)。
+> 本文是 [AGENTS.md](../../AGENTS.md) 的专题延伸。改 `rack/DeviceRack`、`ProgramRail`、`DiagnosticsSheet`、`Toast`、`SettingsPage`、插孔对与行内数值、设备卡布局之前先读这里；每条 ⚠️ 都是踩过的坑。材质与令牌见 [theme.md](./theme.md)。
 
 ---
 
-## ⚠️ 2026-11-08：路由页换成「输出分配表」（现行）
+## ⚠️ 2026-11-15：「Signal Ink」重制——架子从「一块大井」变成「墨面 + 卡片 + 托盘」（现行视觉）
 
-节点看板已从路由页撤下，换成 `src/components/OutputTable.tsx`。`NodeStage` 与 `nodeStage/*` 还在仓库里但**不再被 `App.tsx` 挂载**；改路由页时不要再去动 `lib/stage.ts` 的几何。
+交互模型与 [2026-11-14](#️-2026-11-14路由页换成设备架交互即插即用现行) 的三条动词完全一致；这一轮只重做表达：
 
-现在的形状：
+- **架根不再是一块大 `.well`**：右栏就是墨色地台本身（`data-rack` 在普通 `div` 上），有配对的设备是
+  **浮在地台上的 `.plate` 卡**（`rounded-card` 10px、卡头 `head-wash` 分区、`h-11` 卡带 + `h-12` 配对行）。
+  层级靠明度分层，不靠把整个架子凹进去。
+- **空设备收进「其他输出」托盘**（`rack.otherOutputs`）：不再各占一条 36px 带把路由内容挤出屏幕。
+  托盘里每台空设备是**一枚胶囊 chip（h-9、`rounded-full`），同样带 `data-device-card={id}` 与 `data-plug`**——
+  e2e 的 `deviceCard()` / `plugButton()` 定位对 chip 照样命中。插上的瞬间设备从 chip「晋升」为卡（普通 mount/unmount，
+  没有过渡动画——落位闪光已经报告了这件事）；拔光则降回 chip。
+- **插孔按钮抽出为 `rack/PlugJack`**：设备卡卡脚与托盘 chip 共用同一枚按钮（同一 aria、同一禁用逻辑），
+  外加一条诚实状态：**选中集非空时插孔预亮**（border-accent/40）——那是所有被选程序正在等的动作。
+- **列头只说一次**：PROGRAM / DELAY / VOLUME（`rack.colShare` 的英文值由 "SHARE" 改为 "VOLUME"——
+  该列既装副本份额也装主输出行的程序音量）。**配对行内不再印 "PROGRAM VOLUME" 之类的 engrave 标签**；
+  engrave 的用量纪律见 [theme.md](./theme.md)：一组说一次，不许每行重复。
+- **主输出徽章**：routeLength > 1 时主配对行名字旁挂一枚 mono 微章「Main」（`rack.mainBadge`）——
+  亮核插孔说给已经学会的眼睛，徽章说给其他所有人。
+- **实测延迟上卡头**：`deviceLatencyMs` 有读数时卡带显示 `{ms}ms` 微字（mono muted，title 是完整句子）——
+  诚实数据，不是装饰。
+- **落位闪光**：新配对行一次性橙洗淡出（`DeviceCard` 的 `landed` state，0.9s，卸载）。它是 one-shot，
+  不是循环；首帧 mount 不闪（`knownPids` ref 首过不报）。
+- **grid 列宽** `[28px_1fr_92px_88px_52px]`，卡头、列头、配对行三方共用 `ROUTE_GRID`，数值对齐是承诺
+  （右缘 `pr-1` 对齐，别让主输出行的 `col-span-2` 单独走 pr-3）。
+- **SegmentedControl 换语言**：设置页的段落选择从「下划线 tab」改为**凹槽轨道 + 滑动键帽**（`.well` 轨 +
+  `layoutId` 滑 `.plate` 键），与标题栏三枚视图键同一句话；radiogroup/`data-segment`/roving tabindex 原样。
+- **浮层才有影子**：Toast 两张卡、Select 菜单、Tooltip、DiagnosticsSheet、DelayCalibration 叠 `.float`
+  （`--shadow-pop`）；版面内仍然无影。标题栏导航键帽与左栏选中 pane 叠 `shadow-card`。
+- **选中条三态不变**（`data-selection-strip` 三分支都在），只是空/多选两句从 engrave 换成普通
+  `text-xs`——句子不该用机器印刷体喊。
+- **浅色主题是暖纸**：`#f4f2ee` 地台 + 白卡（旧的米灰 `#eae8e3` 退役）。README 两张截图
+  （`CAPTURE_SCREENSHOTS=1`）已按新设计重拍。
 
-- **一条栏 + 一张表**。`ProgramRail`（304 px）回答"谁在响"，右边是当前程序的输出分配表；导航搬进了 `TitleBar`（顶栏），`shell/Sidebar` 不再渲染。窗口里只有一条竖栏。
-- **表头一行四个量纲**：编号 / 输出 / 延迟 / 份额。延迟配 `ms`，份额配 `%`，各归各的单位，不再混用。
-- **01 永远是主输出**：整行淡 accent 底 + 左缘 2 px accent 竖条；它的延迟与份额两列合并写 `SYSTEM PLAYBACK`——那一路是 Windows 直放，我们拿不到它的表，也不该画一条假电平。
-- **点副本的编号 = 换主输出**（`promoteDevice`）。这是表里唯一的重新分配手势；主输出行的编号是 `span`，不是按钮。
-- **可用输出是一整行按钮**，`+` 常驻（不是 hover 才出现）；点它 = `appendDeviceTarget`，只追加不替换。
-- **参数在行内**，用 `ScrubReadout`：拖 / 滚轮 / 方向键 / 键入。底部不再有常驻调音条；`Inspector` / `StripValue` 不参与路由页。
-- ⚠️ **数值的颜色就是它的层**：灰（`text-text-muted`）= 跟着设备自己的数走，橙（`accent`）= 这条路由的覆盖。`ScrubReadout` 的 `neutral` 传的是 `!overridden`，**不是"值等于默认点"**——份额 70% 可能来自设备层，也可能来自这条路由，两件事共用一个颜色，用户就看不出这个数是谁的。悬停读数时 title 里还带着实测延迟（`deviceLatency.reading`），它是读数不是控件。
-- **应用按钮只在待生效时出现**（表头右侧，`stage.applyHint`）。两段式没变：改动是提案，按下才落地；最后一个设备仍然不可移除（守卫在 `OutputTable` 的 ✕ 上）。
-- **行高 62**，行与行之间是 `--groove` / `--groove-hi` 画出的凹槽（`.groove-b`），不是 1 px hairline。
-- **组标题** `ASSIGNED / AVAILABLE / SEND INTO` 是 9 px 大写宽字距，底色比面板深一档；三组在同一条滚动容器里。
-- 顶栏是 `TitleBar`：品牌 + 五个视图 + 窗口控件，全透明、带 `data-tauri-drag-region`。不再有第二层 header。
+---
 
-**已不再成立**：`BOARD_W` / `BOARD_H` 的几何与 `panelColumn()` 那一套、连线与 `nodePath`、编号角标当调音入口、底部调音条。`RoutedCapsule` 仍然挂载（它是所有路由的管理面），但它不再是底部唯一的东西——路由页底部现在是 `ADD OUTPUT`。
+## ⚠️ 2026-11-14：路由页换成「设备架」，交互即插即用（交互基线）
 
-**文件位置（2026-11-10 清理后）**：`NodeStage.tsx` 与 `nodeStage/*` 已**从磁盘删除**，`lib/stage.ts` 也删了——它剩下的两个函数搬进了 `lib/routing.ts`。被 `OutputTable` 复用的六件搬到了 `components/routing/`：`PickerMenu`（只剩 `AddDestinationPicker`，换主输出的那个菜单已删）、`pickerKeys`、`shared`、`usePickers`、`useFeedCandidates`、`useFeedPlan`。`SourceLevelDial`、`shell/Sidebar` 与它们的样式（`.pin*` / `.nwire` / `.no` / `.stage-flow` / `.stage-draw` / `.aar-rail` / `--pin-d`）一并删除，**都不要复活**。
+输出分配表与它的两段式（计划 → 生效）整体退役。现在的形状：
+
+- **一条栏 + 一列设备卡**。`ProgramRail`（304 px）是程序清单：单击 = 单选（插孔动作只作用于它），行首勾选框 / Ctrl+点击 = 加入多选；行内第二行是轻量摘要（`out ×n` / `送入 m` / PID；未路由的行仍按 GitHub #2 口径点名它实际在响的设备）。右边是 `rack/DeviceRack`——**每台输出设备一张 `.plate` 卡，插着的程序一行一对**。导航三枚键（路由 / 记录 / 设置）；已路由胶囊已删（架子的总览就是它的答案），「现状」页已删。
+- **三个动词，全部立即落地**（`slices/patch.ts`，共享 `applying` 单飞 + 撤销快照）：
+  - **插上**（`data-plug`，每张卡脚上一枚）：作用于**选中集**——每个选中程序接到该设备尾部，无路由则该设备即主输出。已插上的程序被跳过。这是唯一读选中集的动作。
+  - **拔出**（`data-unplug`，每条插孔对行尾）：只作用于那一对。拔掉程序最后一台 = 整条路由停止（ConfirmButton 两段确认；走 `stopRoute` 释放固定端点），撤销可整条放回。
+  - **换主输出**（副本行首那枚**开着的插孔座** `data-make-main`）：重排路由让 Windows 直放那台；主输出的座是亮核（`.jack-lit`），不是按钮。
+- **数值住在对行上**：主输出行 = 程序音量（`data-row-value="primary"`）；副本行 = 延迟 + 份额（`data-row-value="delay|share"`），**只在程序 ≥2 路输出时出现**。字色即层（灰 = 设备层，橙 = 路由覆盖，`ScrubReadout` 的 `neutral`）。实测延迟仍是副本行延迟的 `title` 读数。
+- **选中条**（架顶）：无选中 = 引导句；单选 = 程序名 + `.led` + **源增益**（每程序唯一的又一杠杆）；多选 = 「n 个程序——插上动作作用于全部」。
+- **程序输入组**（架尾）：候选目标程序一行一个（会话池 ∪ 窗口池，排除选中集），线（来源 + 三态词 + ✕）挂在行下；送入插孔作用于选中集，错误卡由 `beginErrorBatch` 合流。搜索框进窗口池，Escape 先清查询。
+- **载体不是输出**：其播放侧不出现在任何设备卡上（store 在 `plugDevice` 里同样拒绝）——它只以「程序输入组」的形式存在。
+- **每个动作一枚撤销卡**（`offer: plug | unplug | stop` 三种句子），8 秒、悬停停住、Escape 一起关——它取代了旧两段式的全部安全论证。
+- 左栏行尾 ✕（停止并回默认）与表头「全部回默认」保留：它们是「整条归零」的快捷门，仍走两段确认。
+
+**已不再成立**：`BOARD_W` 几何、连线、编号座调音、底部调音条、`BriefingPage`、`DiagnosticsPage`（整页）、`LevelsSection`、`OutputTable` 与 `applyRoute`、`RoutedCapsule`、`MiniToggle`、两段式的 `selectedDeviceIds` / `alreadyApplied` / `replacesGuess`。`alreadyApplied` 随两段式删除；`effectiveFallback` 一并删除（左栏的「跟随默认」直接读 `defaultDeviceId`）。
+
+**文件位置**：`OutputTable.tsx`、`RoutedCapsule.tsx` 与 `components/routing/*`（PickerMenu / usePickers / useFeedCandidates / useFeedPlan / pickerKeys / shared）已从磁盘删除；新家是 `components/rack/*`（DeviceRack / DeviceCard / SelectionStrip / FeedTargets）。`useProgramRoutes` 仍在 `hooks/`。
 
 **测试钩子**（`e2e/fixtures.ts` 全按这些定位，改名要两边一起改）：
 
-| 钩子                                     | 落在哪                         |
-| ---------------------------------------- | ------------------------------ |
-| `data-output-table`                      | 表格根节点                     |
-| `data-apply-route`                       | 待生效时才出现的应用按钮       |
-| `data-add-output`                        | 底部添加按钮（开 picker）      |
-| `data-device-row={id}`                   | 已分配的输出行                 |
-| `data-available-row={id}`                | 可用输出（整行是按钮）         |
-| `data-feed-row={pid}`                    | 送入程序的行                   |
-| `data-row-value="delay\|share\|primary"` | 行内那个 `ScrubReadout` 的宿主 |
+| 钩子                              | 落在哪                                   |
+| --------------------------------- | ---------------------------------------- |
+| `data-rack`                       | 架根                                     |
+| `data-selection-strip`            | 选中条                                   |
+| `data-device-card={id}`           | 一张设备卡**或托盘里的一枚空设备 chip**   |
+| `data-plug={id}`                  | `PlugJack` 渲染的插上按钮（卡脚与 chip 共用） |
+| `data-pair="{id}:{exe}"`          | 一条插孔对行                             |
+| `data-unplug={id}`                | 对行的拔出（最后一台是 ConfirmButton）   |
+| `data-make-main={id}`             | 副本行首的开座（换主输出）               |
+| `data-row-value="delay|share|primary"` | 对行里那个 `ScrubReadout` 的宿主    |
+| `data-feed-target={exe}`          | 程序输入组的一行                         |
+| `data-feed-plug={exe}` / `data-feed-cut={exe}` | 送入插孔 / 一条线的 ✕       |
+| `data-select-toggle`              | 左栏行的多选勾选框                       |
 
-`hub(page)` 在 fixtures 里指向表格的 `<header>`，它的 `aria-label` 就是 `stage.hubAria` / `stage.applyAriaOne`（与旧 hub 同一句话，所以读 hub 无障碍名的用例原样可用）。
+> 以下为节点看板时期的记录，留着是为了不把删过的东西再拿回来。
 
 > 以下为节点看板时期的记录，留着是为了不把删过的东西再拿回来。
 
@@ -227,8 +264,8 @@
 - `App` 根节点 `relative isolate`，背景就是 `--bg-primary` 那层纯色平面，**标题栏透明**。
   （本节原文的 `aside` + `UnderlineTabs` 是 2.4.0 之前的外壳；现在导航走 `shell/Sidebar` 的六个视图，不再有标签页。
   路由视图内部仍是 `aside`（236px + `border-r border-line`）＋ `main`（`relative`，给浮动件一个锚点）。）
-- **路由只由看板表达**：线就是路由。**别在别处再画第二份**（树、状态条、常驻的文字摘要）；
-  有几个**点名的**例外：**「现状」页**（侧栏六视图之一，见下节）与**已路由胶囊**（所有路由的管理面）。
+- **路由只由设备架表达**。**别在别处再画第二份**（树、状态条、常驻的文字摘要）；
+  「现状」页与已路由胶囊都已删（2026-11-14），别再拿"例外有两个"当借口。
   左栏第二行说"这个程序从哪台设备出声"是列表的本分，不算第二份路由图。**底部不再有常驻 status bar**。
 - **左栏选中行的形状是圆角矩形，不是胶囊**（2026-10-11）：行是 `rounded-ctl`，选中面是同一形状的实底 + 行首一根 2px accent 竖规，
   两者用 `layoutId="rail-selection"` 在行间**滑动**。批量加入的行用 `bg-accent/[0.07]` 的淡洗。**别改回 `rounded-full`**——
@@ -265,7 +302,7 @@
   现状页 `briefingPage.deviceGone`（`BriefingPage.tsx:137`、`159`）、胶囊 `routed.deviceGone`（`RoutedCapsule.tsx:113`）、
   设置页 `settings.deviceGone`（记忆 chip 与载体下拉，`settings/RememberedChip.tsx`、`settings/RoutingSection.tsx`）、校准向导 `calibration.deviceGone`（`DelayCalibration.tsx` 的 `deviceName`）；
   左栏的做法是不说（`playsThrough` 返回 null，`ProgramRail.tsx:102-106`）。
-- **i18n**：文案分组是 `rail` / `stage` / `briefing` / `settings` / `toast` / `log`，
+- **i18n**：文案分组（`briefingPage` 已随现状页删除）覆盖 `rail` / `stage` / `settings` / `toast` / `logPanel` / `log` / `diag` / `table` 等，
   两组 locale 的键集合、占位符与非空由 `src/i18n/locales.test.ts` 的对称测试保护。
   句子说人话，避开"路由 / 镜像 / 主设备"这类内部词。
 - **禁止**：胶囊状的**标签页**（标签仍是下划线，`layoutId` 迁移）、常驻装饰循环
@@ -274,9 +311,9 @@
 - **动效**：全部取自 `lib/motion.ts`——`SPRING_TAP`（卡片按压、行内的微交互）/ `FADE`（纯透明度入场）/
   `SPRING_GLIDE`（有位移的视图切换），**不要在调用点现调参数**：邻居之间弹得不一样看着像 bug，不像设计。
 
-## 现状页（`BriefingPage`，2026-10-11 取代「直说」浮层）
+## 现状页（**已删**，2026-11-14）
 
-工作区标签页的第二页，排在**「路由」与「活动记录」之间**（`tabs.briefing`）。它回答「此刻所有程序都把声音送到哪儿」，
+⚠️ `BriefingPage` 整页删除，不要复活——路由的第三份重复表达（左栏内联去向 + 胶囊 + 表格都在说）。它曾经的形状：工作区标签页的第二页，排在**「路由」与「活动记录」之间**（`tabs.briefing`）。它回答「此刻所有程序都把声音送到哪儿」，
 而且**用图回答**：每个被改道的程序一行，左边是图标 + 名字 + `Ring`，中间一根带箭头的短线，右边是一串**去向 chip**
 （角色色圆点 + 设备/程序名 + 角色词），顺序就是声音到达的顺序（主输出在前）。页面顶部先给**系统默认设备**那条基线，
 并写明还有几个程序跟着它走——这一页讲的是例外，所以规则排在例外前面。
@@ -308,8 +345,8 @@
 
 ## 左栏（`ProgramRail`）
 
-每行：一枚 `Ring` + 程序名 + 第二行 `PID xxx`（只有已路由的行才追加 `· 设备名 +n`）。
-行末那颗圆形小开关（`MiniToggle`）"同时更改此程序的输出"取代了 Ctrl+点击；排序为"已路由在前、组内稳定"。
+每行：一枚 `Ring` + 图标 + 程序名 + 第二行（已路由：去向 + `+n` + PID；未路由：direct 设备 / exe / PID）。
+行末那颗**方形键帽**开关（`MiniToggle`，`.well` 凹坑 / 按下 accent 键帽）"同时更改此程序的输出"取代了 Ctrl+点击；排序为"已路由在前、组内稳定"。
 ⚠️ **那颗开关常驻**（未悬停时 `opacity-30`，悬停/聚焦回到实色，2026-10-19 起）：只在 hover 才存在的控件对触屏和笔等于不存在，
 而它做出的是"把五个程序并成一次改动"——不该是事后才发现的能力。**别**改回 `opacity-0`。
 行尾那颗 ✕ 仍然是 hover 才现（它只会停止此刻正看着的那一行，误触代价与可见性要求都不同）。
@@ -320,8 +357,8 @@
 
 ## 设置页（`SettingsPage`，2026-10-11 改版）
 
-布局是**一条分区导航 + 右侧内容**：左侧 190px 的 rail（返回、六个分区、版本号），一条竖细线，右边是当前分区的行。
-分区：外观 / 路由 / 后台运行 / 延迟补偿 / 程序电平 / 关于。选中分区由一枚 `layoutId="settings-section-pane"` 的
+布局是**一条分区导航 + 右侧内容**：左侧 190px 的 rail（返回、五个分区、版本号），一条凹槽（`groove-r`），右边是当前分区的行。
+分区：外观 / 路由（含自动记忆、重置、对齐电平、送入载体）/ 后台运行 / 延迟补偿 / 关于。「程序电平」作为独立分区已删（2026-11-14）。选中分区由一枚 `layoutId="settings-section-pane"` 的
 **滑动选中 pane**标记（淡 accent 底 + 左缘 2px accent 竖规，与左栏程序列表的选中 pane 同一种手势——
 背景不是原地闪现的）；内容区按 `section` 挂 `key` 的 `motion.div` 做一次**只入场**的换页（曲线取 **`SPRING_GLIDE`**，
 有位移的视图切换，所以不是 `FADE`），**分区标题（h1）也在这枚 motion.div 里**、与行一起到场，旧分区立即卸载——

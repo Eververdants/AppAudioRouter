@@ -9,7 +9,7 @@
 
 Windows 平台「每应用音频路由」工具。Tauri v2 + React + TypeScript + TailwindCSS + Motion。
 
-核心能力：枚举有音频会话的进程、枚举渲染设备、将**一个或多个（行末圆形开关并入，Ctrl+点击同义）进程**路由到一台或多台设备（多设备时第一台为主设备，其余通过进程回环复制，支持同步启动、按设备延迟补偿以对齐蓝牙、按设备音量以平衡响度），**把一个程序的输出送进另一个程序的输入（2.3.0 起）**，自动记忆路由与送入规则、两张列表随 Core Audio 变化实时更新、托盘常驻与开机自启、单实例（再次启动只唤出已有窗口）。
+核心能力：枚举有音频会话的进程、枚举渲染设备、**即插即用**地把一个或多个（勾选框/Ctrl+点击多选）程序路由到一台或多台设备（多设备时第一台为主设备，其余通过进程回环复制，支持同步启动、按设备延迟补偿以对齐蓝牙、按设备音量以平衡响度；每一步都立即落地、撤销卡兜底），**把一个程序的输出送进另一个程序的输入（2.3.0 起）**，自动记忆路由与送入规则、两张列表随 Core Audio 变化实时更新、托盘常驻与开机自启、单实例（再次启动只唤出已有窗口）。
 
 **硬性约束：无任何第三方 exe 依赖。** 所有音频操作由 Rust 直接调用 Windows Core Audio API。「送入程序」因此**不自带虚拟声卡**：它经回环驱动提供的一对端点（播放侧 + 录音侧）转接，端点对在设置页里由用户指定；未配置时送入规则照记，但保持静默并在看板上说明原因。
 
@@ -35,8 +35,8 @@ Windows 平台「每应用音频路由」工具。Tauri v2 + React + TypeScript 
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------- |
 | [state.md](docs/agents/state.md)           | 改 `routerStore`、路由 / 送入 / 记忆 / 撤销、延迟、音量（份额 / 主输出 / 源电平）、显示名、图标     |
 | [background.md](docs/agents/background.md) | 改托盘 / 单实例 / 自启 / 启动提示、`notifications.rs`、`duplication.rs`、`routing.rs`（端点分配）   |
-| [board-ui.md](docs/agents/board-ui.md)     | 改 `OutputTable` / `ProgramRail` / `BriefingPage` / `RoutedCapsule`、行内数值、表格布局、设置页布局 |
-| [theme.md](docs/agents/theme.md)           | 改颜色、圆角、阴影、`Ring`、任何视觉与动效                                                          |
+| [board-ui.md](docs/agents/board-ui.md)     | 改 `rack/DeviceRack` / `ProgramRail` / `DiagnosticsSheet`、插孔对与行内数值、设备卡布局、设置页布局 |
+| [theme.md](docs/agents/theme.md)           | 改颜色、圆角、材质类（`.well` / `.plate` / `.led` / `.engrave` 等）、`Ring`、任何视觉与动效          |
 | [processing.md](docs/agents/processing.md) | 给处理链加任何东西（stage / chain / 作用域 / 延迟 / 电平的词都定义在这里），或写 2.5.0 起的处理器   |
 | [acceptance.md](docs/agents/acceptance.md) | 发版前、或大改动后自查                                                                              |
 
@@ -87,28 +87,25 @@ AppAudioRouter/
 │                                #   callbacks（三个 COM 回调）/ absence（缺席台账）/ walk（枚举走法）/ engine（sync）/ thread
 ├── src/                      # React 19 前端
 │   ├── components/
-│   │   ├── OutputTable.tsx         # 输出分配表：路由唯一被表达的地方（程序头 + ASSIGNED / AVAILABLE /
-│   │   │                           #   SEND INTO 三组行；延迟与份额在行内，应用钮只在待生效时出现）
-│   │   │                           #   + routing/：PickerMenu（添加去向 / 换主输出的两段菜单）/ pickerKeys /
-│   │   │                           #   shared / usePickers / useFeedCandidates / useFeedPlan
-│   │   ├── ProgramRail.tsx         # 左栏程序列表（行末圆形开关取代 Ctrl+点击）
-│   │   ├── RoutedCapsule.tsx       # 「已路由 n」胶囊：所有路由的管理面（只有停止，没有开始）
-│   │   ├── BriefingPage.tsx        # 「现状」页（路由与活动记录之间）：每个程序一行 chip 的去向图
+│   │   ├── rack/                    # 设备架：路由唯一被表达的地方（即插即用）
+│   │   │                           #   DeviceRack（架根）/ DeviceCard（设备卡 + 插孔对行）/ SelectionStrip
+│   │   │                           #   （选中条：单选程序名 + 源增益）/ FeedTargets（程序输入组）
+│   │   ├── ProgramRail.tsx         # 左栏程序列表（单击单选；行首勾选框/Ctrl+点击多选）
 │   │   ├── DelayCalibration.tsx    # 延迟校准向导（设置页「延迟补偿」区进入：轮流出声、听到就点一下、结果屏可改基准）
 │   │   │                           #   + calibration/：hooks/useCalibrationRun（轮次、runId/runToken 守卫、计窗、
 │   │   │                           #   中位数、基准、落地）/ useDialogKeys / MeasureScreen / ResultScreen /
 │   │   │                           #   SelectDevices / PickRow / constants / types / measure / runToken
 │   │   ├── Toast.tsx               # 瞬态提示：路由与送入的撤销入口，加上「你刚要做的事没做成」（全项目唯一）
-│   │   ├── SettingsPage.tsx        # 设置独立页面（左分区导航 + 右内容）+ settings/：Rail / 六个分区 /
+│   │   ├── SettingsPage.tsx        # 设置独立页面（左分区导航 + 右内容）+ settings/：Rail / 五个分区 /
 │   │   │                           #   Row / Block / DelayRow / RememberedChip / duplicatedExecutables / icons
-│   │   ├── LogPanel.tsx            # 活动记录（下划线标签页第三页）
-│   │   ├── DiagnosticsPage.tsx     # 诊断页：音频从会话到端点的逐段体检（每次到访一次快照，不计时）
-│   │   ├── TitleBar.tsx            # 窗口的顶栏：品牌 + 五个视图 + 最小化/最大化/关闭（导航不再有独立侧栏）
+│   │   ├── LogPanel.tsx            # 活动记录（导航第二视图：过滤 / 复制 / 行级等份灯 / 诊断入口）
+│   │   ├── DiagnosticsSheet.tsx    # 诊断浮层（不是视图）：错误卡与日志页唤起的模态对话框，逐段体检一次快照
+│   │   ├── TitleBar.tsx            # 窗口的顶栏：品牌 + 三枚键的键槽导航 + 最小化/最大化/关闭（诊断是浮层，不占导航）
 │   │   ├── StartupWizard.tsx       # 启动全屏向导：全新安装四步；升级进 2.3.x 先问「是否继承设置」，旧版可能留下固定端点时再加一屏就地重置
 │   │   ├── ui/                     # Ring（同心圆，全项目一枚）/ ProcessIcon / Switch /
 │   │                               #   SegmentedControl / Select（自研下拉，带 data-owns-escape）/ ScrubReadout /
 │   │                               #   StepButton / Tooltip / ConfirmButton / DelayStepper / Spinner
-│   │   ├── settings/               # 设置页的六个分区、Rail、Row/Block/DelayRow/RememberedChip 与 hooks/
+│   │   ├── settings/               # 设置页的五个分区、Rail、Row/Block/DelayRow/RememberedChip 与 hooks/
 │   │   ├── calibration/            # 校准向导的两屏、useCalibrationRun、useDialogKeys 与常量
 │   ├── hooks/                # useTheme / useLanguage / useDelayValue / useLiveness（声流闸门）/ useBackendEvent /
 │   │                         #   useProgramRoutes（把程序的账摊到它名下所有进程）
@@ -147,7 +144,7 @@ AppAudioRouter/
    - 类型/接口：`PascalCase`，**不**加 `I` 前缀
 6. **Tailwind**：优先 utility class，禁止自定义 CSS 类（除非通过 `@apply` 或 CSS variables）
 7. **动画**：统一使用 Motion 组件，禁止手写 `@keyframes`（除非 Motion 无法实现）。spring 与时长一律取 `lib/motion.ts` 的四条共享曲线——`SPRING_TAP`（微交互）/ `SPRING_GLIDE`（有位移的元素）/ `SPRING_ROUTE`（路由动作本身）/ `FADE`（纯透明度），**不要在调用点现调参数**：邻居之间弹得不一样看着像 bug，不像设计。`main.tsx` 的 `MotionConfig reducedMotion="user"` 已全局跟随系统「减少动态效果」，新增动画不必各自判断。
-8. **动效只用来报告状态**：动画要说明一件正在发生的事（视图切换、下划线迁移、现状页换区、路由已生效、程序正在出声），纯装饰的无限循环一律不加。
+8. **动效只用来报告状态**：动画要说明一件正在发生的事（视图切换、下划线迁移、设置分区换页、路由已生效、程序正在出声），纯装饰的无限循环一律不加。
    ⚠️ **凡是动 opacity/transform 的 motion 元素一律挂 `MAIN_THREAD_TRANSFORM`**（`lib/motion.ts`，恒等 `transformTemplate`）——**入场和退场都算，tween 和弹簧都算**。
    Motion 的 WAAPI 路径在动画结束的那一帧先同步拆掉动画、批量样式提交却晚一帧，元素会闪回内联基态：退场的眨一下眼、纯入场的在落定那一刻整块闪没一帧再回来（从设置页切回看板时整页闪就是这个）。别以为弹簧安全：framer 11 的弹簧经 `linear()` 缓动同样上 WAAPI。主线程动画每帧都提交内联样式，没有旧值可回落；纯 layout 动画（`layoutId` 迁移）与 SVG 不必挂。
 9. **常驻循环只有两个，且都必须被闸门看住**：看板线上的流动虚线、同心圆环的脉冲（报告同一件事：正在出声）。2026-10-01 删掉过一批装饰循环（背景漂移光晕、80s 轨道环、设备脉冲环），这两层后来被请了回来——除此之外一个循环都不许有。闸门（`useLiveness`）是硬约束：窗口不可见、失去焦点、或系统要求减少动效时，这两层都**卸载**（不是暂停）——静止的界面不产生任何重绘。一个后台窗口里每帧重算的滤镜与重绘，代价落在 WebView2 的 GPU 进程上。
@@ -215,13 +212,15 @@ AppAudioRouter/
 
 **路由页与前端**（[board-ui.md](docs/agents/board-ui.md)）
 
-- 路由只由**输出分配表**（`OutputTable`）表达，别在别处画第二份（树 / 状态条 / 常驻文字摘要）；例外只有两个、都叫得出名字：**「现状」页**（一个视图）与**已路由胶囊**。底部**没有**常驻 status bar。
-- 表格没有固定宽度、没有画布、没有连线：一条栏 + 一张表，行高 62，行间是 `--groove` / `--groove-hi` 画出的凹槽（`.groove-b`），不是 hairline。**别再把 `lib/stage.ts` 那套几何请回来**——文件已删，`alreadyApplied` / `effectiveFallback` 现在在 `lib/routing.ts`。
-- 数值的字色就是它的层：**灰 = 跟着设备走，橙 = 这条路由自己的覆盖**（`ScrubReadout` 的 `neutral` 传 `!overridden`）。别把 `neutral` 退回"值等于默认点"——那会让两件事共用一个颜色，用户就看不出这个数是谁的。
+- 路由只由**设备架**（`rack/DeviceRack`）表达，别在别处画第二份（树 / 状态条 / 常驻文字摘要 / 胶囊）。「现状」页与已路由胶囊都已删（2026-11-14），诊断是浮层不是视图——导航只有路由 / 记录 / 设置三枚键。底部**没有**常驻 status bar。
+- **路由即插即用（2026-11-14 起，两段式已删）**：`patch.ts` 三动词——插上（作用于**选中集**）、拔出 / 换主输出（作用于那一 (设备, 程序) 对，与选中无关）、拔光即整条停止（可撤销）。**动作二分**是这套交互的红线：给「拔出」接上选中集、或给「插上」去掉它，都是把两种手势搅在一起。没有 apply 按钮，没有 ASSIGNED/AVAILABLE 提案语言；每个动作一枚撤销快照，撤销卡兜底。
+- 批量 = **显式多选**（行首勾选框 / Ctrl+点击），左栏单击永远替换为单选——「不同程序不同路由」是默认路径，不是要躲的坑。行末的批量小开关已删，别搬回来。
+- 架子没有固定宽度、没有画布、没有连线：一条栏 + 一列设备卡（`.plate`），插孔对行高 44，栏与架之间是 `--groove` 画出的凹槽（`.groove-r`），卡片内分隔用 hairline。**别再把 `lib/stage.ts` 那套几何请回来**——文件已删，`alreadyApplied` 也随两段式一起删了。
+- 数值的字色就是它的层：**灰 = 跟着设备走，橙 = 这条路由自己的覆盖**（`ScrubReadout` 的 `neutral` 传 `!overridden`）。别把 `neutral` 退回"值等于默认点"——那会让两件事共用一个颜色，用户就看不出这个数是谁的。延迟与份额只在副本行出现（程序要有两路输出），主输出行只有程序音量。
 - 左栏选中高亮是**实底 + 行首竖规**，不是胶囊。
 - **失败分两条路**：用户刚发起、却没做成的事走 `raiseError`（Toast 里一条 `role="alert"`，同时照常写 error 日志）；后台读取失败**只**写日志——开机时三份数据谁先到不由人，全举起来等于应用一开口就在抱怨。撤销卡不许被复用成错误提示，错误卡没有按钮。
 - **键盘要能走到每一个入口**：`role="menu"` 的选择器打开时把焦点放进第一行、关闭时还给打开它的那枚按钮（`Select` 的 combobox 走的是另一套：焦点留在触发器 + `aria-activedescendant`）；会自己卸载的输入控件（`ScrubReadout` 键入态）必须把焦点交回宿主；只有滚动条能到的区域要挂 `tabIndex`。
-- 已删不复活：**节点看板（`NodeStage` + `nodeStage/*`）与底部调音条**、液态玻璃、自由画布、路由树、设备表格、同心圆舞台、`SourceLevelDial`、`shell/Sidebar`、`StatusBriefing`（「直说」浮层）（[board-ui.md](docs/agents/board-ui.md) 有完整清单）；`tauri-plugin-*` 见「安全注意事项」。
+- 已删不复活：**节点看板（`NodeStage` + `nodeStage/*`）与底部调音条**、液态玻璃、自由画布、路由树、设备表格、同心圆舞台、`SourceLevelDial`、`shell/Sidebar`、`StatusBriefing`（「直说」浮层）、**「现状」页（`BriefingPage`）**、**整页诊断（`DiagnosticsPage`，降为浮层）**、**「程序电平」独立分区**、**输出分配表与两段式计划/生效（`OutputTable` + `applyRoute`）**、**已路由胶囊（`RoutedCapsule`）**、**行末批量小开关（`MiniToggle`）**（[board-ui.md](docs/agents/board-ui.md) 有完整清单）；`tauri-plugin-*` 见「安全注意事项」。
 
 ---
 
