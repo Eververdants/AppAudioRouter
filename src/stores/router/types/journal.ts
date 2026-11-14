@@ -1,26 +1,30 @@
-import type { ErrorNotice, LogEntry, WorkTab, WorkView } from '@/lib/types';
+import type { ErrorNotice, LogEntry, WorkView } from '@/lib/types';
 
 /** The activity record, the one notice the user has to see without opening it,
  *  and which surface the window is showing. */
 export interface JournalState {
   logs: LogEntry[];
   /**
-   * A failure the user has to see without opening the activity tab, while the
-   * notice stands. One at a time: a second failure replaces the first, the way
-   * a new route replaces the undo offer that described the last one.
+   * A failure the user has to see without opening the activity record, while
+   * the notice stands. One at a time: a second failure replaces the first, the
+   * way a new route replaces the undo offer that described the last one.
    */
   errorNotice: ErrorNotice | null;
-  /** Error lines written since the activity tab was last open. The tab's own
-   * dot: a failure nobody saw is a failure nobody can act on. */
+  /** Error lines written since the activity surface was last open. The record
+   * tab's own dot: a failure nobody saw is a failure nobody can act on. */
   unreadErrors: number;
   /**
-   * Which surface the window is showing, and which tab the work area is on.
-   * They live here rather than in a component because more than one place has
-   * to be able to move the user: the tray menu opens settings, the error card
-   * offers the activity record, the briefing page walks back to the board.
+   * Which surface the window is showing. It lives here rather than in a
+   * component because more than one place has to be able to move the user:
+   * the tray menu opens settings, the error card offers the activity record.
    */
   view: WorkView;
-  tab: WorkTab;
+  /**
+   * Whether the diagnostics sheet is standing over the surface. A sheet, not a
+   * view: it reports on demand from the error card's "why" or the log page,
+   * and closes back onto whatever the user was doing.
+   */
+  diagnosticsOpen: boolean;
   /**
    * The program a diagnostics visit is about, when a door named one. `null`
    * leaves the page its own pick — the first routed program, then the first
@@ -49,13 +53,14 @@ export interface JournalActions {
    */
   raiseError: (message: string, options?: { detail?: string; sticky?: boolean }) => void;
   dismissError: () => void;
-  /** Which surface the window shows, and which tab the work area is on. */
+  /** Which surface the window shows. */
   setView: (view: WorkView) => void;
-  setTab: (tab: WorkTab) => void;
   /**
-   * Walk to the diagnostics page, optionally naming the program the visit is
-   * about. The door the error card's "why" and the briefing page's per-row
-   * action share — navigation, never a diagnosis of its own.
+   * Open the diagnostics sheet, optionally naming the program the visit is
+   * about. The door the error card's "why" and the log page share —
+   * navigation, never a diagnosis of its own.
    */
   openDiagnostics: (pid?: number) => void;
+  /** Take the diagnostics sheet down; the surface under it never moved. */
+  closeDiagnostics: () => void;
 }

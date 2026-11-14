@@ -18,8 +18,11 @@ export interface RoutingState {
   undoSnapshot: UndoSnapshot | null;
 }
 
-/** Landing a plan: the single-PID seam and the one press that drives it. */
-export interface RouteApplyActions {
+/** Plugging and unplugging: the three verbs the rack speaks, plus the
+ *  single-PID seam they and the undo share. Every verb lands at once — there is
+ *  no plan to stage — and each one leaves behind the undo offer for what it
+ *  replaced. */
+export interface PatchActions {
   /** Route one program to `deviceIds` and resolve with the generation of the
    * engine the backend started for it; rejects when the backend refused. The
    * single-PID seam the routing paths share — what a route means to the rest of
@@ -32,7 +35,21 @@ export interface RouteApplyActions {
     /** Whether the backend also writes this route to the memory. */
     remember: boolean,
   ) => Promise<number>;
-  applyRoute: () => Promise<void>;
+  /** Plug the selected programs into `deviceId`, each as a new copy on the tail
+   *  of its route (or as the main output when it had none). The one verb that
+   *  works on the selection; a program already plugged here is skipped, and the
+   *  undo offer covers exactly the programs the backend accepted. */
+  plugDevice: (deviceId: string) => Promise<void>;
+  /** Unplug one program from one device — the pair the pressed row sits on,
+   *  regardless of the selection. Unplugging a program's last device takes the
+   *  whole route down (the same stop a manual one uses, fixed endpoint
+   *  released) and the undo offer puts the whole list back. */
+  unplugDevice: (pid: number, deviceId: string) => Promise<void>;
+  /** Make `deviceId` the output Windows plays directly for one program: a
+   *  reorder of its route, membership untouched. Any device can take the seat —
+   *  a compensation riding on it is the copies' business, and recalibrating
+   *  after the move is the wizard's job. */
+  makeMain: (pid: number, deviceId: string) => Promise<void>;
 }
 
 /** Taking routes back down: the undo offer and the two stop paths. */
@@ -44,7 +61,10 @@ export interface RouteStopActions {
   /** Drop the offer without acting on it (the toast timed out, Escape was
    * pressed, a new route replaced it, or the route was stopped by hand). */
   dismissUndo: () => void;
-  stopRoute: (pid: number) => Promise<void>;
+  /** `keepUndo` leaves whatever undo offer stands where it is — the unplug
+   *  verb calls this for the stop it makes when a program's last device leaves,
+   *  because that stop is itself the thing being offered back. */
+  stopRoute: (pid: number, opts?: { keepUndo?: boolean }) => Promise<void>;
   stopAllRoutes: () => Promise<void>;
 }
 
@@ -66,4 +86,4 @@ export interface RouteResetActions {
   releaseStaleRoutes: () => Promise<void>;
 }
 
-export type RoutingActions = RouteApplyActions & RouteStopActions & RouteResetActions;
+export type RoutingActions = PatchActions & RouteStopActions & RouteResetActions;

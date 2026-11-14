@@ -54,7 +54,6 @@ describe('stop of every route', () => {
       devices: [SPEAKERS, TV],
       sessions: [MUSIC, SIBLING, GAME],
       selectedPids: [SIBLING.pid],
-      selectedDeviceIds: ['speakers', 'tv'],
       routedPids: { [MUSIC.pid]: ['speakers', 'tv'] },
     });
 
@@ -62,7 +61,6 @@ describe('stop of every route', () => {
 
     expect(state().routedPids).toEqual({});
     expect(state().selectedPids).toEqual([]);
-    expect(state().selectedDeviceIds).toEqual([]);
   });
 
   it('keeps the selection of a program it was not routing', async () => {
@@ -71,14 +69,12 @@ describe('stop of every route', () => {
       devices: [SPEAKERS, TV],
       sessions: [MUSIC, GAME],
       selectedPids: [GAME.pid],
-      selectedDeviceIds: ['speakers', 'tv'],
       routedPids: { [MUSIC.pid]: ['speakers', 'tv'] },
     });
 
     await state().stopAllRoutes();
 
     expect(state().selectedPids).toEqual([GAME.pid]);
-    expect(state().selectedDeviceIds).toEqual(['speakers', 'tv']);
   });
 
   it('does not let a reconciliation asked before the batch stop put them all back', async () => {

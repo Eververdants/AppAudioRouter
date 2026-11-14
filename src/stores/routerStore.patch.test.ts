@@ -6,6 +6,7 @@ import type { AudioSession } from '@/lib/types';
 import {
   SPEAKERS,
   TV,
+  HEADPHONES,
   MUSIC,
   GAME,
   installBackend,
@@ -14,42 +15,58 @@ import {
   state,
 } from '@/test/routerHarness';
 
-describe('applyRoute', () => {
-  it('routes in the plan order, remembers it, and offers the way back', async () => {
+describe('plugDevice', () => {
+  it('plugs an unrouted program and offers the way back', async () => {
     const backend = installBackend();
     reset({
       devices: [SPEAKERS, TV],
       sessions: [MUSIC],
       selectedPids: [1001],
-      selectedDeviceIds: ['speakers', 'tv'],
-      // A delay on the TV does not move the seat: the plan's first device is
-      // the one the OS plays natively, whatever the copies are compensated by.
-      deviceDelays: { tv: -30 },
       autoRemember: true,
     });
 
-    await state().applyRoute();
+    await state().plugDevice('tv');
 
     const apply = backend.calls.find((call) => call.cmd === 'apply_route');
     expect(apply?.args).toMatchObject({
       pid: 1001,
       exeName: 'music.exe',
-      deviceIds: ['speakers', 'tv'],
+      deviceIds: ['tv'],
       remember: true,
     });
-    expect(state().routedPids[1001]).toEqual(['speakers', 'tv']);
-    expect(state().engineGenerations[1001]).toBe(1);
-    expect(state().rememberedRoutes).toEqual([
-      { exeName: 'music.exe', deviceIds: ['speakers', 'tv'] },
-    ]);
+    expect(state().routedPids[1001]).toEqual(['tv']);
+    expect(state().engineGenerations[1001]).toBe(0);
+    expect(state().rememberedRoutes).toEqual([{ exeName: 'music.exe', deviceIds: ['tv'] }]);
     expect(state().undoSnapshot).toMatchObject({
+      offer: 'plug',
       remembered: true,
-      deviceName: 'Speakers',
-      deviceCount: 2,
+      deviceName: 'TV',
       entries: [{ pid: 1001, exeName: 'music.exe', previous: null }],
     });
     expect(lastLog()?.level).toBe('success');
     expect(state().applying).toBe(false);
+  });
+
+  it('joins a routed program as a copy on the tail, leaving the seat alone', async () => {
+    const backend = installBackend();
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC],
+      selectedPids: [1001],
+      routedPids: { 1001: ['speakers'] },
+      // A delay on the TV does not move the seat: the route's first device is
+      // the one the OS plays natively, whatever the copies are compensated by.
+      deviceDelays: { tv: -30 },
+    });
+
+    await state().plugDevice('tv');
+
+    expect(state().routedPids[1001]).toEqual(['speakers', 'tv']);
+    expect(backend.calls.find((c) => c.cmd === 'apply_route')?.args.deviceIds).toEqual([
+      'speakers',
+      'tv',
+    ]);
+    expect(state().undoSnapshot?.entries[0]?.previous).toEqual(['speakers']);
   });
 
   it('does not remember the route when auto-remember is off', async () => {
@@ -58,42 +75,95 @@ describe('applyRoute', () => {
       devices: [SPEAKERS],
       sessions: [MUSIC],
       selectedPids: [1001],
-      selectedDeviceIds: ['speakers'],
       autoRemember: false,
     });
 
-    await state().applyRoute();
+    await state().plugDevice('speakers');
 
     expect(backend.calls.find((c) => c.cmd === 'apply_route')?.args.remember).toBe(false);
     expect(state().rememberedRoutes).toEqual([]);
   });
 
-  it('keeps the previous route in the undo snapshot so the way back exists', async () => {
-    installBackend();
+  it('plugs every selected program and skips the one already plugged there', async () => {
+    const backend = installBackend({ sessions: [MUSIC, GAME] });
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC, GAME],
+      selectedPids: [1001, 1002],
+      routedPids: { 1002: ['tv'] },
+    });
+
+    await state().plugDevice('tv');
+
+    // music.exe gets the plug; game.exe is already there and is skipped, so the
+    // second [+] press cannot put one device on a route twice.
+    const applies = backend.calls.filter((c) => c.cmd === 'apply_route');
+    expect(applies).toHaveLength(1);
+    expect(applies[0]?.args).toMatchObject({ pid: 1001, deviceIds: ['tv'] });
+    expect(state().routedPids[1002]).toEqual(['tv']);
+    // The log names what moved: one program (the one already plugged in was
+    // skipped, not routed a second time).
+    expect(lastLog()?.message).toContain('music.exe');
+  });
+
+  it('lands on the sibling that already holds the program’s route', async () => {
+    // The assignment and the engine are the executable's, kept under whichever
+    // pid landed them. Plugging a sibling instead would leave the old engine
+    // running beside the new one — two captures of one tree — and the undo
+    // offer would name a pid whose stop finds nothing to stop.
+    const SIBLING: AudioSession = { pid: 1005, exe_name: 'music.exe' };
+    const backend = installBackend({ sessions: [MUSIC, SIBLING] });
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC, SIBLING],
+      selectedPids: [MUSIC.pid],
+      routedPids: { [SIBLING.pid]: ['tv'] },
+    });
+
+    await state().plugDevice('speakers');
+
+    const apply = backend.calls.find((call) => call.cmd === 'apply_route');
+    expect(apply?.args).toMatchObject({ pid: SIBLING.pid, exeName: 'music.exe' });
+    expect(state().routedPids[MUSIC.pid]).toBeUndefined();
+    expect(state().routedPids[SIBLING.pid]).toEqual(['tv', 'speakers']);
+    expect(state().undoSnapshot?.entries[0]).toMatchObject({
+      pid: SIBLING.pid,
+      previous: ['tv'],
+    });
+  });
+
+  it('refuses the carrier’s playback side, the device that is not there, and an empty selection', async () => {
+    const backend = installBackend({
+      carrier: { render: 'speakers', capture: 'cable-out' },
+    });
     reset({
       devices: [SPEAKERS, TV],
       sessions: [MUSIC],
       selectedPids: [1001],
-      selectedDeviceIds: ['tv'],
-      routedPids: { 1001: ['speakers'] },
+      feedCarrier: { render: 'speakers', capture: 'cable-out' },
     });
 
-    await state().applyRoute();
+    await state().plugDevice('speakers');
+    await state().plugDevice('headphones');
+    await state().plugDevice('tv'); // the one real plug, after the refusals
 
-    expect(state().routedPids[1001]).toEqual(['tv']);
-    expect(state().undoSnapshot?.entries[0]?.previous).toEqual(['speakers']);
+    expect(backend.calls.filter((c) => c.cmd === 'apply_route')).toHaveLength(1);
+
+    // And with nothing selected the verb has nothing to act on.
+    reset({ devices: [SPEAKERS, TV], sessions: [MUSIC], selectedPids: [] });
+    await state().plugDevice('tv');
+    expect(state().routedPids).toEqual({});
   });
 
-  it('reports a rejected route and leaves the route state alone', async () => {
+  it('reports a rejected plug and leaves the route state alone', async () => {
     const backend = installBackend({ fail: (cmd) => cmd === 'apply_route' });
     reset({
       devices: [SPEAKERS],
       sessions: [MUSIC],
       selectedPids: [1001],
-      selectedDeviceIds: ['speakers'],
     });
 
-    await state().applyRoute();
+    await state().plugDevice('speakers');
 
     expect(state().routedPids[1001]).toBeUndefined();
     expect(state().undoSnapshot).toBeNull();
@@ -111,10 +181,9 @@ describe('applyRoute', () => {
       devices: [SPEAKERS],
       sessions: [MUSIC, GAME],
       selectedPids: [1001, 1002],
-      selectedDeviceIds: ['speakers'],
     });
 
-    await state().applyRoute();
+    await state().plugDevice('speakers');
 
     expect(state().routedPids[1001]).toEqual(['speakers']);
     expect(state().routedPids[1002]).toBeUndefined();
@@ -122,88 +191,161 @@ describe('applyRoute', () => {
     expect(lastLog()?.level).toBe('error');
   });
 
-  it('refuses to route without a process and a device', async () => {
-    installBackend();
-    reset({ devices: [SPEAKERS], sessions: [MUSIC], selectedPids: [], selectedDeviceIds: [] });
-
-    await state().applyRoute();
-
-    expect(lastLog()?.level).toBe('error');
-    expect(state().routedPids).toEqual({});
-  });
-
-  it('lands on the sibling that already holds the program’s route', async () => {
-    // The assignment and the engine are the executable's, kept under whichever
-    // pid landed them. Routing a sibling instead would leave the old engine
-    // running beside the new one — two captures of one tree — and the undo
-    // offer would name a pid whose stop finds nothing to stop.
-    const SIBLING: AudioSession = { pid: 1005, exe_name: 'music.exe' };
-    const backend = installBackend({ sessions: [MUSIC, SIBLING] });
-    reset({
-      devices: [SPEAKERS, TV],
-      sessions: [MUSIC, SIBLING],
-      selectedPids: [MUSIC.pid],
-      selectedDeviceIds: ['speakers', 'tv'],
-      routedPids: { [SIBLING.pid]: ['tv'] },
-    });
-
-    await state().applyRoute();
-
-    const apply = backend.calls.find((call) => call.cmd === 'apply_route');
-    expect(apply?.args).toMatchObject({ pid: SIBLING.pid, exeName: 'music.exe' });
-    expect(state().routedPids[MUSIC.pid]).toBeUndefined();
-    expect(state().routedPids[SIBLING.pid]).toEqual(['speakers', 'tv']);
-    expect(state().undoSnapshot?.entries[0]).toMatchObject({
-      pid: SIBLING.pid,
-      previous: ['tv'],
-    });
-  });
-
-  it('names a device that left between staging and apply as one that has left', async () => {
-    // The undo card speaks to the user, and an endpoint GUID answers nothing.
-    // A device unplugged while the plan sat staged is exactly the case the
-    // components stopped printing — the store's own strings have to follow the
-    // same rule, in the offer and in the log alike.
-    installBackend();
-    reset({
-      devices: [SPEAKERS],
-      sessions: [MUSIC],
-      selectedPids: [MUSIC.pid],
-      // 'tv' was staged while it was live and has left since; the apply still
-      // lands, and what the offer says about it must not be the raw id.
-      selectedDeviceIds: ['tv'],
-    });
-
-    await state().applyRoute();
-
-    expect(state().undoSnapshot?.deviceName).toBe(i18next.t('stage.deviceGone'));
-    expect(state().undoSnapshot?.deviceName).not.toContain('tv');
-    const routed = state()
-      .logs.filter((entry) => entry.level === 'success')
-      .at(-1);
-    expect(routed?.message).not.toContain('tv');
-  });
-
-  it('asks the engines again once the route resolves', async () => {
+  it('asks the engines again once the plug resolves', async () => {
     // The engine agent's requirement: a stop that lands later than this
     // resolve can tear the engine down behind the badges, so the pass has to
-    // run on the resolve — after `apply_route` answers, not beside it — and the
-    // readings come back with the route instead of waiting for Core Audio.
-    const backend = installBackend();
+    // run on the resolve — the readings come back with the route instead of
+    // waiting for Core Audio.
+    const backend = installBackend({ devices: [SPEAKERS, TV, HEADPHONES] });
     reset({
-      devices: [SPEAKERS, TV],
+      devices: [SPEAKERS, TV, HEADPHONES],
       sessions: [MUSIC],
       selectedPids: [MUSIC.pid],
-      selectedDeviceIds: ['speakers', 'tv'],
     });
 
-    await state().applyRoute();
+    await state().plugDevice('tv');
+    await state().plugDevice('headphones');
 
     const seen = backend.calls.map((call) => call.cmd);
     expect(seen.lastIndexOf('apply_route')).toBeLessThan(
       seen.lastIndexOf('get_active_duplications'),
     );
-    expect(state().deviceLatencyMs.tv).toBe(20);
+    // The engine drives the copies; the seat (tv, index 0) is Windows' own and
+    // never carries a reading. The last plug made headphones the copy.
+    expect(state().deviceLatencyMs.headphones).toBe(20);
+    expect(state().deviceLatencyMs.tv).toBeUndefined();
+  });
+});
+
+describe('unplugDevice', () => {
+  it('takes one device off a multi-device route and offers the list back', async () => {
+    const backend = installBackend();
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC],
+      routedPids: { 1001: ['speakers', 'tv'] },
+      engineGenerations: { 1001: 1 },
+      autoRemember: true,
+    });
+
+    await state().unplugDevice(1001, 'tv');
+
+    const apply = backend.calls.find((c) => c.cmd === 'apply_route');
+    expect(apply?.args).toMatchObject({
+      pid: 1001,
+      deviceIds: ['speakers'],
+      remember: true,
+    });
+    expect(state().routedPids[1001]).toEqual(['speakers']);
+    expect(state().undoSnapshot).toMatchObject({
+      offer: 'unplug',
+      deviceName: 'TV',
+      entries: [{ pid: 1001, previous: ['speakers', 'tv'] }],
+    });
+    expect(lastLog()?.message).toContain('TV');
+  });
+
+  it('takes the whole route down when the last device leaves, and the undo puts it back', async () => {
+    const backend = installBackend();
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC],
+      routedPids: { 1001: ['tv'] },
+      engineGenerations: { 1001: 0 },
+      autoRemember: true,
+      rememberedRoutes: [{ exeName: 'music.exe', deviceIds: ['tv'] }],
+    });
+
+    await state().unplugDevice(1001, 'tv');
+
+    // The stop path, not an empty apply_route: the backend refuses an empty
+    // list, and the stop is what releases the fixed endpoint.
+    expect(backend.calls.some((c) => c.cmd === 'stop_route')).toBe(true);
+    expect(backend.calls.some((c) => c.cmd === 'apply_route')).toBe(false);
+    expect(state().routedPids[1001]).toBeUndefined();
+    // The stop alone leaves the memory alone — but this unplug offered to put
+    // the route back, and undoing it clears the memory the plug wrote, exactly
+    // as undoing a route always has.
+    expect(state().undoSnapshot).toMatchObject({
+      offer: 'stop',
+      entries: [{ pid: 1001, previous: ['tv'] }],
+    });
+
+    // The undo replays the previous list (it was a real route, not a first
+    // plug), and the memory is written straight back with it — same devices,
+    // so nothing to clear.
+    await state().undoLastRoute();
+
+    expect(backend.calls.find((c) => c.cmd === 'apply_route')?.args.deviceIds).toEqual(['tv']);
+    expect(state().routedPids[1001]).toEqual(['tv']);
+  });
+
+  it('is a no-op for a device the program is not plugged into', async () => {
+    const backend = installBackend();
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC],
+      routedPids: { 1001: ['tv'] },
+    });
+
+    await state().unplugDevice(1001, 'speakers');
+
+    expect(backend.calls.some((c) => c.cmd === 'apply_route')).toBe(false);
+    expect(state().routedPids[1001]).toEqual(['tv']);
+    expect(state().undoSnapshot).toBeNull();
+  });
+
+  it('addresses the route through the program, from any sibling’s row', async () => {
+    const SIBLING: AudioSession = { pid: 1006, exe_name: 'music.exe' };
+    installBackend({ sessions: [MUSIC, SIBLING] });
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC, SIBLING],
+      routedPids: { [MUSIC.pid]: ['tv', 'speakers'] },
+      engineGenerations: { [MUSIC.pid]: 1 },
+    });
+
+    await state().unplugDevice(SIBLING.pid, 'tv');
+
+    expect(state().routedPids[MUSIC.pid]).toEqual(['speakers']);
+  });
+});
+
+describe('makeMain', () => {
+  it('reorders the route so Windows plays the picked device directly', async () => {
+    const backend = installBackend();
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC],
+      routedPids: { 1001: ['speakers', 'tv'] },
+      engineGenerations: { 1001: 1 },
+    });
+
+    await state().makeMain(1001, 'tv');
+
+    expect(backend.calls.find((c) => c.cmd === 'apply_route')?.args.deviceIds).toEqual([
+      'tv',
+      'speakers',
+    ]);
+    expect(state().routedPids[1001]).toEqual(['tv', 'speakers']);
+    expect(state().undoSnapshot?.entries[0]?.previous).toEqual(['speakers', 'tv']);
+    expect(lastLog()?.message).toContain('TV');
+  });
+
+  it('is a no-op when the device already holds the seat or is not on the route', async () => {
+    const backend = installBackend();
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC],
+      routedPids: { 1001: ['tv', 'speakers'] },
+      engineGenerations: { 1001: 1 },
+    });
+
+    await state().makeMain(1001, 'tv');
+    await state().makeMain(1001, 'headphones');
+
+    expect(backend.calls.some((c) => c.cmd === 'apply_route')).toBe(false);
+    expect(state().routedPids[1001]).toEqual(['tv', 'speakers']);
   });
 });
 
@@ -229,7 +371,7 @@ describe('engine events', () => {
     expect(lastLog()?.level).toBe('error');
     // And it ends through the stop, not just locally: the engine took its
     // mirrors down with itself but not the endpoint Windows was told to play
-    // this program on, and an assignment left behind with no route on the board
+    // this program on, and an assignment left behind with no route on the rack
     // is one the user has no way to release.
     await new Promise((r) => setTimeout(r, 0));
     expect(backend.calls.some((c) => c.cmd === 'stop_route')).toBe(true);
@@ -323,7 +465,7 @@ describe('engine events', () => {
   });
 
   it('reports a dead feed tap on the feed’s channel, not as a route that never existed', () => {
-    // A programme that only feeds runs an engine with no device of the board and
+    // A programme that only feeds runs an engine with no device on the rack and
     // therefore no generation here, so the route guard would swallow its death.
     // What it is, is the wire into the carrier going quiet: the rows have to say
     // so, and nothing may be retired as a route.
@@ -350,11 +492,11 @@ describe('engine events', () => {
   });
 
   it('does not dress the late death of a generationless engine up as a dead feed wire', () => {
-    // "No generation on the board" is also what a *routed* engine looks like
+    // "No generation on the rack" is also what a *routed* engine looks like
     // once its generation has been retired — a stop's second retirement, or a
     // reconciliation that landed first. For a programme that feeds nothing,
     // reading that as a tap-only engine's death raised the feed's card for a
-    // wire that does not exist; without a feed plan the event is simply stale,
+    // wire that does not exist; without a feed the event is simply stale,
     // and the stop that retired the generation has already told its story.
     const PLAYER: AudioSession = { pid: 9101, exe_name: 'quiet-end.exe' };
     installBackend();
@@ -494,16 +636,16 @@ describe('engine events', () => {
       error: 'busy',
     });
 
-    expect(state().errorNotice?.message).toContain(i18next.t('stage.deviceGone'));
+    expect(state().errorNotice?.message).toContain(i18next.t('rack.deviceGone'));
     expect(state().errorNotice?.message).not.toContain('vanished-endpoint');
   });
 
   it('takes the dead program out of the selection as a whole program', () => {
     // The engine died with one process; the route was the program's, and the
-    // selection is drawn per process. A sibling left standing keeps a plan for
-    // a route nothing runs — the same stale board a manual stop clears for
-    // every process of the executable, so this local clear has to follow the
-    // exe rule too, and take only the dead program's processes with it.
+    // selection is drawn per process. A sibling left standing keeps the rack's
+    // plug buttons aimed at a program nothing runs — the same stale aim a
+    // manual stop clears for every process of the executable, so this local
+    // clear has to follow the exe rule too.
     const HOLDER: AudioSession = { pid: 4201, exe_name: 'dying.exe' };
     const SIBLING: AudioSession = { pid: 4202, exe_name: 'dying.exe' };
     installBackend();
@@ -513,7 +655,6 @@ describe('engine events', () => {
       routedPids: { [HOLDER.pid]: ['speakers', 'tv'] },
       engineGenerations: { [HOLDER.pid]: 1 },
       selectedPids: [SIBLING.pid, GAME.pid],
-      selectedDeviceIds: ['speakers', 'tv'],
     });
 
     state().handleDuplicationStopped({
@@ -525,34 +666,6 @@ describe('engine events', () => {
 
     expect(state().routedPids).toEqual({});
     expect(state().selectedPids).toEqual([GAME.pid]);
-    expect(state().selectedDeviceIds).toEqual(['speakers', 'tv']);
-  });
-
-  it('takes the plan down with the selection when the dead program held all of it', () => {
-    // A sibling alone in the selection is still in it with the route: once the
-    // program's engine ends there is nothing left staged, and a non-empty
-    // device plan under an empty selection is a frozen stale board.
-    const HOLDER: AudioSession = { pid: 4211, exe_name: 'solo-dying.exe' };
-    const SIBLING: AudioSession = { pid: 4212, exe_name: 'solo-dying.exe' };
-    installBackend();
-    reset({
-      devices: [SPEAKERS, TV],
-      sessions: [HOLDER, SIBLING],
-      routedPids: { [HOLDER.pid]: ['speakers', 'tv'] },
-      engineGenerations: { [HOLDER.pid]: 1 },
-      selectedPids: [SIBLING.pid],
-      selectedDeviceIds: ['speakers', 'tv'],
-    });
-
-    state().handleDuplicationStopped({
-      pid: HOLDER.pid,
-      generation: 1,
-      reason: 'process-exited',
-      error: null,
-    });
-
-    expect(state().selectedPids).toEqual([]);
-    expect(state().selectedDeviceIds).toEqual([]);
   });
 });
 
@@ -607,7 +720,7 @@ describe('retryRegainedMirrors', () => {
     expect(lastLog()).toBeUndefined();
   });
 
-  it('stands down while an apply is in flight', async () => {
+  it('stands down while a plug is in flight', async () => {
     const backend = installBackend();
     reset({
       devices: [SPEAKERS, TV],

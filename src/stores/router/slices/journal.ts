@@ -18,12 +18,10 @@ export function createJournalSlice(set: SetRouterState, get: GetRouterState): Jo
       set((s) => ({
         logs: [...s.logs, { id: nextLogId(), timestamp: ts, message, level }].slice(-200),
         // An error line written while the record is closed is one nobody has
-        // read: the activity tab wears the count until it is opened, because a
+        // read: the record tab wears the count until it is opened, because a
         // failure nobody saw is a failure nobody can act on.
         unreadErrors:
-          level === 'error' && s.tab !== 'activity' && s.view !== 'activity'
-            ? s.unreadErrors + 1
-            : s.unreadErrors,
+          level === 'error' && s.view !== 'activity' ? s.unreadErrors + 1 : s.unreadErrors,
       }));
     },
 
@@ -57,9 +55,9 @@ export function createJournalSlice(set: SetRouterState, get: GetRouterState): Jo
 
     setView: (view) => set(view === 'activity' ? { view, unreadErrors: 0 } : { view }),
 
-    setTab: (tab) => set(tab === 'activity' ? { tab, unreadErrors: 0 } : { tab }),
-
     openDiagnostics: (pid) =>
-      set({ view: 'diagnostics', diagnosticsPid: pid === undefined ? null : pid }),
+      set({ diagnosticsOpen: true, diagnosticsPid: pid === undefined ? null : pid }),
+
+    closeDiagnostics: () => set({ diagnosticsOpen: false }),
   };
 }

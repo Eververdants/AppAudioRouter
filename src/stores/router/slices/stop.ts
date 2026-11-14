@@ -100,7 +100,7 @@ export function createStopSlice(set: SetRouterState, get: GetRouterState): Route
 
     dismissUndo: () => set({ undoSnapshot: null }),
 
-    stopRoute: async (pid) => {
+    stopRoute: async (pid, opts) => {
       const session = get().sessions.find((s) => s.pid === pid);
       // Snapshot before mutating: if the backend rejects the stop the UI must
       // keep showing the route as live instead of silently desyncing from it.
@@ -108,8 +108,10 @@ export function createStopSlice(set: SetRouterState, get: GetRouterState): Route
       if (previous === undefined) return;
       // The offer on screen describes the route this stop is taking apart, so it
       // is no longer the thing being offered: acting on it would undo the user's
-      // last move instead of the one they meant to take back.
-      set({ undoSnapshot: null });
+      // last move instead of the one they meant to take back. The unplug verb
+      // stands down this rule — its stop *is* the thing being offered back, and
+      // the offer is written after the stop has answered.
+      if (!opts?.keepUndo) set({ undoSnapshot: null });
       // The user just took this one off; a restore must not put it straight back.
       autoRestoreDecided.add(pid);
       const previousGeneration = get().engineGenerations[pid] ?? 0;
@@ -154,7 +156,6 @@ export function createStopSlice(set: SetRouterState, get: GetRouterState): Route
             routedPids,
             engineGenerations,
             selectedPids,
-            selectedDeviceIds: selectedPids.length === 0 ? [] : s.selectedDeviceIds,
           };
         });
         const outcome = await api.stopRoute(pid);
@@ -328,7 +329,6 @@ export function createStopSlice(set: SetRouterState, get: GetRouterState): Route
         return {
           routedPids,
           selectedPids,
-          selectedDeviceIds: selectedPids.length === 0 ? [] : s.selectedDeviceIds,
           engineGenerations,
         };
       });

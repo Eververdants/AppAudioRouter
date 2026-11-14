@@ -62,7 +62,6 @@ export function createAudioSlice(set: SetRouterState, get: GetRouterState): Audi
           if (devices.length === 0) {
             return { devices, devicesError: null };
           }
-          const selectedDeviceIds = s.selectedDeviceIds.filter((id) => liveIds.has(id));
           const routedPids: Record<number, string[]> = {};
           const engineGenerations = { ...s.engineGenerations };
           for (const [pid, ids] of Object.entries(s.routedPids)) {
@@ -94,7 +93,7 @@ export function createAudioSlice(set: SetRouterState, get: GetRouterState): Audi
             // the pin never asked for. Keeping the number is what hands the
             // cleanup to the only pass that can still carry it out.
           }
-          return { devices, selectedDeviceIds, routedPids, engineGenerations, devicesError: null };
+          return { devices, routedPids, engineGenerations, devicesError: null };
         });
         for (const pid of enginelessEnded) {
           api.stopRoute(pid).catch(() => {
@@ -192,7 +191,6 @@ export function createAudioSlice(set: SetRouterState, get: GetRouterState): Audi
             sessions,
             routedPids,
             selectedPids,
-            selectedDeviceIds: selectedPids.length === 0 ? [] : s.selectedDeviceIds,
             engineGenerations,
             soundingPids,
             soundingExes,

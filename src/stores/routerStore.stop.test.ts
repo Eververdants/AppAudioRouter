@@ -24,7 +24,7 @@ describe('stopRoute', () => {
         entries: [{ pid: 1001, exeName: 'music.exe', previous: null }],
         remembered: true,
         deviceName: 'Speakers',
-        deviceCount: 1,
+        offer: 'plug',
       },
     });
 
@@ -72,7 +72,6 @@ describe('stopRoute', () => {
       routedPids: { [MUSIC.pid]: ['speakers', 'tv'] },
       engineGenerations: { [MUSIC.pid]: 3 },
       selectedPids: [MUSIC.pid],
-      selectedDeviceIds: ['speakers', 'tv'],
     });
 
     const stopping = state().stopRoute(MUSIC.pid);
@@ -114,14 +113,12 @@ describe('stopRoute', () => {
       devices: [SPEAKERS, TV],
       sessions: [MUSIC, SIBLING, GAME],
       selectedPids: [SIBLING.pid],
-      selectedDeviceIds: ['speakers', 'tv'],
       routedPids: { [MUSIC.pid]: ['speakers', 'tv'] },
     });
 
     await state().stopRoute(MUSIC.pid);
 
     expect(state().selectedPids).toEqual([]);
-    expect(state().selectedDeviceIds).toEqual([]);
     expect(state().routedPids).toEqual({});
     expect(backend.calls.filter((c) => c.cmd === 'stop_route')).toHaveLength(1);
   });
@@ -135,14 +132,12 @@ describe('stopRoute', () => {
       devices: [SPEAKERS, TV],
       sessions: [MUSIC, SIBLING, GAME],
       selectedPids: [SIBLING.pid, GAME.pid],
-      selectedDeviceIds: ['speakers', 'tv'],
       routedPids: { [MUSIC.pid]: ['speakers', 'tv'], [GAME.pid]: ['tv'] },
     });
 
     await state().stopRoute(MUSIC.pid);
 
     expect(state().selectedPids).toEqual([GAME.pid]);
-    expect(state().selectedDeviceIds).toEqual(['speakers', 'tv']);
     expect(state().routedPids).toEqual({ [GAME.pid]: ['tv'] });
   });
 

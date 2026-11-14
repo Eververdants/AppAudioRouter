@@ -158,12 +158,11 @@ export interface ErrorNotice {
   sticky?: boolean;
 }
 
-/** The three things the work area shows behind its tab row. */
-export type WorkTab = 'router' | 'briefing' | 'activity';
-
-/** Which surface is up. The sidebar owns the switch; the tray menu, the error
- *  card and the launch notice all move the user through the same setter. */
-export type WorkView = 'router' | 'status' | 'activity' | 'settings' | 'diagnostics';
+/** Which surface is up. The top bar owns the switch; the tray menu and the
+ *  error card move the user through the same setter. Diagnostics is not on
+ *  this list: it is a sheet the error card and the log page open over
+ *  whatever surface is standing, not a place of its own. */
+export type WorkView = 'router' | 'activity' | 'settings';
 
 /** `(exe_name, device_ids)` — ids in route order, first is the primary. */
 export type RememberedRoute = [exeName: string, deviceIds: string[]];
@@ -260,23 +259,26 @@ export interface ReplacedRoute {
 }
 
 /**
- * What the last route replaced, so it can be put back.
+ * What the last routing move replaced, so it can be put back.
  *
- * A route is a single click on the hub, and it overwrites whatever the chosen
- * programs were playing through — across several programs at once when they were
- * multi-selected. This is the memory behind the toast that offers to undo it,
- * one entry per program the route was accepted for.
+ * Routing lands as you plug — a plug, an unplug and a make-main each overwrite
+ * whatever the touched programs were playing through. This is the memory behind
+ * the toast that offers to undo the move, one entry per program the backend
+ * accepted.
  */
 export interface UndoSnapshot {
   entries: ReplacedRoute[];
-  /** Whether the route this describes was written to the memory as it was
-   * applied. That write is what an undo has to reverse along with the route. */
+  /** Whether the routes this describes were written to the memory as they
+   * landed. That write is what an undo has to reverse along with the route. */
   remembered: boolean;
-  /** Display name of the primary device the route sent audio to, so the undo
-   * offer can say where the sound went, not just that it moved. */
+  /** Display name of the device the move named — the card describes what just
+   * happened ("plugged into X" / "unplugged from X"), and the undo puts the
+   * previous route back whatever that was. */
   deviceName: string;
-  /** Total devices the route targeted (primary + mirrored copies). */
-  deviceCount: number;
+  /** What the card's sentence describes: a route that just landed (the
+   * default), a device just unplugged, or a program that just went back to the
+   * system default because its last device left. */
+  offer: 'plug' | 'unplug' | 'stop';
 }
 
 /** A live duplication engine and its ordered route targets. */

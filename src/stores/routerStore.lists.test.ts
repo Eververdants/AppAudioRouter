@@ -184,14 +184,12 @@ describe('the first session enumeration', () => {
       sessions: [HOLDER, SIBLING, GAME],
       routedPids: { [HOLDER.pid]: ['tv'] },
       selectedPids: [SIBLING.pid, GAME.pid],
-      selectedDeviceIds: ['tv'],
     });
 
     await state().refreshSessions();
 
     expect(state().routedPids).toEqual({});
     expect(state().selectedPids).toEqual([GAME.pid]);
-    expect(state().selectedDeviceIds).toEqual(['tv']);
   });
 });
 
@@ -202,7 +200,6 @@ describe('hotplug', () => {
       devices: [SPEAKERS, TV],
       sessions: [MUSIC],
       selectedPids: [1001],
-      selectedDeviceIds: ['tv'],
       routedPids: { 1001: ['tv', 'speakers'] },
       defaultDeviceId: 'speakers',
     });
@@ -210,7 +207,6 @@ describe('hotplug', () => {
     await state().refreshDevices(true);
 
     expect(state().devices).toEqual([SPEAKERS]);
-    expect(state().selectedDeviceIds).toEqual([]);
     expect(state().routedPids[1001]).toEqual(['speakers']);
   });
 
@@ -222,7 +218,7 @@ describe('hotplug', () => {
     // with no route on the board to stop.
     //
     // Landed through the real seam: the release guard reads the generation
-    // `applyRoute` recorded, and the backend reports 0 for a route that starts
+    // `plugDevice` recorded, and the backend reports 0 for a route that starts
     // no engine. Writing `engineGenerations: { 1001: 0 }` by hand here would
     // pass even if the two sides disagreed about what a single-device route
     // reports, which is the one thing this guard depends on.
@@ -231,11 +227,10 @@ describe('hotplug', () => {
       devices: [SPEAKERS, TV],
       sessions: [MUSIC],
       selectedPids: [MUSIC.pid],
-      selectedDeviceIds: [SPEAKERS.id],
       defaultDeviceId: TV.id,
     });
 
-    await state().applyRoute();
+    await state().plugDevice(SPEAKERS.id);
     expect(state().routedPids[MUSIC.pid]).toEqual([SPEAKERS.id]);
     expect(state().engineGenerations[MUSIC.pid]).toBe(0);
 
@@ -263,7 +258,6 @@ describe('hotplug', () => {
       devices: [SPEAKERS, TV],
       sessions: [OWNER, SHOWN],
       selectedPids: [SHOWN.pid],
-      selectedDeviceIds: [SPEAKERS.id],
       // The one entry a route of this program has: the owner's, and engineless,
       // so the release below is the only path that can take it.
       routedPids: { [OWNER.pid]: ['tv'] },

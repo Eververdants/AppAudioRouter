@@ -378,14 +378,6 @@ export function reset(overrides: Partial<StoreState> = {}): void {
     devices: [],
     sessions: [],
     selectedPids: [],
-    selectedDeviceIds: [],
-    // A plan a fixture writes is that test's own staging, and staging is what
-    // freezes the plan against the route moving underneath it. The derived kind
-    // — the one that tracks the route and the system default — is only what
-    // `selectProcess` leaves behind.
-    deviceSelectionPrefilled: false,
-    selectedFeedPids: [],
-    feedSelectionPrefilled: false,
     routedPids: {},
     engineGenerations: {},
     deviceLatencyMs: {},

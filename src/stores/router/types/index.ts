@@ -72,7 +72,7 @@ export type { MemoryActions, MemoryState } from './memory';
 export type {
   RoutingActions,
   RoutingState,
-  RouteApplyActions,
+  PatchActions,
   RouteResetActions,
   RouteStopActions,
 } from './routing';

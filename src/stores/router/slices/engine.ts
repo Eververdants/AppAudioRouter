@@ -8,7 +8,8 @@ import {
   queueAssignmentWork,
 } from '../gates';
 import { foldSounding } from '../pure/processes';
-import { deviceName, feedTargetsOf } from '../pure/targets';
+import { deviceName } from '../pure/targets';
+import { programEntryOf } from '@/lib/routes';
 import type { EngineActions, GetRouterState, SetRouterState } from '../types';
 
 /** The backend's own events folded in, and the one pass that re-reads which
@@ -61,10 +62,12 @@ export function createEngineSlice(set: SetRouterState, get: GetRouterState): Eng
       // generation the board has already retired — a stop's second retirement, a
       // reconciliation that landed first — would read as a dead wire for a
       // programme that feeds nothing.
+      const feedOwner = programEntryOf(get().sessions, get().feeds, pid);
       if (
         reason === 'error' &&
         get().engineGenerations[pid] === undefined &&
-        feedTargetsOf(get(), pid).length > 0
+        feedOwner !== undefined &&
+        (get().feeds[feedOwner]?.length ?? 0) > 0
       ) {
         get().handleFeedTapFailed({ pid, generation, error: error ?? '' });
         return;
@@ -115,7 +118,6 @@ export function createEngineSlice(set: SetRouterState, get: GetRouterState): Eng
           routedPids,
           engineGenerations,
           selectedPids,
-          selectedDeviceIds: selectedPids.length === 0 ? [] : s.selectedDeviceIds,
         };
       });
       get().addLog(i18next.t('log.duplicationProcessExited', { pid }), 'info');

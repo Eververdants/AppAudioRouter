@@ -181,7 +181,6 @@ describe('remembered routes', () => {
         { exeName: 'game.exe', deviceIds: ['speakers'] },
       ],
       selectedPids: [GAME.pid],
-      selectedDeviceIds: ['tv'],
       autoRemember: true,
       defaultDeviceId: 'speakers',
     });
@@ -189,7 +188,7 @@ describe('remembered routes', () => {
     const forgetting = state().forgetRememberedRoute('music.exe');
     await new Promise((resolve) => setTimeout(resolve, 0));
     // The user re-routes a different program inside that window; its memory moves.
-    await state().applyRoute();
+    await state().plugDevice('tv');
     release();
     await forgetting;
 
@@ -259,18 +258,17 @@ describe('remembered routes', () => {
       rememberedRoutes: [{ exeName: 'late-restore.exe', deviceIds: ['tv'] }],
       autoRemember: true,
       selectedPids: [LATE.pid],
-      selectedDeviceIds: ['speakers'],
-      // The default is the TV, so the staged Speakers plan is a proposal the
-      // hub can land. A plan that only names the system default is never
-      // pressable — `applyRoute` skips it — and staging this race against an
-      // unpressable plan would test nothing.
+      // The default is the TV, so plugging the Speakers is a change the rack
+      // lands at once. A plug that only names the system default would still
+      // land — the click is the intent to pin — but this race is staged against
+      // a real move so the last write is unambiguous.
       defaultDeviceId: 'tv',
     });
 
     const restoring = state().restoreRememberedRoutes();
     // Both routes are single-device, so neither has an engine to reconcile them
     // back: the badge is the store's own to get right.
-    await state().applyRoute();
+    await state().plugDevice('speakers');
     release();
     await restoring;
 
