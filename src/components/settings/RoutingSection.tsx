@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Block } from '@/components/settings/Block';
 import { ROW_BUTTON_CLASS, Row } from '@/components/settings/Row';
 import { RememberedChip } from '@/components/settings/RememberedChip';
+import { duplicatedExecutables } from '@/components/settings/duplicatedExecutables';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { Select } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
@@ -42,6 +43,8 @@ export function RoutingSection({
   setResetBusy: (busy: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const sessions = useRouterStore((s) => s.sessions);
+  const routedPids = useRouterStore((s) => s.routedPids);
   const autoRemember = useRouterStore((s) => s.autoRemember);
   const toggleAutoRemember = useRouterStore((s) => s.toggleAutoRemember);
   const rememberedRoutes = useRouterStore((s) => s.rememberedRoutes);
@@ -49,6 +52,8 @@ export function RoutingSection({
   const resetPinnedEndpoints = useRouterStore((s) => s.resetPinnedEndpoints);
   const stopAllRoutes = useRouterStore((s) => s.stopAllRoutes);
   const routedCount = useRouterStore((s) => Object.keys(s.routedPids).length);
+  // Source levels live on the board; the section keeps only their one click.
+  const alignSourceLevels = useRouterStore((s) => s.alignSourceLevels);
   const feedCarrier = useRouterStore((s) => s.feedCarrier);
   const setFeedCarrier = useRouterStore((s) => s.setFeedCarrier);
   const captureDevices = useRouterStore((s) => s.captureDevices);
@@ -65,6 +70,14 @@ export function RoutingSection({
   const carrierMatch = useMemo(
     () => detectCarrierPair(devices, captureDevices),
     [devices, captureDevices],
+  );
+
+  // Only ever disables one button, but it walks the whole session list, and
+  // this page re-renders for every store field it reads — several of which
+  // move whenever audio comes or goes.
+  const duplicated = useMemo(
+    () => duplicatedExecutables(sessions, routedPids),
+    [sessions, routedPids],
   );
 
   const carrierOptions = [
@@ -128,7 +141,7 @@ export function RoutingSection({
             }}
           />
           {resetOutcome !== null && (
-            <span className="max-w-[34ch] text-right text-[11px] leading-relaxed text-text-muted">
+            <span className="max-w-[34ch] text-right text-xs leading-relaxed text-text-muted">
               {t('startup.resetDone', { n: resetOutcome.released })}
               {resetOutcome.still_pinned.length > 0 &&
                 ` ${t('startup.resetRemaining', {
@@ -146,6 +159,25 @@ export function RoutingSection({
           disabled={routedCount === 0}
         />
       </Row>
+      {/* Source levels, as one row of the routing section instead of a section
+          of their own: the values themselves live on the board, so all the
+          page keeps is the one click that evens them out. */}
+      <Row title={t('settings.sourceLevelsAlign')} desc={t('settings.sourceLevelsAlignDesc')}>
+        {/* One click and no confirmation: evening the levels out is the
+            feature, and what it covered is reported in the log rather than in
+            a question asked before it runs. */}
+        <button
+          type="button"
+          onClick={() => void alignSourceLevels()}
+          disabled={duplicated.length === 0}
+          className={ROW_BUTTON_CLASS}
+        >
+          {t('settings.sourceLevelsAlignAction')}
+        </button>
+      </Row>
+      <p className="py-3 text-xs leading-relaxed text-text-muted">
+        {t('settings.sourceLevelsNote')}
+      </p>
       {/* Sending one program's audio into another's input runs through
                       a loopback pair: the source's engine writes the audio into
                       the pair's playback side — the source keeps playing on its
@@ -155,18 +187,14 @@ export function RoutingSection({
                       board, but silent. */}
       <Block title={t('settings.feedCarrier')} desc={t('settings.feedCarrierDesc')}>
         {osLoopback === false && (
-          <p className="mb-2 text-[11px] leading-snug text-type-feed">
-            {t('settings.loopbackNotice')}
-          </p>
+          <p className="mb-2 text-xs leading-snug text-type-feed">{t('settings.loopbackNotice')}</p>
         )}
         {osRouting === false && (
-          <p className="mb-2 text-[11px] leading-snug text-type-feed">
-            {t('settings.routingNotice')}
-          </p>
+          <p className="mb-2 text-xs leading-snug text-type-feed">{t('settings.routingNotice')}</p>
         )}
         <div className="flex flex-col gap-2">
           <label className="flex items-center gap-3">
-            <span className="w-[130px] flex-none text-[11px] text-text-muted">
+            <span className="w-[130px] flex-none text-xs text-text-muted">
               {t('settings.feedCarrierRender')}
             </span>
             <Select
@@ -181,7 +209,7 @@ export function RoutingSection({
             />
           </label>
           <label className="flex items-center gap-3">
-            <span className="w-[130px] flex-none text-[11px] text-text-muted">
+            <span className="w-[130px] flex-none text-xs text-text-muted">
               {t('settings.feedCarrierCapture')}
             </span>
             <Select
@@ -202,7 +230,7 @@ export function RoutingSection({
                         frontend. */}
         {carrierMatch && !matchesCarrier(carrierMatch, feedCarrier) && (
           <div className="mt-3 flex items-center justify-between gap-3">
-            <span className="text-[11px] text-text-secondary">
+            <span className="text-xs text-text-secondary">
               {t('settings.feedCarrierDetected', {
                 driver: carrierMatch.driver.display,
               })}
@@ -210,14 +238,14 @@ export function RoutingSection({
             <button
               type="button"
               onClick={() => void setFeedCarrier(carrierMatch.renderId, carrierMatch.captureId)}
-              className="pressable shrink-0 rounded-ctl bg-accent px-2.5 py-1 text-[11px] font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60"
+              className="pressable shrink-0 rounded-ctl bg-accent px-2.5 py-1 text-xs font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t('settings.feedCarrierApply')}
             </button>
           </div>
         )}
         {carrierMatch && matchesCarrier(carrierMatch, feedCarrier) && (
-          <div className="mt-3 text-[11px] text-text-muted">
+          <div className="mt-3 text-xs text-text-muted">
             {t('settings.feedCarrierPaired', { driver: carrierMatch.driver.display })}
           </div>
         )}
@@ -231,7 +259,7 @@ export function RoutingSection({
                       bring it back. */}
         {!carrierMatch && (feedCarrier.render === null || feedCarrier.capture === null) && (
           <div className="mt-3 flex items-center justify-between gap-3">
-            <span className="max-w-[52ch] text-[11px] leading-relaxed text-text-muted">
+            <span className="max-w-[52ch] text-xs leading-relaxed text-text-muted">
               {t('settings.feedCarrierMissing')}
             </span>
             <button

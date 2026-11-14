@@ -5,7 +5,6 @@ import { AboutSection } from '@/components/settings/AboutSection';
 import { AppearanceSection } from '@/components/settings/AppearanceSection';
 import { BackgroundSection } from '@/components/settings/BackgroundSection';
 import { DelaySection } from '@/components/settings/DelaySection';
-import { LevelsSection } from '@/components/settings/LevelsSection';
 import { Rail, type SettingsSection } from '@/components/settings/Rail';
 import { RoutingSection } from '@/components/settings/RoutingSection';
 import { useSectionLabel } from '@/components/settings/hooks/useSectionLabel';
@@ -116,7 +115,7 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
           `mode="wait"` holds the next section back forever (choosing a theme or
           language and then changing section left the paper blank). */}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-2xl px-8 py-8">
+        <div className="mx-auto w-full max-w-[640px] px-8 py-8">
           <motion.div
             key={section}
             initial={firstSection.current ? false : { opacity: 0, y: 6 }}
@@ -127,7 +126,7 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
             {/* The heading rides the same arrival as its rows: a title that
                 snaps while the content beneath it eases in reads as two
                 half-animations, not as one page change. */}
-            <h1 className="mb-1 text-[17px] font-semibold tracking-tight text-text-primary">
+            <h1 className="mb-1 text-lg font-semibold tracking-tight text-text-primary">
               {sectionLabel(section)}
             </h1>
             {section === 'appearance' && (
@@ -158,8 +157,6 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
                 calibrateButtonRef={calibrateButtonRef}
               />
             )}
-
-            {section === 'levels' && <LevelsSection />}
 
             {section === 'about' && <AboutSection language={language} />}
           </motion.div>

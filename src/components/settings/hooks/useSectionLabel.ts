@@ -23,8 +23,6 @@ export function useSectionLabel(): (id: SettingsSection) => string {
         return t('settings.background');
       case 'delays':
         return t('settings.delays');
-      case 'levels':
-        return t('settings.sourceLevels');
       case 'about':
         return t('settings.about');
     }

@@ -100,7 +100,7 @@ export function AboutSection({ language }: { language: 'zh-CN' | 'en' }) {
       </Row>
       {profileNote !== null && (
         <p
-          className="-mt-2 max-w-[60ch] break-all font-mono text-[10.5px] leading-relaxed text-text-muted"
+          className="-mt-2 max-w-[60ch] break-all font-mono text-xs leading-relaxed text-text-muted"
           data-profile-note
         >
           {profileNote}
@@ -108,12 +108,12 @@ export function AboutSection({ language }: { language: 'zh-CN' | 'en' }) {
       )}
       <div className="py-3">
         <div className="mb-1 flex items-center justify-between gap-4">
-          <span className="text-[13px] font-medium text-text-primary">App Audio Router</span>
+          <span className="text-sm font-medium text-text-primary">App Audio Router</span>
           {/* The version is a fact, not an achievement: set in the same
                         monospaced muted type as every other number in the app. */}
           <span className="font-mono text-xs tabular-nums text-text-muted">v{__APP_VERSION__}</span>
         </div>
-        <p className="max-w-[52ch] text-[11px] leading-relaxed text-text-muted">
+        <p className="max-w-[52ch] text-xs leading-relaxed text-text-muted">
           {t('settings.aboutDesc')}
         </p>
       </div>

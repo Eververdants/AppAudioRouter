@@ -5,8 +5,7 @@ import { useSectionLabel } from '@/components/settings/hooks/useSectionLabel';
 import { SPRING_GLIDE } from '@/lib/motion';
 
 /** The sections the settings rail can show, in the order it lists them. */
-export type SettingsSection =
-  'appearance' | 'routing' | 'background' | 'delays' | 'levels' | 'about';
+export type SettingsSection = 'appearance' | 'routing' | 'background' | 'delays' | 'about';
 
 /** The rail's glyphs, one per section. Drawn once and reused by the nav. */
 const SECTION_ICONS: Record<SettingsSection, ReactNode> = {
@@ -67,24 +66,6 @@ const SECTION_ICONS: Record<SettingsSection, ReactNode> = {
       <polyline points="12 7 12 12 15.5 13.5" />
     </svg>
   ),
-  levels: (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-    >
-      <line x1="4" y1="6" x2="20" y2="6" />
-      <circle cx="9" cy="6" r="2" />
-      <line x1="4" y1="12" x2="20" y2="12" />
-      <circle cx="15" cy="12" r="2" />
-      <line x1="4" y1="18" x2="20" y2="18" />
-      <circle cx="7" cy="18" r="2" />
-    </svg>
-  ),
   about: (
     <svg
       width="14"
@@ -124,26 +105,19 @@ export function Rail({
   const { t } = useTranslation();
   const sectionLabel = useSectionLabel();
 
-  const SECTIONS: SettingsSection[] = [
-    'appearance',
-    'routing',
-    'background',
-    'delays',
-    'levels',
-    'about',
-  ];
+  const SECTIONS: SettingsSection[] = ['appearance', 'routing', 'background', 'delays', 'about'];
 
   return (
     <nav
       data-settings-rail
       aria-label={t('settings.title')}
-      className="flex w-[190px] flex-none flex-col gap-0.5 border-r border-line px-2.5 py-3"
+      className="groove-r flex w-[190px] flex-none flex-col gap-0.5 px-2.5 py-3"
     >
       <button
         type="button"
         ref={backRef}
         onClick={onBack}
-        className="pressable mb-2 flex items-center gap-1.5 self-start rounded-ctl px-2 py-1.5 text-[11px] font-medium text-text-muted outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60"
+        className="pressable mb-2 flex items-center gap-1.5 self-start rounded-ctl px-2 py-1.5 text-xs font-medium text-text-muted outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <svg
           width="12"
@@ -170,7 +144,7 @@ export function Rail({
             type="button"
             aria-current={active ? 'page' : undefined}
             onClick={() => setSection(id)}
-            className={`pressable relative flex items-center gap-2.5 rounded-ctl px-2.5 py-2 text-left text-[12.5px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+            className={`pressable relative flex items-center gap-2.5 rounded-ctl px-2.5 py-2 text-left text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
               active
                 ? 'font-medium text-accent'
                 : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'

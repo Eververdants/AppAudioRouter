@@ -27,7 +27,7 @@ export function DelayRow({ deviceId, name }: { deviceId: string; name: string })
           {name}
         </span>
         {overrideCount > 0 && (
-          <span className="mt-0.5 block text-[10.5px] text-text-muted">
+          <span className="mt-0.5 block font-mono text-micro text-text-muted">
             {t('settings.delayOverridden', { n: overrideCount })}
           </span>
         )}

@@ -52,7 +52,7 @@ export function DelaySection({
                         the walk needs two devices, and nothing on this row says
                         that the machine in front of the user has one. */}
           {devices.length < 2 && (
-            <span className="max-w-[34ch] text-right text-[11px] leading-relaxed text-text-muted">
+            <span className="max-w-[34ch] text-right text-xs leading-relaxed text-text-muted">
               {t('settings.delayCalibrateNeedsTwo')}
             </span>
           )}
@@ -70,21 +70,21 @@ export function DelaySection({
           }))}
         />
       </Row>
-      <p className="border-b border-line py-3 text-[11px] leading-relaxed text-text-muted">
+      <p className="groove-b py-3 text-xs leading-relaxed text-text-muted">
         {t('settings.delayNote')}
       </p>
-      <p className="border-b border-line py-3 text-[11px] leading-relaxed text-text-muted">
+      <p className="groove-b py-3 text-xs leading-relaxed text-text-muted">
         {t('settings.calibrationNote')}
       </p>
       {devices.length === 0 ? (
         devicesError === null ? (
-          <p className="py-6 text-center text-[11px] text-text-muted">{t('settings.noDevices')}</p>
+          <p className="py-6 text-center text-xs text-text-muted">{t('settings.noDevices')}</p>
         ) : (
           // A read that refused is not a machine with no devices: the
           // two need different sentences, and the second needs a way
           // out of itself.
           <div className="flex flex-col items-center gap-2 py-6 text-center">
-            <p className="text-[11px] text-text-secondary">{t('settings.devicesReadFailed')}</p>
+            <p className="text-xs text-text-secondary">{t('settings.devicesReadFailed')}</p>
             <p className="max-w-[46ch] text-xs leading-relaxed text-text-muted">{devicesError}</p>
             <button
               type="button"

@@ -36,7 +36,7 @@ export function RememberedChip({
       transition={FADE}
       transformTemplate={MAIN_THREAD_TRANSFORM}
       title={`${entry.exeName} → ${target}`}
-      className="flex max-w-full items-center gap-1 rounded-seg border border-line bg-surface-raised py-0.5 pl-1.5 pr-0.5 font-mono text-xs text-text-secondary"
+      className="plate flex max-w-full items-center gap-1 rounded-seg py-0.5 pl-1.5 pr-0.5 font-mono text-xs text-text-secondary"
     >
       <span className="truncate">{entry.exeName}</span>
       <button
