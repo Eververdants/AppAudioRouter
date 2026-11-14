@@ -62,13 +62,13 @@ impl DuplicationManager {
     /// executable (see the module docs of `routing.rs`), so anything that
     /// releases it through one PID takes it away from every other PID of the
     /// same program — including one whose route is still live.
+    ///
+    /// A tap-only engine is not a route and is not counted: a feed is an
+    /// additional path, not a device of the board (see [`Self::device_targets_of`]),
+    /// so it holds no assignment of ours for the release to take away.
     pub fn exe_duplicated_elsewhere(&self, pid: u32) -> bool {
         let engines = self.engines.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(engine) = engines.get(&pid) else {
-            return false;
-        };
-        let exe = engine.exe_name.as_str();
-        engines.values().any(|e| e.pid != pid && e.exe_name.eq(exe))
+        exe_duplicated_elsewhere_in(&engines, pid)
     }
 
     /// The ordered devices `pid`'s engine is serving right now, if one runs:
@@ -193,6 +193,26 @@ impl DuplicationManager {
         names.dedup();
         names
     }
+}
+
+/// The sibling question [`DuplicationManager::exe_duplicated_elsewhere`] asks,
+/// over a snapshot of the seated engines: does another engine of the same
+/// executable carry a *device route*? A tap-only engine answers no — it feeds
+/// another programme and holds no per-app assignment, so counting it would
+/// keep the render endpoint pinned after the route stops (the program stuck on
+/// the old primary device). Pure, so the judgement can be rehearsed without a
+/// machine, the way [`route_of`] is.
+pub(super) fn exe_duplicated_elsewhere_in(
+    engines: &HashMap<u32, Arc<EngineShared>>,
+    pid: u32,
+) -> bool {
+    let Some(engine) = engines.get(&pid) else {
+        return false;
+    };
+    let exe = engine.exe_name.as_str();
+    engines
+        .values()
+        .any(|e| e.pid != pid && e.exe_name.eq(exe) && e.mirrors.iter().any(|m| !m.feed_tap))
 }
 
 /// The route one engine is serving right now, if it is serving one.

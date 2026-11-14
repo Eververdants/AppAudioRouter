@@ -97,3 +97,38 @@ fn an_engine_that_only_carries_a_tap_is_no_route() {
 
     assert!(route_of(&shared).is_none());
 }
+
+/// A feed tap is an additional path, not a device route: a tap-only engine of
+/// the same executable must not hold the render endpoint after the route stops
+/// (the program would stay pinned to the old primary device), while a second
+/// real route of the same executable must.
+#[test]
+fn a_tap_only_sibling_does_not_hold_the_programs_assignment() {
+    use std::collections::HashMap;
+    use std::sync::Arc;
+
+    use crate::audio::duplication::inventory::exe_duplicated_elsewhere_in;
+    use crate::audio::duplication::shared::EngineShared;
+
+    let mut route = engine(&[0], 0, true);
+    route.pid = 10;
+    route.exe_name = "browser.exe".to_string();
+    let mut tap = tap_engine();
+    tap.pid = 11;
+    tap.exe_name = "browser.exe".to_string();
+
+    let mut engines: HashMap<u32, Arc<EngineShared>> = HashMap::new();
+    engines.insert(10, Arc::new(route));
+    engines.insert(11, Arc::new(tap));
+
+    // The tap-only sibling carries no device route, so the stop at 10 may
+    // release the per-app assignment.
+    assert!(!exe_duplicated_elsewhere_in(&engines, 10));
+
+    // A second real route of the same executable does hold it.
+    let mut sibling = engine(&[0], 0, true);
+    sibling.pid = 12;
+    sibling.exe_name = "browser.exe".to_string();
+    engines.insert(12, Arc::new(sibling));
+    assert!(exe_duplicated_elsewhere_in(&engines, 10));
+}
