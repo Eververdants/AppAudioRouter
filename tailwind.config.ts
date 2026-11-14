@@ -52,19 +52,26 @@ const config: Config = {
         },
       },
       /* Corner radii, in steps of "how far from the window edge is this".
-         The ladder is deliberately short and tight: this interface is a milled
-         panel, not a stack of cards, so a plane squares off as it gets smaller.
-         window 10 / panel 8 / card 6 / ctl 5 / seg 4, then full. Anything that
-         floats is a capsule (`rounded-full`) or a true circle, so the
-         rectangular steps below are only for planes that sit still.
+         The ladder is deliberately short: window 12 / panel 12 / card 10 /
+         ctl 8 / seg 6, then full. Cards on the ink ground read as soft, held
+         shapes; controls are gentler still. Anything that floats beyond the
+         layout is a capsule (`rounded-full`) or a true circle.
          No component invents its own step, and no bare `rounded` (4 px)
          survives — a control is either on the ladder or round. */
       borderRadius: {
-        window: '10px',
-        panel: '8px',
-        card: '6px',
-        ctl: '5px',
-        seg: '4px',
+        window: '12px',
+        panel: '12px',
+        card: '10px',
+        ctl: '8px',
+        seg: '6px',
+      },
+      /* Shadow only exists under what floats. `pop` is the full elevation of
+         a toast, a menu, a dialog; `card` is the 1px whisper a selected row
+         may wear. Both resolve to theme tokens so the two palettes can tune
+         their own depth without a second class. */
+      boxShadow: {
+        pop: 'var(--shadow-pop)',
+        card: 'var(--shadow-card)',
       },
       fontFamily: {
         sans: [
@@ -78,19 +85,18 @@ const config: Config = {
         ],
         mono: ['JetBrains Mono', 'Fira Code', 'Consolas', 'monospace'],
       },
-      /* One scale, four steps, and nothing readable below it. The interface
-         used to run on thirteen arbitrary sizes from 8 to 19px — 9.5px for a
-         delay reading, 10.5px for a share, 11px for body copy — which is not a
-         type system, it is a pile. Anything a person has to read is `xs` or
-         larger; the only smaller marks left are glyphs inside 16px controls
-         (✕, ⌄) and the letter tile of a program with no icon yet. The steps
-         were raised one notch with the 2.4.1 workspace palette: 11px body copy
-         was the floor, now it is the exception. */
+      /* One scale, five steps, and nothing readable outside it. Anything a
+         person has to read is `xs` or larger; the one exception is `micro`,
+         the machine's own print: mono, all caps, wide-tracked, always through
+         the `.engrave` class — never a sentence, never body copy. The only
+         other marks below `xs` are glyphs inside 16px controls (✕, ⌄) and the
+         letter tile of a program with no icon yet. */
       fontSize: {
+        micro: ['10px', { lineHeight: '14px' }],
         xs: ['12px', { lineHeight: '17px' }],
         sm: ['13px', { lineHeight: '19px' }],
         base: ['14px', { lineHeight: '21px' }],
-        lg: ['18px', { lineHeight: '26px' }],
+        lg: ['20px', { lineHeight: '28px' }],
       },
     },
   },
