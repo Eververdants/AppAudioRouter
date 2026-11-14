@@ -7,7 +7,7 @@
 //! and never on the notification thread, whose COM pointers must not leave it
 //! (see `notifications.rs`).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use serde::Serialize;
@@ -289,14 +289,16 @@ pub struct IconImage {
 /// ones a later ask should be able to get past, and caching them once turned
 /// a transient loss into a whole run without an icon. Failed asks are cheap
 /// and the ask cadence is event-driven, so there is nothing to rate-limit
-/// here. The cache lives for this run only; nothing persists to disk.
+/// here. The cache lives for this run only; nothing persists to disk. It is
+/// bounded (see `IconCache`) so a tray-resident app running for weeks does not
+/// accumulate one entry per executable it ever saw.
 pub fn icon_for_process(pid: u32) -> Option<IconImage> {
-    static CACHE: OnceLock<Mutex<HashMap<String, Arc<IconImage>>>> = OnceLock::new();
+    static CACHE: OnceLock<Mutex<IconCache>> = OnceLock::new();
 
     let (path, name) = process_image(pid)?;
     let key = path.to_ascii_lowercase();
     if let Some(cached) = CACHE
-        .get_or_init(|| Mutex::new(HashMap::new()))
+        .get_or_init(|| Mutex::new(IconCache::new(ICON_CACHE_CAP)))
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .get(&key)
@@ -314,11 +316,66 @@ pub fn icon_for_process(pid: u32) -> Option<IconImage> {
     );
     let icon = Arc::new(icon?);
     CACHE
-        .get_or_init(|| Mutex::new(HashMap::new()))
+        .get_or_init(|| Mutex::new(IconCache::new(ICON_CACHE_CAP)))
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .insert(key, Arc::clone(&icon));
     Some(icon.as_ref().clone())
+}
+
+/// How many distinct executables' icons the run cache holds before the oldest
+/// inserted is dropped. A desktop runs a few dozen programs at once, so the
+/// bound is generous next to that while keeping a tray-resident app from
+/// accumulating one ~5.5 KB entry per executable it ever saw across weeks of
+/// uptime.
+const ICON_CACHE_CAP: usize = 256;
+
+/// The run's icon cache: hits only, keyed by lower-cased image path, bounded.
+///
+/// Eviction is oldest-inserted-out. The cache is a convenience over the shell's
+/// extraction, not the authority, so dropping an entry only costs one re-extract
+/// on the next ask — and a miss is never cached (see `icon_for_process`), so an
+/// evicted icon comes back correctly rather than as a stale or generic answer.
+/// The insertion order is kept beside the map so the bound can be enforced
+/// without scanning every entry's value.
+struct IconCache {
+    entries: HashMap<String, Arc<IconImage>>,
+    order: VecDeque<String>,
+    cap: usize,
+}
+
+impl IconCache {
+    fn new(cap: usize) -> Self {
+        Self {
+            entries: HashMap::new(),
+            order: VecDeque::new(),
+            cap,
+        }
+    }
+
+    fn get(&self, key: &str) -> Option<Arc<IconImage>> {
+        self.entries.get(key).cloned()
+    }
+
+    fn insert(&mut self, key: String, icon: Arc<IconImage>) {
+        // Re-inserting a known path refreshes its value without growing the
+        // order queue or evicting anything: it already holds a slot.
+        if let std::collections::hash_map::Entry::Occupied(mut e) = self.entries.entry(key.clone())
+        {
+            e.insert(icon);
+            return;
+        }
+        while self.order.len() >= self.cap {
+            match self.order.pop_front() {
+                Some(oldest) => {
+                    self.entries.remove(&oldest);
+                }
+                None => break,
+            }
+        }
+        self.order.push_back(key.clone());
+        self.entries.insert(key, icon);
+    }
 }
 
 /// Ask the file itself for its icon and decode it into RGBA.
@@ -640,5 +697,38 @@ mod tests {
             return; // an install without Edge cannot pin this
         }
         assert_eq!(file_description(path).as_deref(), Some("Microsoft Edge"));
+    }
+
+    /// The cache stays bounded after many distinct inserts: the oldest entries
+    /// are dropped, the newest kept, and re-inserting a known path neither grows
+    /// the cache nor evicts anything.
+    #[test]
+    fn the_icon_cache_stays_bounded() {
+        use std::sync::Arc;
+        let icon = || {
+            Arc::new(super::IconImage {
+                width: 1,
+                height: 1,
+                rgba: String::new(),
+            })
+        };
+        let mut cache = super::IconCache::new(4);
+        for i in 0..100 {
+            cache.insert(format!("path{i}"), icon());
+        }
+        let present = (0..100)
+            .filter(|i| cache.get(&format!("path{i}")).is_some())
+            .count();
+        assert_eq!(present, 4, "only the last `cap` distinct paths survive");
+        assert!(cache.get("path0").is_none(), "the oldest is evicted");
+        assert!(cache.get("path99").is_some(), "the newest is kept");
+
+        // Re-inserting a known path refreshes it without growing or evicting.
+        cache.insert("path99".to_string(), icon());
+        let present = (0..100)
+            .filter(|i| cache.get(&format!("path{i}")).is_some())
+            .count();
+        assert_eq!(present, 4);
+        assert!(cache.get("path96").is_some());
     }
 }
