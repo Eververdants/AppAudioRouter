@@ -35,11 +35,9 @@ export function SelectDevices({
       transition={FADE}
       transformTemplate={MAIN_THREAD_TRANSFORM}
     >
-      <p className="mt-2 text-[12px] leading-relaxed text-text-secondary">
-        {t('calibration.intro')}
-      </p>
+      <p className="mt-2 text-xs leading-relaxed text-text-secondary">{t('calibration.intro')}</p>
       <fieldset className="mt-4">
-        <legend className="text-[11px] font-medium text-text-muted">
+        <legend className="text-xs font-medium text-text-muted">
           {t('calibration.pickDevices')}
         </legend>
         <div className="mt-1.5 max-h-[46vh] space-y-1 overflow-y-auto pr-1">
@@ -60,7 +58,7 @@ export function SelectDevices({
             cancelRun();
             onClose();
           }}
-          className="pressable rounded-ctl border border-line px-3 py-1.5 text-[11px] font-medium text-text-secondary outline-none hover:border-accent/50 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+          className="pressable plate rounded-ctl px-3 py-1.5 text-xs font-medium text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {t('calibration.cancel')}
         </button>
@@ -68,7 +66,7 @@ export function SelectDevices({
           type="button"
           disabled={selectedIds.length < 2}
           onClick={beginMeasure}
-          className="pressable flex items-center gap-1.5 rounded-ctl bg-accent px-3 py-1.5 text-[11px] font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+          className="pressable flex items-center gap-1.5 rounded-ctl bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
         >
           {t('calibration.start')}
         </button>

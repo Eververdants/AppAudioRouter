@@ -55,7 +55,7 @@ export function MeasureScreen({
       transition={FADE}
       transformTemplate={MAIN_THREAD_TRANSFORM}
     >
-      <p className="mt-2 text-[12px] text-text-secondary">
+      <p className="mt-2 text-xs text-text-secondary">
         {extending
           ? t('calibration.extensionRound', { r: round })
           : t('calibration.roundProgress', { r: round, n: MIN_ROUNDS })}
@@ -78,22 +78,22 @@ export function MeasureScreen({
               if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) tap();
             }}
             aria-label={t('calibration.tap')}
-            className="mt-4 flex h-20 w-full items-center justify-center rounded-ctl border border-line bg-surface-raised text-[13px] font-medium text-text-secondary outline-none hover:border-accent/50 focus-visible:ring-2 focus-visible:ring-accent/60"
+            className="plate mt-4 flex h-20 w-full items-center justify-center rounded-ctl text-sm font-medium text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {t('calibration.tap')}
           </motion.button>
-          <p className="mt-2 text-[11px] leading-relaxed text-text-muted">
+          <p className="mt-2 text-xs leading-relaxed text-text-muted">
             {t('calibration.tapTally', { n: tapped, need: MIN_VALID })}
           </p>
           {sloppy && (
-            <p className="mt-1 text-[11px] leading-relaxed text-text-muted">
+            <p className="mt-1 text-xs leading-relaxed text-text-muted">
               {t('calibration.sloppy')}
             </p>
           )}
         </>
       ) : (
-        <div className="mt-4 rounded-ctl border border-line px-3 py-2.5">
-          <p className="text-[11px] leading-relaxed text-text-secondary">
+        <div className="well mt-4 rounded-ctl px-3 py-2.5">
+          <p className="text-xs leading-relaxed text-text-secondary">
             {failure.message !== null
               ? t('calibration.failed', { error: failure.message })
               : t('calibration.noPresses', { devices: formatList(failure.noPresses) })}
@@ -101,7 +101,7 @@ export function MeasureScreen({
           <button
             type="button"
             onClick={failure.message !== null ? beginMeasure : retryNoPresses}
-            className="pressable mt-2 flex items-center gap-1.5 rounded-ctl border border-line px-2.5 py-1 text-[11px] font-medium text-text-secondary outline-none hover:border-accent/50 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+            className="pressable plate mt-2 flex items-center gap-1.5 rounded-ctl px-2.5 py-1 text-xs font-medium text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {t('calibration.retry')}
           </button>
@@ -115,7 +115,7 @@ export function MeasureScreen({
             cancelRun();
             setStep('select');
           }}
-          className="pressable rounded-ctl border border-line px-3 py-1.5 text-[11px] font-medium text-text-secondary outline-none hover:border-accent/50 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+          className="pressable plate rounded-ctl px-3 py-1.5 text-xs font-medium text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {t('calibration.cancel')}
         </button>

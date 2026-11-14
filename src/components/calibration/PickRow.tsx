@@ -20,10 +20,10 @@ export function PickRow({
       type="button"
       onClick={onToggle}
       aria-pressed={picked}
-      className={`pressable flex w-full items-center justify-between gap-3 rounded-ctl border px-2.5 py-1.5 text-left text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+      className={`pressable flex w-full items-center justify-between gap-3 rounded-ctl px-2.5 py-1.5 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
         picked
-          ? 'border-accent bg-accent-muted text-accent'
-          : 'border-line text-text-secondary hover:border-accent/50'
+          ? 'border border-accent bg-accent-muted text-accent'
+          : 'plate text-text-secondary hover:text-accent'
       }`}
     >
       <span className="min-w-0 flex-1 truncate">{label}</span>

@@ -140,11 +140,11 @@ export function DelayCalibration({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={SPRING_GLIDE}
         transformTemplate={MAIN_THREAD_TRANSFORM}
-        className="w-full max-w-md rounded-panel border border-line-strong bg-surface p-5"
+        className="plate float w-full max-w-md rounded-panel p-5"
       >
         <h2
           id="delay-calibration-title"
-          className="text-[15px] font-semibold tracking-tight text-text-primary"
+          className="text-lg font-semibold tracking-tight text-text-primary"
         >
           {t('calibration.title')}
         </h2>

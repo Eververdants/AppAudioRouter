@@ -43,7 +43,7 @@ export function ResultScreen({
       transition={FADE}
       transformTemplate={MAIN_THREAD_TRANSFORM}
     >
-      <p className="mt-2 text-[12px] leading-relaxed text-text-secondary">
+      <p className="mt-2 text-xs leading-relaxed text-text-secondary">
         {t('calibration.baselineNote', { name: deviceName(baselineId) })}
       </p>
       <div className="mt-3">
@@ -72,19 +72,17 @@ export function ResultScreen({
             <span className="flex-none text-xs text-text-muted">
               {id === baselineId ? t('calibration.rolePrimary') : t('calibration.roleCopy')}
             </span>
-            <span className="w-16 flex-none text-right font-mono text-[11px] tabular-nums text-text-primary">
+            <span className="w-16 flex-none text-right font-mono text-xs tabular-nums text-text-primary">
               {id === baselineId ? '—' : `+${value} ms`}
             </span>
           </button>
         ))}
       </div>
-      <p className="mt-2 text-[11px] leading-relaxed text-text-muted">
-        {t('calibration.rebaseHint')}
-      </p>
+      <p className="mt-2 text-xs leading-relaxed text-text-muted">{t('calibration.rebaseHint')}</p>
       {computed.lagging.map(({ id, diff, late }) => (
         <p
           key={id}
-          className="mt-2 rounded-seg border border-line px-3 py-2 text-[11px] leading-relaxed text-text-secondary"
+          className="well mt-2 rounded-seg px-3 py-2 text-xs leading-relaxed text-text-secondary"
         >
           {diff < 0
             ? t('calibration.laggingBehind', {
@@ -96,19 +94,17 @@ export function ResultScreen({
         </p>
       ))}
       {applyFailed && (
-        <p className="mt-2 text-[11px] leading-relaxed text-text-secondary">
+        <p className="mt-2 text-xs leading-relaxed text-text-secondary">
           {t('calibration.applyFailed')}
         </p>
       )}
-      <p className="mt-2 text-[11px] leading-relaxed text-text-muted">
-        {t('calibration.finetune')}
-      </p>
+      <p className="mt-2 text-xs leading-relaxed text-text-muted">{t('calibration.finetune')}</p>
       <div className="mt-4 flex items-center justify-end gap-2">
         <button
           type="button"
           disabled={applying}
           onClick={beginMeasure}
-          className="pressable rounded-ctl border border-line px-3 py-1.5 text-[11px] font-medium text-text-secondary outline-none hover:border-accent/50 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+          className="pressable plate rounded-ctl px-3 py-1.5 text-xs font-medium text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
         >
           {t('calibration.again')}
         </button>
@@ -116,7 +112,7 @@ export function ResultScreen({
           type="button"
           disabled={applying}
           onClick={() => void apply()}
-          className="pressable flex items-center gap-1.5 rounded-ctl bg-accent px-3 py-1.5 text-[11px] font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+          className="pressable flex items-center gap-1.5 rounded-ctl bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
         >
           {applying && <Spinner size={11} />}
           {applying ? t('calibration.applying') : t('calibration.apply')}

@@ -37,7 +37,6 @@ export function Toast() {
   const dismissUndo = useRouterStore((s) => s.dismissUndo);
   const errorNotice = useRouterStore((s) => s.errorNotice);
   const dismissError = useRouterStore((s) => s.dismissError);
-  const setTab = useRouterStore((s) => s.setTab);
   const setView = useRouterStore((s) => s.setView);
   const openDiagnostics = useRouterStore((s) => s.openDiagnostics);
   // Held while the pointer or the keyboard is on *that* card, so a user reaching
@@ -143,17 +142,14 @@ export function Toast() {
                 setHeld((current) => (current === 'error' ? null : current));
               }
             }}
-            className="pointer-events-auto flex max-w-[440px] items-start gap-2.5 rounded-card border border-error/50 bg-surface py-2 pl-4 pr-1.5"
+            className="plate float pointer-events-auto flex max-w-[440px] items-start gap-2.5 rounded-card border-error/50 py-2 pl-4 pr-1.5"
           >
-            {/* A dot in the failure's own colour leads the sentence: the undo
+            {/* A lamp in the failure's own colour leads the sentence: the undo
                 card asks a question, this one reports, and the difference has to
                 read before the words are parsed. */}
-            <span
-              aria-hidden="true"
-              className="mt-[5px] h-1.5 w-1.5 flex-none rounded-full bg-error"
-            />
+            <span aria-hidden="true" className="led led-error mt-1.5 flex-none" />
             <span className="min-w-0 flex-1">
-              <span className="block text-[12px] leading-relaxed text-text-secondary">
+              <span className="block text-xs leading-relaxed text-text-secondary">
                 {errorNotice.message}
               </span>
               {/* The backend's own words, when there are any: evidence for a
@@ -191,7 +187,6 @@ export function Toast() {
                 type="button"
                 onClick={() => {
                   setView('activity');
-                  setTab('activity');
                   dismissError();
                 }}
                 className="pressable h-5 rounded-full px-2 text-xs font-semibold text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
@@ -242,35 +237,32 @@ export function Toast() {
                 setHeld((current) => (current === 'route' ? null : current));
               }
             }}
-            className="pointer-events-auto flex items-center gap-3 rounded-full border border-line-strong bg-surface py-2 pl-4 pr-2"
+            className="plate float pointer-events-auto flex items-center gap-3 rounded-full py-2 pl-4 pr-2"
           >
-            <span className="text-[12px] text-text-secondary">
-              {/* The offer names where the sound went, not just that it moved:
-                  "routed music.exe" answers nothing for someone who did not
-                  mean to route anything. */}
-              {entries.length > 1
-                ? snapshot.deviceCount > 1
-                  ? t('toast.routedManyMore', {
-                      n: entries.length,
-                      device: snapshot.deviceName,
-                      m: snapshot.deviceCount - 1,
-                    })
-                  : t('toast.routedMany', { n: entries.length, device: snapshot.deviceName })
-                : snapshot.deviceCount > 1
-                  ? t('toast.routedOneMore', {
-                      process: only?.exeName ?? '',
-                      device: snapshot.deviceName,
-                      m: snapshot.deviceCount - 1,
-                    })
-                  : t('toast.routedOne', {
-                      process: only?.exeName ?? '',
-                      device: snapshot.deviceName,
-                    })}
+            <span className="text-xs text-text-secondary">
+              {/* The offer names what just happened — plugged, unplugged, or
+                  back to the default — not just that something moved: "routed
+                  music.exe" answers nothing for someone who did not mean to
+                  route anything. The undo puts the previous route back in every
+                  case; only the sentence differs. */}
+              {snapshot.offer === 'unplug'
+                ? t('toast.unplugged', {
+                    process: only?.exeName ?? '',
+                    device: snapshot.deviceName,
+                  })
+                : snapshot.offer === 'stop'
+                  ? t('toast.stoppedOne', { process: only?.exeName ?? '' })
+                  : entries.length > 1
+                    ? t('toast.routedMany', { n: entries.length, device: snapshot.deviceName })
+                    : t('toast.routedOne', {
+                        process: only?.exeName ?? '',
+                        device: snapshot.deviceName,
+                      })}
             </span>
             <button
               type="button"
               onClick={() => void undoLastRoute()}
-              className="pressable shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
+              className="pressable shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t('toast.undo')}
             </button>

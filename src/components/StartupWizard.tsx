@@ -15,53 +15,6 @@ import { useRouterStore } from '@/stores/routerStore';
 type StepId = 'inherit' | 'legacy-endpoints' | 'welcome' | 'board' | 'carrier' | 'background';
 
 /**
- * Text that arrives one character at a time, each sharpening out of a blur. A
- * one-shot entrance — nothing loops and nothing lingers: the filter is a blur
- * only while the character is still landing. Chars are aria-hidden behind a
- * label on the wrapper, so a screen reader hears the sentence, not a spelling
- * bee. Delays are the documented per-item pattern: one base per block, one
- * small step per character.
- *
- * Every char carries the identity `transformTemplate` on purpose: Motion runs
- * opacity/filter on the WAAPI path otherwise, and a WAAPI finish cancels the
- * animation one frame before the final value is committed — for that frame the
- * char falls back to its inline base (invisible, blurred) and blinks exactly
- * as it lands. Main-thread animation commits inline styles every frame, so a
- * char sharpens once and stays sharp. Plain inline chars, not inline-block:
- * an English word must never wrap mid-word just because each letter is its
- * own box.
- */
-function BlurText({
-  text,
-  base = 0,
-  step = 0.006,
-  className,
-}: {
-  text: string;
-  base?: number;
-  step?: number;
-  className?: string;
-}) {
-  return (
-    <span role="text" aria-label={text} className={className}>
-      {Array.from(text).map((ch, i) => (
-        <motion.span
-          key={i}
-          aria-hidden="true"
-          initial={{ opacity: 0, filter: 'blur(6px)' }}
-          animate={{ opacity: 1, filter: 'blur(0px)' }}
-          transition={{ ...FADE, delay: base + i * step }}
-          transformTemplate={MAIN_THREAD_TRANSFORM}
-          className="inline whitespace-pre"
-        >
-          {ch}
-        </motion.span>
-      ))}
-    </span>
-  );
-}
-
-/**
  * The first run, full-screen. Every earlier version's welcome was two lines in
  * a dialog; this one walks the four things a new user actually needs — what the
  * app is, how the board reads, what feeding another program's input requires,
@@ -288,7 +241,7 @@ export function StartupWizard() {
                 type="button"
                 disabled={resetBusy}
                 onClick={() => setStep(step - 1)}
-                className="pressable rounded-ctl border border-line px-3 py-1.5 text-xs font-medium text-text-secondary outline-none hover:border-accent/50 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+                className="pressable plate rounded-ctl px-3 py-1.5 text-xs font-medium text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
               >
                 {t('wizard.back')}
               </button>
@@ -309,54 +262,29 @@ export function StartupWizard() {
   );
 }
 
-/** The heading + prose every step shares. The title arrives first, one letter
- * at a time; the prose follows as a faster stream. */
+/** The heading + prose every step shares. The step's own fade is the one
+ * arrival: title, prose and chrome land together, and nothing inside them
+ * runs a second, slower clock of its own. */
 function StepText({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <h1 className="text-[19px] font-semibold tracking-tight text-text-primary">
-        <BlurText text={title} base={0.05} step={0.022} />
-      </h1>
+      <h1 className="text-lg font-semibold tracking-tight text-text-primary">{title}</h1>
       <div className="mt-3 text-sm leading-relaxed text-text-secondary">{children}</div>
     </div>
   );
 }
 
-/** Prose that joins the per-character arrival a beat after its title. */
-function StepProse({ text, base = 0.35 }: { text: string; base?: number }) {
-  return (
-    <p>
-      <BlurText text={text} base={base} />
-    </p>
-  );
+function StepProse({ text }: { text: string }) {
+  return <p>{text}</p>;
 }
 
-/** A bullet row whose text streams in; the dot leads it. */
-function StepBullet({ text, base }: { text: string; base: number }) {
+/** A bullet row; the dot leads it. */
+function StepBullet({ text }: { text: string }) {
   return (
     <li className="flex items-start gap-2.5">
-      <span aria-hidden="true" className="mt-[7px] h-1 w-1 flex-none rounded-full bg-accent" />
-      <span>
-        <BlurText text={text} base={base} />
-      </span>
+      <span aria-hidden="true" className="led led-accent mt-2 flex-none" />
+      <span>{text}</span>
     </li>
-  );
-}
-
-/** Anything that is chrome rather than prose — rows, switches, buttons —
- * arrives as one piece, after the words it belongs to. Same main-thread rule
- * as the chars: a block that blinks dark for a frame as it lands reads as a
- * glitch, not an arrival. */
-function StepBlock({ children, base = 0.85 }: { children: ReactNode; base?: number }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ ...FADE, delay: base }}
-      transformTemplate={MAIN_THREAD_TRANSFORM}
-    >
-      {children}
-    </motion.div>
   );
 }
 
@@ -397,30 +325,28 @@ function InheritStep({
             : t('wizard.inheritBodyVersion', { version: previousVersion })
         }
       />
-      <StepBlock>
-        <div className="mt-5">
-          <fieldset disabled={cleaning}>
-            <SegmentedControl
-              layoutId="wizard-inherit"
-              ariaLabel={t('wizard.inheritTitle')}
-              value={keep ? 'keep' : 'clean'}
-              onChange={(value) => onKeep(value === 'keep')}
-              options={[
-                { value: 'keep', label: t('wizard.inheritKeep') },
-                { value: 'clean', label: t('wizard.inheritClean') },
-              ]}
-            />
-          </fieldset>
-          <p className="mt-3 max-w-[52ch] text-xs leading-relaxed text-text-muted">
-            {keep ? t('wizard.inheritKeepHint') : t('wizard.inheritCleanHint')}
+      <div className="mt-5">
+        <fieldset disabled={cleaning}>
+          <SegmentedControl
+            layoutId="wizard-inherit"
+            ariaLabel={t('wizard.inheritTitle')}
+            value={keep ? 'keep' : 'clean'}
+            onChange={(value) => onKeep(value === 'keep')}
+            options={[
+              { value: 'keep', label: t('wizard.inheritKeep') },
+              { value: 'clean', label: t('wizard.inheritClean') },
+            ]}
+          />
+        </fieldset>
+        <p className="mt-3 max-w-[52ch] text-xs leading-relaxed text-text-muted">
+          {keep ? t('wizard.inheritKeepHint') : t('wizard.inheritCleanHint')}
+        </p>
+        {error !== null && (
+          <p className="well mt-3 rounded-seg px-3 py-2 text-xs leading-relaxed text-error">
+            {t('wizard.inheritCleanFailed', { error })}
           </p>
-          {error !== null && (
-            <p className="mt-3 rounded-seg border border-line px-3 py-2 text-xs leading-relaxed text-error">
-              {t('wizard.inheritCleanFailed', { error })}
-            </p>
-          )}
-        </div>
-      </StepBlock>
+        )}
+      </div>
     </StepText>
   );
 }
@@ -463,11 +389,11 @@ function LegacyEndpointsStep({
             : t('startup.upgradeBodyVersion', { version: previousVersion })
         }
       />
-      <StepBlock>
+      <div>
         <p className="mt-4 text-xs leading-relaxed text-text-muted">{t('startup.resetHint')}</p>
         {result !== null && (
           <p
-            className={`mt-3 rounded-seg border border-line px-3 py-2 font-mono text-xs tabular-nums leading-relaxed ${
+            className={`well mt-3 rounded-seg px-3 py-2 font-mono text-xs tabular-nums leading-relaxed ${
               result.still_pinned.length === 0 ? 'text-accent' : 'text-text-secondary'
             }`}
           >
@@ -485,7 +411,7 @@ function LegacyEndpointsStep({
           {busy && <Spinner size={11} />}
           {busy ? t('startup.resetting') : t('startup.resetAction')}
         </button>
-      </StepBlock>
+      </div>
     </StepText>
   );
 }
@@ -505,52 +431,56 @@ function WelcomeStep() {
       >
         <Ring size={40} tone="main" />
       </motion.div>
-      <h1 className="text-[19px] font-semibold tracking-tight text-text-primary">
-        <BlurText
-          text={t('wizard.welcomeTitle', { product: t('productName') })}
-          base={0.05}
-          step={0.022}
-        />
+      <h1 className="text-lg font-semibold tracking-tight text-text-primary">
+        {t('wizard.welcomeTitle', { product: t('productName') })}
       </h1>
       <div className="mt-3 text-sm leading-relaxed text-text-secondary">
         <StepProse text={t('wizard.welcomeBody')} />
         <ul className="mt-5 flex flex-col gap-2.5">
-          <StepBullet text={t('wizard.welcomePoint1')} base={0.6} />
-          <StepBullet text={t('wizard.welcomePoint2')} base={0.7} />
-          <StepBullet text={t('wizard.welcomePoint3')} base={0.8} />
+          <StepBullet text={t('wizard.welcomePoint1')} />
+          <StepBullet text={t('wizard.welcomePoint2')} />
+          <StepBullet text={t('wizard.welcomePoint3')} />
         </ul>
       </div>
     </div>
   );
 }
 
-/** A still sketch of the board's shape — hub left, numbered targets right, one
- * line to each. It teaches the reading order, nothing more: it draws no live
- * route and carries no state, which is what keeps the board the only place a
- * route is ever drawn. */
+/** A still sketch of the rack's shape — two device cards with a plugged
+ * programme on each, and one feed beneath. It teaches the reading order,
+ * nothing more: it draws no live route and carries no state, which is what
+ * keeps the rack the only place a route is ever drawn. */
 function BoardSketch() {
   const { t } = useTranslation();
   return (
-    <div className="relative mt-6 h-[118px] w-[360px]" aria-hidden="true">
-      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 360 118">
-        <line x1="152" y1="42" x2="248" y2="30" stroke="var(--text-muted)" strokeWidth="1.75" />
-        <line x1="152" y1="66" x2="248" y2="84" stroke="var(--text-muted)" strokeWidth="1.75" />
-      </svg>
-      <div className="absolute left-0 top-[24px] flex h-[60px] w-[152px] flex-col justify-center rounded-card border border-line-strong bg-surface px-4">
-        <span className="text-[12px] font-medium text-text-primary">{t('wizard.sketchHub')}</span>
-        <span className="mt-0.5 text-xs text-text-muted">{t('wizard.sketchHubHint')}</span>
+    <div className="mt-6 flex w-[420px] flex-col gap-2" aria-hidden="true">
+      <div className="flex gap-2">
+        <div className="plate flex-1 rounded-card px-3 py-2">
+          <span className="engrave">{t('wizard.sketchDevice')}</span>
+          <div className="mt-1.5 flex items-center gap-1.5">
+            <span className="jack jack-lit">
+              <span className="h-1 w-1 rounded-full bg-accent" />
+            </span>
+            <span className="text-xs text-text-primary">{t('wizard.sketchProgram')}</span>
+          </div>
+        </div>
+        <div className="plate flex-1 rounded-card px-3 py-2">
+          <span className="engrave">{t('wizard.sketchDevice')}</span>
+          <div className="mt-1.5 flex items-center gap-1.5">
+            <span className="jack">
+              <span className="h-1 w-1 rounded-full bg-text-muted/40" />
+            </span>
+            <span className="text-xs text-text-primary">{t('wizard.sketchProgram')}</span>
+            <span className="ml-auto font-mono text-micro tabular-nums text-text-muted">180ms</span>
+          </div>
+        </div>
       </div>
-      <div className="absolute right-0 top-[8px] flex h-[44px] w-[112px] items-center justify-between rounded-card border border-line-strong bg-surface pl-3 pr-2.5">
-        <span className="text-xs text-text-primary">{t('wizard.sketchTargetDevice')}</span>
-        <span className="flex h-[18px] w-[22px] items-center justify-center rounded-full font-mono text-xs tabular-nums text-[var(--type-primary)] ring-1 ring-[var(--type-primary)]">
-          01
-        </span>
-      </div>
-      <div className="absolute right-0 top-[64px] flex h-[44px] w-[112px] items-center justify-between rounded-card border border-line-strong bg-surface pl-3 pr-2.5">
-        <span className="text-xs text-text-primary">{t('wizard.sketchTargetFeed')}</span>
-        <span className="flex h-[18px] w-[22px] items-center justify-center rounded-full font-mono text-xs tabular-nums text-[var(--type-feed)] ring-1 ring-[var(--type-feed)]">
-          02
-        </span>
+      <div className="plate rounded-card px-3 py-2">
+        <span className="engrave">{t('wizard.sketchFeed')}</span>
+        <div className="mt-1.5 flex items-center gap-1.5">
+          <span className="led led-feed" />
+          <span className="text-xs text-type-feed">{t('wizard.sketchProgram')}</span>
+        </div>
       </div>
     </div>
   );
@@ -561,13 +491,11 @@ function BoardStep() {
   return (
     <StepText title={t('wizard.boardTitle')}>
       <StepProse text={t('wizard.boardBody')} />
-      <StepBlock base={0.7}>
-        <BoardSketch />
-      </StepBlock>
+      <BoardSketch />
       <ul className="mt-5 flex flex-col gap-2.5">
-        <StepBullet text={t('wizard.boardPoint1')} base={0.85} />
-        <StepBullet text={t('wizard.boardPoint2')} base={0.95} />
-        <StepBullet text={t('wizard.boardPoint3')} base={1.05} />
+        <StepBullet text={t('wizard.boardPoint1')} />
+        <StepBullet text={t('wizard.boardPoint2')} />
+        <StepBullet text={t('wizard.boardPoint3')} />
       </ul>
     </StepText>
   );
@@ -596,9 +524,9 @@ function CarrierStep({
       ) : (
         <>
           <StepProse text={t('wizard.carrierBody')} />
-          <StepBlock>
+          <div>
             {carrierMatch && !paired && (
-              <div className="mt-5 flex items-center justify-between gap-3 rounded-card border border-line px-3.5 py-2.5">
+              <div className="well mt-5 flex items-center justify-between gap-3 rounded-card px-3.5 py-2.5">
                 <span className="text-xs text-text-secondary">
                   {t('settings.feedCarrierDetected', { driver: carrierMatch.driver.display })}
                 </span>
@@ -612,12 +540,12 @@ function CarrierStep({
               </div>
             )}
             {paired && (
-              <div className="mt-5 rounded-card border border-line px-3.5 py-2.5 text-xs text-accent">
+              <div className="well mt-5 rounded-card px-3.5 py-2.5 text-xs text-accent">
                 {t('settings.feedCarrierPaired', { driver: carrierMatch!.driver.display })}
               </div>
             )}
             {!carrierMatch && (
-              <div className="mt-5 flex items-center justify-between gap-3 rounded-card border border-line px-3.5 py-2.5">
+              <div className="well mt-5 flex items-center justify-between gap-3 rounded-card px-3.5 py-2.5">
                 <span className="text-xs leading-relaxed text-text-secondary">
                   {t('wizard.carrierMissing')}
                 </span>
@@ -628,13 +556,13 @@ function CarrierStep({
                       raiseError(t('settings.feedCarrierDownloadFailed'));
                     })
                   }
-                  className="pressable shrink-0 rounded-ctl border border-line px-3 py-1.5 text-xs font-medium text-text-secondary outline-none hover:border-accent/50 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+                  className="pressable plate shrink-0 rounded-ctl px-3 py-1.5 text-xs font-medium text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
                 >
                   {t('settings.feedCarrierDownload')}
                 </button>
               </div>
             )}
-          </StepBlock>
+          </div>
         </>
       )}
     </StepText>
@@ -656,36 +584,34 @@ function BackgroundStep({
   return (
     <StepText title={t('wizard.backgroundTitle')}>
       <StepProse text={t('wizard.backgroundBody')} />
-      <StepBlock>
-        <div className="mt-4 flex flex-col">
-          <div className="flex items-center justify-between gap-4 py-2.5">
-            <div className="max-w-[46ch]">
-              <div className="text-sm text-text-primary">{t('wizard.backgroundAutostart')}</div>
-              <div className="mt-0.5 text-xs leading-relaxed text-text-muted">
-                {t('wizard.backgroundAutostartHint')}
-              </div>
+      <div className="mt-4 flex flex-col">
+        <div className="flex items-center justify-between gap-4 py-2.5">
+          <div className="max-w-[46ch]">
+            <div className="text-sm text-text-primary">{t('wizard.backgroundAutostart')}</div>
+            <div className="mt-0.5 text-xs leading-relaxed text-text-muted">
+              {t('wizard.backgroundAutostartHint')}
             </div>
-            <Switch
-              checked={autostart}
-              onChange={onAutostart}
-              label={t('wizard.backgroundAutostart')}
-            />
           </div>
-          <div className="flex items-center justify-between gap-4 border-t border-line py-2.5">
-            <div className="max-w-[46ch]">
-              <div className="text-sm text-text-primary">{t('wizard.backgroundCloseToTray')}</div>
-              <div className="mt-0.5 text-xs leading-relaxed text-text-muted">
-                {t('wizard.backgroundCloseToTrayHint')}
-              </div>
-            </div>
-            <Switch
-              checked={closeToTray}
-              onChange={onCloseToTray}
-              label={t('wizard.backgroundCloseToTray')}
-            />
-          </div>
+          <Switch
+            checked={autostart}
+            onChange={onAutostart}
+            label={t('wizard.backgroundAutostart')}
+          />
         </div>
-      </StepBlock>
+        <div className="flex items-center justify-between gap-4 border-t border-line py-2.5">
+          <div className="max-w-[46ch]">
+            <div className="text-sm text-text-primary">{t('wizard.backgroundCloseToTray')}</div>
+            <div className="mt-0.5 text-xs leading-relaxed text-text-muted">
+              {t('wizard.backgroundCloseToTrayHint')}
+            </div>
+          </div>
+          <Switch
+            checked={closeToTray}
+            onChange={onCloseToTray}
+            label={t('wizard.backgroundCloseToTray')}
+          />
+        </div>
+      </div>
     </StepText>
   );
 }
