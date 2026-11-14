@@ -131,7 +131,7 @@
     "rememberedRoutes": "已记忆的路由",
     "forgetRoute": "清除 {{process}} 的记忆路由",
     "resetEndpoints": "重置每应用音频输出",
-    "resetEndpointsDesc": "程序不再跟随系统播放设备时，在此重置其固定输出；正在路由的不受影响。",
+    "resetEndpointsDesc": "清除当前正在运行、且未被本应用路由的程序的固定输出设备——包括你在音量合成器中手动设置的分配；正在路由的程序不受影响。",
     "resetEndpointsAction": "重置",
     "resetEndpointsConfirm": "确认？",
     "stopAllRoutes": "停止全部路由",
@@ -192,6 +192,7 @@
     "profileNone": "还没有导出过。",
     "profileSaved": "已保存到 {{path}}",
     "profileImported": "已恢复 {{n}} 个文件；之前的状态在 {{dir}}。重启后生效。",
+    "profileImportedNone": "没有可恢复的内容——该配置文件不含此版本管理的文件。",
     "profileFailed": "配置档操作失败。"
   },
   "startup": {
@@ -390,6 +391,7 @@
     "save": "保存报告",
     "saved": "诊断报告已保存：{{path}}",
     "saveFailed": "保存诊断报告失败：{{error}}",
+    "revealFailed": "报告已保存，但无法打开文件夹：{{error}}",
     "failed": "无法读取信号路径。",
     "close": "关闭",
     "note": "快照在打开时读取一次，不再轮询。程序暂停是警告，不是故障。",

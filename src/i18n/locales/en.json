@@ -131,7 +131,7 @@
     "rememberedRoutes": "Remembered",
     "forgetRoute": "Clear the route remembered for {{process}}",
     "resetEndpoints": "Reset per-app output",
-    "resetEndpointsDesc": "Frees a program that no longer follows the system's playback device; routed programs are untouched",
+    "resetEndpointsDesc": "Clears the fixed output device of every program running now that this app is not routing — including a device you set by hand in the volume mixer. Routed programs are untouched.",
     "resetEndpointsAction": "Reset",
     "resetEndpointsConfirm": "Confirm?",
     "stopAllRoutes": "Stop all routing",
@@ -192,6 +192,7 @@
     "profileNone": "No export yet.",
     "profileSaved": "Saved to {{path}}",
     "profileImported": "Restored {{n}} files; the previous state is in {{dir}}. Restart to apply.",
+    "profileImportedNone": "Nothing to restore — the profile carried no files this version manages.",
     "profileFailed": "The profile operation failed."
   },
   "startup": {
@@ -377,7 +378,7 @@
   "diag": {
     "title": "The path, explained.",
     "reading": "Reading the path…",
-    "subject": "Spotify · {{program}}",
+    "subject": "{{program}}",
     "nothingSelected": "nothing selected",
     "envBuild": "Windows build {{build}}",
     "envBuildUnknown": "Windows build unknown",
@@ -390,6 +391,7 @@
     "save": "Save report",
     "saved": "Diagnosis report saved: {{path}}",
     "saveFailed": "Failed to save the diagnosis report: {{error}}",
+    "revealFailed": "The report was saved, but the folder could not be opened: {{error}}",
     "failed": "The path could not be read.",
     "close": "Close",
     "note": "One snapshot per visit, never polled. A paused program is a warning, not a failure.",

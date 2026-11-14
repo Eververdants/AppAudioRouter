@@ -24,9 +24,12 @@ function flatten(tree: Tree, prefix = ''): Record<string, string> {
   return flat;
 }
 
-/** `{{name}}` placeholders, in the order they appear. */
+/** `{{name}}` placeholders, in the order they appear. A format suffix
+ *  (`{{n, number}}`) or a dotted path still names the same value, so the name
+ *  alone is what the two locales have to agree on. */
 function placeholders(text: string): string[] {
-  return [...text.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1] as string);
+  const found = text.matchAll(/\{\{\s*([\w.]+)\s*(?:,[^}]*)?\}\}/g);
+  return [...found].map((match) => match[1] as string);
 }
 
 const flatEn = flatten(en as unknown as Tree);
