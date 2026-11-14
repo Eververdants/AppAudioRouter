@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   CALL_TAIL_MS,
   LEAD_MIN_MS,
@@ -46,8 +47,10 @@ export function useCalibrationRun({
   /** Closes the dialog once every device has taken its number. */
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const setDeviceDelayValue = useRouterStore((s) => s.setDeviceDelayValue);
   const devicePipelineMs = useRouterStore((s) => s.devicePipelineMs);
+  const addLog = useRouterStore((s) => s.addLog);
 
   const [step, setStep] = useState<Step>('select');
   const [round, setRound] = useState(0);
@@ -166,11 +169,14 @@ export function useCalibrationRun({
       } catch (e: unknown) {
         if (!alive()) return;
         // A stop the loop did not order (see `isStaleRunMessage`) is not a failure
-        // to report — but returning here with the measure screen still up would
-        // freeze the dialog on a burst that no longer sounds, so hand it back to
-        // the selection screen, where 开始测量 is pressable again.
+        // worth a panel — but it ends a run the user started, so it leaves a log
+        // line to tell it from a deliberate cancel, which writes none. Returning
+        // here with the measure screen still up would freeze the dialog on a burst
+        // that no longer sounds, so hand it back to the selection screen, where
+        // 开始测量 is pressable again.
         const message = String(e);
         if (isStaleRunMessage(message)) {
+          addLog(t('calibration.failed', { error: message }), 'error');
           setStep('select');
           return;
         }
@@ -179,7 +185,7 @@ export function useCalibrationRun({
         if (alive()) measuring.current = false;
       }
     },
-    [],
+    [addLog, t],
   );
 
   const beginMeasure = useCallback(() => {
@@ -307,6 +313,7 @@ export function useCalibrationRun({
 
   const apply = useCallback(async () => {
     if (!computed) return;
+    const myRun = runId.current;
     setApplying(true);
     try {
       // Write and nothing else: the calibration is the settings page touching
@@ -315,6 +322,10 @@ export function useCalibrationRun({
       // other device clamped at 0 or above), so the delay order cannot
       // preview or land a different seat than the wizard assigned.
       for (const [deviceId, value] of Object.entries(computed.values)) {
+        // Escape and unmount both bump `runId`: a write the user walked out of
+        // stops here rather than landing the rest of its numbers and closing a
+        // dialog that is already gone.
+        if (runId.current !== myRun) return;
         // A device that left since its own round cannot take a number: the
         // backend refuses it, and the refusal would stand forever — this screen
         // would have no way through, and the devices still here would never be
@@ -330,6 +341,7 @@ export function useCalibrationRun({
           return;
         }
       }
+      if (runId.current !== myRun) return;
       onClose();
     } catch {
       setApplyFailed(true);
