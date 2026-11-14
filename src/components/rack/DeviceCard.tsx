@@ -6,7 +6,7 @@ import { ProcessIcon } from '@/components/ui/ProcessIcon';
 import { ScrubReadout } from '@/components/ui/ScrubReadout';
 import { DELAY_MAX_MS, clampDelay, formatStep } from '@/lib/delay';
 import { PRIMARY_VOLUME_MAX, PRIMARY_VOLUME_MIN, type AudioDevice } from '@/lib/types';
-import { MAIN_THREAD_TRANSFORM } from '@/lib/motion';
+import { FADE, MAIN_THREAD_TRANSFORM } from '@/lib/motion';
 import { ROUTE_GRID } from './grid';
 import { PlugJack } from './PlugJack';
 import { useRouterStore } from '@/stores/routerStore';
@@ -69,18 +69,20 @@ export function DeviceCard({ device }: { device: AudioDevice }) {
     return out.sort((a, b) => Number(b.isMain) - Number(a.isMain));
   }, [routedPids, sessions, device.id]);
 
-  // A pair that was not here last render has just landed: it flashes once.
-  // The first pass records without flashing, so entering this view — or the
-  // whole window — does not light every existing route up like a panel test.
-  const [landed, setLanded] = useState<number | null>(null);
+  // Pairs that were not here last render have just landed: each flashes once.
+  // A plug acts on the whole selection, so one gesture can land several rows at
+  // once — the report belongs to every row it landed, not only the first. The
+  // first pass records without flashing, so entering this view — or the whole
+  // window — does not light every existing route up like a panel test.
+  const [landed, setLanded] = useState<Set<number>>(() => new Set());
   const knownPids = useRef<Set<number> | null>(null);
   useEffect(() => {
     const prev = knownPids.current;
     const next = new Set(pairs.map((p) => p.pid));
     knownPids.current = next;
     if (prev === null) return;
-    const fresh = pairs.find((p) => !prev.has(p.pid));
-    if (fresh !== undefined) setLanded(fresh.pid);
+    const fresh = pairs.filter((p) => !prev.has(p.pid)).map((p) => p.pid);
+    if (fresh.length > 0) setLanded((standing) => new Set([...standing, ...fresh]));
   }, [pairs]);
   const latencyMs = deviceLatencyMs[device.id];
 
@@ -114,6 +116,10 @@ export function DeviceCard({ device }: { device: AudioDevice }) {
         // The route-level tunings key on the exe the route was applied under;
         // a pair whose program left the list keeps its live route but can no
         // longer name its values, so the tunings fall back to the device's own.
+        // Its figures are then readings, not controls: there is no exe left to
+        // write under, and a number that springs back on release says nothing.
+        // They are dimmed and inert, the same gone state the row's `PID` tag
+        // already prints.
         const routeKey = pair.gone ? null : `${pair.exe.toLowerCase()}|${device.id}`;
         const delay =
           (routeKey !== null ? routeDelays[routeKey] : undefined) ?? deviceDelays[device.id] ?? 0;
@@ -147,7 +153,7 @@ export function DeviceCard({ device }: { device: AudioDevice }) {
                       process: pair.name,
                       device: device.name,
                     })}
-                    className="jack pressable hover:border-accent/70"
+                    className="hit jack pressable hover:border-accent/70"
                   >
                     <span
                       aria-hidden="true"
@@ -183,9 +189,10 @@ export function DeviceCard({ device }: { device: AudioDevice }) {
                 <span
                   className="col-span-2 flex items-center justify-end pr-1"
                   data-row-value="primary"
+                  inert={pair.gone}
                 >
                   <ScrubReadout
-                    value={primaryVolumes[pair.exe] ?? 100}
+                    value={primaryVolumes[pair.exe] ?? PRIMARY_VOLUME_MAX}
                     min={PRIMARY_VOLUME_MIN}
                     max={PRIMARY_VOLUME_MAX}
                     step={5}
@@ -193,8 +200,12 @@ export function DeviceCard({ device }: { device: AudioDevice }) {
                     unit="%"
                     label={t('primaryVolume.hint')}
                     hint={t('sourceLevel.hint', { step: '5%' })}
-                    neutral={(primaryVolumes[pair.exe] ?? 100) === 100}
+                    neutral={
+                      (primaryVolumes[pair.exe] ?? PRIMARY_VOLUME_MAX) === PRIMARY_VOLUME_MAX
+                    }
+                    dim={pair.gone}
                     onCommit={(next) => {
+                      if (pair.gone) return;
                       void setPrimaryVolume(pair.exe, next);
                     }}
                   />
@@ -205,6 +216,7 @@ export function DeviceCard({ device }: { device: AudioDevice }) {
                     <span
                       className="flex justify-end pr-1"
                       data-row-value="delay"
+                      inert={pair.gone}
                       title={
                         latencyMs !== undefined
                           ? t('deviceLatency.reading', { ms: latencyMs })
@@ -225,13 +237,18 @@ export function DeviceCard({ device }: { device: AudioDevice }) {
                             : t('sourceLevel.hint', { step: formatStep(delayStepMs) })
                         }
                         neutral={!delayRoute}
+                        dim={pair.gone}
                         onCommit={(next) => {
                           if (pair.gone) return;
                           void setRouteDelay(pair.exe, device.id, clampDelay(next));
                         }}
                       />
                     </span>
-                    <span className="flex justify-end pr-1" data-row-value="share">
+                    <span
+                      className="flex justify-end pr-1"
+                      data-row-value="share"
+                      inert={pair.gone}
+                    >
                       <ScrubReadout
                         value={share}
                         min={0}
@@ -242,6 +259,7 @@ export function DeviceCard({ device }: { device: AudioDevice }) {
                         label={t('deviceVolume.valueLabel', { device: device.name })}
                         hint={t('sourceLevel.hint', { step: '5%' })}
                         neutral={!shareRoute}
+                        dim={pair.gone}
                         onCommit={(next) => {
                           if (pair.gone) return;
                           void setRouteVolume(pair.exe, device.id, next);
@@ -266,7 +284,7 @@ export function DeviceCard({ device }: { device: AudioDevice }) {
                       process: pair.name,
                       device: device.name,
                     })}
-                    className="pressable rounded-seg px-1 py-0.5 text-micro text-text-muted outline-none hover:bg-surface-hover hover:text-error focus-visible:ring-2 focus-visible:ring-accent/60"
+                    className="pressable rounded-seg px-1 py-0.5 text-xs text-text-muted outline-none hover:bg-surface-hover hover:text-error focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
                     {t('rack.unplug')}
                   </button>
@@ -282,7 +300,7 @@ export function DeviceCard({ device }: { device: AudioDevice }) {
                 </span>
               )}
             </div>
-            {landed === pair.pid && (
+            {landed.has(pair.pid) && (
               // The one-shot arrival report: a breath of the accent colour,
               // fading where the pair now stands. It is not a loop — it fires
               // once, says "this landed", and unmounts.
@@ -291,8 +309,14 @@ export function DeviceCard({ device }: { device: AudioDevice }) {
                 aria-hidden="true"
                 initial={{ opacity: 1 }}
                 animate={{ opacity: 0 }}
-                transition={{ duration: 0.9, ease: 'easeOut' }}
-                onAnimationComplete={() => setLanded(null)}
+                transition={FADE}
+                onAnimationComplete={() =>
+                  setLanded((standing) => {
+                    const rest = new Set(standing);
+                    rest.delete(pair.pid);
+                    return rest;
+                  })
+                }
                 transformTemplate={MAIN_THREAD_TRANSFORM}
                 className="pointer-events-none absolute inset-0 bg-[rgb(var(--accent-rgb)/0.13)]"
               />

@@ -6,17 +6,28 @@ import { feedTargetPool, findInPool } from '@/stores/router/pure/processes';
 import { beginErrorBatch, endErrorBatch } from '@/stores/router/gates';
 import { useRouterStore } from '@/stores/routerStore';
 
+/** One landed feed, read from the row of the program it feeds. The source is
+ *  named by exe while it holds a session, and by pid once it has left. */
+interface Wire {
+  sourceExe: string;
+  sourcePid: number;
+  targetPid: number;
+  /** The source holds no session any more: the rule is still pinned on both
+   *  ends, but nothing is being delivered through it. */
+  gone: boolean;
+}
+
 /**
  * The rack's third group: the program inputs a feed can arrive at.
  *
  * A feed is an additional destination — the source keeps playing on its own
  * devices — and it is keyed by executable on both ends. The rows list the
- * pool (running sessions, then any windowed app once a query exists), one per
- * program; the wires that already feed a row are named under it with their
- * three-state word and their own way out. The 送入 socket is the one plug verb
- * that works on the selection from the left list — every selected program
- * starts feeding this target — and a loop the backend refuses is reported as
- * one card for the whole gesture.
+ * pool (running sessions, then any windowed app once a query exists or a wire
+ * already feeds it), one per program; the wires that already feed a row are
+ * named under it with their three-state word and their own way out. The 送入
+ * socket is the one plug verb that works on the selection from the left list —
+ * every selected program starts feeding this target — and a loop the backend
+ * refuses is reported as one card for the whole gesture.
  */
 export function FeedTargets() {
   const { t } = useTranslation();
@@ -44,44 +55,51 @@ export function FeedTargets() {
     [selectedPids, sessions],
   );
 
-  // One row per program in the pool, minus the programs currently selected —
-  // a program cannot feed itself, and the exclusion is what makes that rule
-  // visible before the press instead of after the refusal. The pool speaks in
-  // pids; the rows resolve each one to wherever it lives.
-  const candidates = useMemo(
-    () =>
-      [...pool.values()]
-        .map((pid) => findInPool(sessions, windowApps, pid))
-        .filter((session): session is NonNullable<typeof session> => session !== undefined)
-        .filter((session) => !selectedExes.has(session.exe_name.toLowerCase()))
-        .filter(
-          (session) =>
-            q === '' ||
-            session.exe_name.toLowerCase().includes(q) ||
-            (session.display_name ?? '').toLowerCase().includes(q),
-        ),
-    [pool, sessions, windowApps, selectedExes, q],
-  );
-
   // The live wires, grouped by the program they feed: the feeds map speaks in
   // pids (source holder → canonical target), the rack speaks in programs.
   const wiresByTarget = useMemo(() => {
-    const map = new Map<string, { sourceExe: string; sourcePid: number; targetPid: number }[]>();
+    const map = new Map<string, Wire[]>();
     for (const [srcPidStr, targets] of Object.entries(feeds)) {
       const sourcePid = Number(srcPidStr);
-      const sourceExe = sessions.find((s) => s.pid === sourcePid)?.exe_name;
-      if (sourceExe === undefined) continue;
+      const source = sessions.find((s) => s.pid === sourcePid);
+      // A source that left the session list keeps its wire: the rule is still
+      // pinned on both ends, and this row's ✕ is the only way to take it down.
+      // Dropping it here would hide a landing the backend still holds.
+      const sourceExe = source?.exe_name ?? `PID ${sourcePid}`;
       for (const targetPid of targets) {
         const target = findInPool(sessions, windowApps, targetPid);
         if (target === undefined) continue;
         const key = target.exe_name.toLowerCase();
         const list = map.get(key) ?? [];
-        list.push({ sourceExe, sourcePid, targetPid });
+        list.push({ sourceExe, sourcePid, targetPid, gone: source === undefined });
         map.set(key, list);
       }
     }
     return map;
   }, [feeds, sessions, windowApps]);
+
+  // One row per program, minus the programs currently selected — a program
+  // cannot feed itself, and the exclusion is what makes that rule visible
+  // before the press instead of after the refusal. The pool speaks in pids;
+  // the rows resolve each one to wherever it lives.
+  //
+  // The two tiers are reached differently: an empty query lists the programs
+  // that hold a session, and the windowed pool is opened by the search box
+  // alone — never spread across the list. A row that already carries a wire
+  // stays at either tier, so the feed it landed and its ✕ are not lost.
+  const candidates = useMemo(() => {
+    const tierOne = new Set(sessions.map((s) => s.exe_name.toLowerCase()));
+    return [...pool.values()]
+      .map((pid) => findInPool(sessions, windowApps, pid))
+      .filter((session): session is NonNullable<typeof session> => session !== undefined)
+      .filter((session) => !selectedExes.has(session.exe_name.toLowerCase()))
+      .filter((session) => {
+        const exe = session.exe_name.toLowerCase();
+        if (q !== '')
+          return exe.includes(q) || (session.display_name ?? '').toLowerCase().includes(q);
+        return tierOne.has(exe) || (wiresByTarget.get(exe)?.length ?? 0) > 0;
+      });
+  }, [pool, sessions, windowApps, selectedExes, q, wiresByTarget]);
 
   const sendTo = async (targetPid: number) => {
     if (selectedPids.length === 0 || applying) return;
@@ -158,7 +176,7 @@ export function FeedTargets() {
                     onClick={() => void sendTo(session.pid)}
                     aria-label={t('rack.feedPlugTitle', { process: name })}
                     title={t('rack.feedPlugTitle', { process: name })}
-                    className="jack pressable text-sm text-text-muted outline-none hover:border-type-feed/70 hover:text-type-feed focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-40 disabled:hover:border-[rgb(var(--text-muted-rgb)/0.35)] disabled:hover:text-text-muted"
+                    className="hit jack pressable text-sm text-text-muted outline-none hover:border-type-feed/70 hover:text-type-feed focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-40 disabled:hover:border-[rgb(var(--text-muted-rgb)/0.35)] disabled:hover:text-text-muted"
                   >
                     +
                   </button>
@@ -166,7 +184,10 @@ export function FeedTargets() {
                 {wires.length > 0 && (
                   <div className="mt-1.5 flex flex-wrap gap-1.5 pl-6">
                     {wires.map((wire) => {
-                      const state = feedLiveness(wire.sourceExe, feedCarrier, feedTapFailures);
+                      const live = feedLiveness(wire.sourceExe, feedCarrier, feedTapFailures);
+                      // No session left to tap means nothing is arriving, whatever
+                      // the carrier says: the wire stands, the sound does not.
+                      const state = wire.gone && live === 'live' ? 'suspended' : live;
                       const sourceName =
                         sessions.find((s) => s.pid === wire.sourcePid)?.display_name ??
                         wire.sourceExe;
@@ -174,7 +195,7 @@ export function FeedTargets() {
                         <span
                           key={`${wire.sourceExe}|${wire.sourcePid}`}
                           data-feed-wire={wire.sourceExe}
-                          className={`inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-sunken py-0.5 pl-2 pr-1 text-micro ${
+                          className={`inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-sunken py-0.5 pl-2 pr-1 text-xs ${
                             state === 'live' ? 'text-type-feed' : 'text-text-muted'
                           }`}
                         >
@@ -189,7 +210,9 @@ export function FeedTargets() {
                             }`}
                           />
                           <span className="engrave">{t(`rack.feedState.${state}`)}</span>
-                          <span className="font-sans">{sourceName}</span>
+                          <span className={wire.gone ? 'font-mono tabular-nums' : 'font-sans'}>
+                            {sourceName}
+                          </span>
                           <button
                             type="button"
                             data-feed-cut={wire.sourceExe}
@@ -199,7 +222,7 @@ export function FeedTargets() {
                               process: name,
                             })}
                             title={t('rack.feedCutAria', { source: sourceName, process: name })}
-                            className="pressable grid h-4 w-4 place-items-center rounded-full text-text-muted/60 outline-none hover:bg-surface-hover hover:text-error focus-visible:ring-2 focus-visible:ring-accent/60"
+                            className="hit pressable grid h-4 w-4 place-items-center rounded-full text-text-muted/60 outline-none hover:bg-surface-hover hover:text-error focus-visible:ring-2 focus-visible:ring-accent/60"
                           >
                             ✕
                           </button>

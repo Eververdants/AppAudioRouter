@@ -63,7 +63,10 @@ export function DeviceRack() {
           <span />
         </div>
 
-        {rackDevices.length === 0 ? (
+        {/* Judged from the whole list, not the rack's half of it: a machine whose
+            only output is the carrier's pipe still has a device, and telling it
+            Windows reports none would be a lie about the machine. */}
+        {devices.length === 0 ? (
           <p className="px-1 py-4 text-center text-xs text-text-muted">{t('rack.noDevices')}</p>
         ) : (
           <div className="flex flex-col gap-3">

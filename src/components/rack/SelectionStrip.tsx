@@ -1,13 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { ProcessIcon } from '@/components/ui/ProcessIcon';
 import { ScrubReadout } from '@/components/ui/ScrubReadout';
-import { SOURCE_LEVEL_MAX } from '@/lib/types';
+import { PRIMARY_VOLUME_MAX, SOURCE_LEVEL_MAX } from '@/lib/types';
 import { useRouterStore } from '@/stores/routerStore';
-
-/** 100 is the audio as the program produced it — the middle of the range, not
- *  its top, so the scrub's neutral sits at a quarter of the meter it once
- *  filled. Same constant the old hub read. */
-const SOURCE_NEUTRAL = 100;
 
 /**
  * What the plug buttons will act on, said in one line.
@@ -53,7 +48,11 @@ export function SelectionStrip() {
   const name = session.display_name ?? session.exe_name;
   const exe = session.exe_name;
   const playing = soundingExes[exe.toLowerCase()] === true;
-  const gain = sourceVolumes[exe] ?? SOURCE_NEUTRAL;
+  // 100 is the audio as the program produced it — the middle of this range, not
+  // its top, so the scrub's neutral sits at a quarter of the meter. It is the
+  // same Rust `SOURCE_VOLUME_NEUTRAL` the primary-volume ceiling mirrors, so it
+  // is imported from the contract layer rather than copied here.
+  const gain = sourceVolumes[exe] ?? PRIMARY_VOLUME_MAX;
   return (
     <div data-selection-strip className="groove-b flex h-12 flex-none items-center gap-3 px-5">
       <ProcessIcon exeName={exe} name={name} size={20} />
@@ -72,7 +71,7 @@ export function SelectionStrip() {
         unit="%"
         label={t('sourceLevel.valueLabel', { process: name })}
         hint={t('sourceLevel.hint', { step: '5%' })}
-        neutral={gain === SOURCE_NEUTRAL}
+        neutral={gain === PRIMARY_VOLUME_MAX}
         onCommit={(next) => {
           void setSourceVolume(exe, next);
         }}
