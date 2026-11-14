@@ -373,25 +373,55 @@ impl DuplicationManager {
                 // value is read into the same field `session_compensation`
                 // divides by — the feed then hears the programme as it plays,
                 // untouched by a lever this engine does not own.
-                if let Some(current) = sessions::get_session_volume(pid).ok().flatten() {
-                    shared.session_volume_percent.store(
-                        (current * 100.0).round().clamp(1.0, 100.0) as u32,
-                        Ordering::Relaxed,
-                    );
+                match sessions::get_session_volume(pid) {
+                    Ok(Some(current)) => {
+                        shared.session_volume_percent.store(
+                            (current * 100.0).round().clamp(1.0, 100.0) as u32,
+                            Ordering::Relaxed,
+                        );
+                    }
+                    // No live session: the stored level stands, as before.
+                    Ok(None) => {}
+                    // A failed read is not "no session": keep the stored level
+                    // rather than guess, and say so — the feed then carries the
+                    // stored compensation instead of the live one.
+                    Err(e) => {
+                        warn!(
+                            "reading the session volume for tap-only PID {pid} failed ({e}); \
+                             the feed carries the stored level"
+                        );
+                    }
                 }
             } else {
-                if let Some(pre_route) = sessions::get_session_volume(pid).ok().flatten() {
-                    shared.restore_volume_percent.store(
-                        (pre_route * 100.0).round().clamp(0.0, 100.0) as u32,
-                        Ordering::Relaxed,
-                    );
-                    shared.restore_volume.store(true, Ordering::Relaxed);
-                }
-                let session_percent = shared.session_volume_percent.load(Ordering::Relaxed);
-                let touched =
-                    sessions::set_session_volume(pid, session_percent as f32 / 100.0).unwrap_or(0);
-                if touched == 0 {
-                    warn!("no live session for PID {pid} — primary volume applies when it next sounds");
+                // A failed read is not "no live session": the pre-route value is
+                // unknown, and writing the route's loudness over it would leave
+                // the program at the route's level with no promise to hand the
+                // user's value back — the mixer then remembers our value for the
+                // next launch. Skip the claim whole on a failed read: the session
+                // keeps what the mixer has, and the copies still play.
+                match sessions::get_session_volume(pid) {
+                    Ok(pre_route) => {
+                        if let Some(pre_route) = pre_route {
+                            shared.restore_volume_percent.store(
+                                (pre_route * 100.0).round().clamp(0.0, 100.0) as u32,
+                                Ordering::Relaxed,
+                            );
+                            shared.restore_volume.store(true, Ordering::Relaxed);
+                        }
+                        let session_percent = shared.session_volume_percent.load(Ordering::Relaxed);
+                        let touched =
+                            sessions::set_session_volume(pid, session_percent as f32 / 100.0)
+                                .unwrap_or(0);
+                        if touched == 0 {
+                            warn!("no live session for PID {pid} — primary volume applies when it next sounds");
+                        }
+                    }
+                    Err(e) => {
+                        warn!(
+                            "reading the pre-route session volume for PID {pid} failed ({e}); \
+                             the route leaves the program's loudness as the mixer has it"
+                        );
+                    }
                 }
             }
         }
