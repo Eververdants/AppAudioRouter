@@ -29,14 +29,14 @@ export function Switch({ checked, onChange, label, disabled = false }: SwitchPro
       transformTemplate={MAIN_THREAD_TRANSFORM}
       transition={SPRING_TAP}
       className={`relative flex h-5 w-9 flex-none items-center rounded-full p-0.5 outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/60 ${
-        checked ? 'justify-end bg-accent' : 'justify-start bg-bg-tertiary'
+        checked ? 'justify-end bg-accent' : 'well justify-start'
       } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
     >
       <motion.span
         aria-hidden="true"
         layout
         transition={SPRING_TAP}
-        className="h-4 w-4 rounded-full border border-line-strong bg-white"
+        className="h-4 w-4 rounded-full border border-line-strong bg-surface-raised shadow-card"
       />
     </motion.button>
   );

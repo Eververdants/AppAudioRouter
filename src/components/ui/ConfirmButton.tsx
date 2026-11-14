@@ -13,7 +13,7 @@ const CONFIRM_TIMEOUT_MS = 5000;
 
 /** The settings-row / table-header shape: a word that asks once before it acts. */
 const PILL_CLASS =
-  'shrink-0 rounded-ctl border px-2.5 py-1 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 disabled:cursor-default disabled:opacity-45 disabled:hover:border-line disabled:hover:text-text-muted';
+  'plate shrink-0 rounded-ctl px-2.5 py-1 text-xs font-medium outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 disabled:cursor-default disabled:opacity-45 disabled:hover:text-text-muted disabled:hover:bg-transparent';
 /** The process-list header shape: here the idle look is an icon, so the armed
  * state has to read as "this one is asking something" on its own. Icon buttons
  * are true circles — the same concentric mark every indicator wears. */
@@ -86,7 +86,7 @@ export function ConfirmButton({
     : `${PILL_CLASS} ${
         armed
           ? 'border-error/50 bg-error/10 text-error hover:bg-error/15 focus-visible:ring-error/50'
-          : 'border-line text-text-secondary hover:border-accent/50 hover:text-accent focus-visible:ring-accent/60'
+          : 'text-text-secondary hover:text-accent focus-visible:ring-accent/60'
       }`;
 
   return (

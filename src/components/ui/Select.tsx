@@ -199,10 +199,8 @@ export function Select({
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={onTriggerKeyDown}
-        className={`flex h-8 w-full min-w-0 items-center gap-2 rounded-ctl border bg-surface px-2.5 text-left text-[12px] outline-none transition-[background-color,border-color,color,transform] duration-150 focus-visible:border-accent active:scale-[0.99] ${
-          open
-            ? 'border-accent/60'
-            : 'border-line-strong hover:border-line-strong hover:bg-surface-hover'
+        className={`well flex h-8 w-full min-w-0 items-center gap-2 rounded-ctl px-2.5 text-left text-xs outline-none transition-[color,transform] duration-150 focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.99] ${
+          open ? 'ring-2 ring-accent/40' : ''
         } ${disabled ? 'cursor-not-allowed opacity-45' : ''}`}
       >
         <span
@@ -253,10 +251,10 @@ export function Select({
             exit={{ opacity: 0, y: -3, scale: 0.99 }}
             transition={SPRING_GLIDE}
             transformTemplate={MAIN_THREAD_TRANSFORM}
-            className="cc absolute left-0 right-0 top-full z-30 mt-1 max-h-[220px] overflow-y-auto rounded-card border border-line-strong bg-surface p-1"
+            className="cc plate float absolute left-0 right-0 top-full z-30 mt-1 max-h-[220px] overflow-y-auto rounded-card p-1"
           >
             {options.length === 0 && (
-              <div className="px-2.5 py-1.5 text-[11px] text-text-muted">{placeholder ?? ''}</div>
+              <div className="px-2.5 py-1.5 text-xs text-text-muted">{placeholder ?? ''}</div>
             )}
             {options.map((option, index) => {
               const picked = option.value === value;
@@ -272,7 +270,7 @@ export function Select({
                   tabIndex={-1}
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => choose(index)}
-                  className={`flex w-full items-center gap-2 rounded-seg px-2 py-1.5 text-left text-[12px] transition-colors ${
+                  className={`flex w-full items-center gap-2 rounded-seg px-2 py-1.5 text-left text-xs transition-colors ${
                     active ? 'bg-surface-hover text-text-primary' : 'text-text-secondary'
                   }`}
                 >

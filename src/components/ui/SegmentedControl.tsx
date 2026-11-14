@@ -13,19 +13,19 @@ interface SegmentedControlProps<T extends string> {
   value: T;
   options: ReadonlyArray<SegmentedOption<T>>;
   onChange: (value: T) => void;
-  /** Must be unique per control instance: it keys the shared sliding rule. */
+  /** Must be unique per control instance: it keys the shared sliding key. */
   layoutId: string;
   ariaLabel?: string;
 }
 
 /**
- * Segments separated by a rule, not a pill sliding in a track.
+ * Segments in a recessed track, the chosen one carried by a sliding key.
  *
- * A few mutually exclusive choices behave like a row of tabs in a settings
- * page, so they look like one: words with a rule under the chosen one. That
- * keeps the accent meaning "selected" everywhere in the app, instead of
- * meaning "selected" here and "pressable" in the list beside it — which is what
- * an accent-filled pill does when the buttons next to it are plain.
+ * The same sentence the title bar's three view keys speak: a `.well` track,
+ * and a raised keycap that glides between stops. One segmented language for
+ * the whole app — three mutually exclusive choices look like this whether
+ * they live in the title bar or in a settings row — keeps the accent meaning
+ * "selected" everywhere instead of meaning something else here.
  */
 export function SegmentedControl<T extends string>({
   value,
@@ -76,7 +76,7 @@ export function SegmentedControl<T extends string>({
             ?.focus();
         }
       }}
-      className="flex flex-none items-center gap-4 border-b border-line"
+      className="well flex flex-none items-center gap-0.5 rounded-ctl p-0.5"
     >
       {options.map((option, index) => {
         const active = option.value === value;
@@ -97,10 +97,22 @@ export function SegmentedControl<T extends string>({
             // promised. The first segment takes the key in that case.
             tabIndex={index === seat ? 0 : -1}
             onClick={() => onChange(option.value)}
-            className="group/seg relative flex flex-col justify-end outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60"
+            className="relative flex-none rounded-seg outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60"
           >
+            {/* The chosen stop wears the raised key, exactly as the title bar's
+                view keys do: the recessed track is the room, the key is the
+                answer, and the glide between them is the only motion here. */}
+            {active && (
+              <motion.span
+                layoutId={layoutId}
+                // The same curve every travelling mark uses: a key that
+                // migrates between stops is "visible travel", not a press.
+                transition={SPRING_GLIDE}
+                className="absolute inset-0 rounded-seg border border-line-strong bg-surface-raised shadow-card"
+              />
+            )}
             <span
-              className={`flex items-center gap-1 px-0.5 pb-1 text-[11px] transition-[color,transform] duration-100 group-active/seg:scale-95 ${
+              className={`relative flex items-center px-2.5 py-1 text-xs transition-colors duration-100 ${
                 active
                   ? 'font-medium text-text-primary'
                   : 'text-text-muted hover:text-text-secondary'
@@ -108,16 +120,6 @@ export function SegmentedControl<T extends string>({
             >
               {option.label}
             </span>
-            {active && (
-              <motion.span
-                layoutId={layoutId}
-                // The same curve the tab rows use for the same travelling
-                // rule: a mark that migrates between labels is "visible
-                // travel", not a press.
-                transition={SPRING_GLIDE}
-                className="absolute inset-x-0 bottom-0 h-0.5 bg-accent"
-              />
-            )}
           </button>
         );
       })}

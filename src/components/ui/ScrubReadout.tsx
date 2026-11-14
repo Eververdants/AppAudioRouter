@@ -290,11 +290,11 @@ export function ScrubReadout({
             }
           }}
           aria-label={label}
-          className="w-[40px] flex-none bg-transparent text-center font-mono text-[12px] tabular-nums text-accent outline-none"
+          className="w-[40px] flex-none bg-transparent text-center font-mono text-xs tabular-nums text-accent outline-none"
         />
       ) : (
         <span
-          className={`font-mono text-[12px] tabular-nums transition-[color,transform] duration-100 ${
+          className={`font-mono text-xs tabular-nums transition-[color,transform] duration-100 ${
             neutral
               ? 'text-text-muted group-focus-within/scrub:text-accent group-hover/scrub:text-accent'
               : 'text-accent'

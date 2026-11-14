@@ -75,7 +75,7 @@ export function DelayStepper({ deviceId, name }: { deviceId: string; name: strin
             }
           }}
           aria-label={t('deviceDelay.valueLabel', { device: name })}
-          className="h-full w-[54px] bg-transparent text-right font-mono text-[11px] tabular-nums text-text-primary outline-none"
+          className="h-full w-[54px] bg-transparent text-right font-mono text-xs tabular-nums text-text-primary outline-none"
         />
         <span className="ml-0.5 font-mono text-xs leading-none text-text-muted">ms</span>
       </div>
