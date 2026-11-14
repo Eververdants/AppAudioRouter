@@ -38,6 +38,7 @@ import { useRouterStore } from '@/stores/routerStore';
  */
 export function SettingsPage({ onBack }: { onBack: () => void }) {
   const devices = useRouterStore((s) => s.devices);
+  const diagnosticsOpen = useRouterStore((s) => s.diagnosticsOpen);
   const { theme, setTheme } = useTheme();
   const { language, setLanguage } = useLanguage();
   const sectionLabel = useSectionLabel();
@@ -50,6 +51,13 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
   // walked around by leaving and coming back mid-press.
   const [resetOutcome, setResetOutcome] = useState<ResetOutcome | null>(null);
   const [resetBusy, setResetBusy] = useState(false);
+  // The profile import/export's in-flight flag and its one-line answer live here
+  // for the same reason: the about section unmounts when the rail moves, and an
+  // import still being answered must not lose its one-at-a-time guard — or its
+  // path line — to a section switch (a second press mid-import would race the
+  // first for the same memory write and backup).
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileNote, setProfileNote] = useState<string | null>(null);
   // The delay wizard; mounted over the page while it runs. The button keeps a
   // ref because the wizard takes the keyboard when it closes: the caret goes
   // back to the control that opened it, not to the top of the window.
@@ -89,8 +97,11 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
       // stepper's field, the carrier dropdowns — a listbox that closes
       // itself on Escape carries `data-owns-escape`, so the page stands down
       // for it rather than taking the whole surface down with it. The delay
-      // wizard owns the key for its whole open life, the same bargain.
-      if (calibrationOpen || isEditableTarget(e.target)) return;
+      // wizard and the diagnostics sheet own the key for their whole open
+      // life, the same bargain: each hangs its own window capture listener,
+      // and stopPropagation cannot keep a same-node listener from firing, so
+      // the page yields rather than closing underneath the sheet.
+      if (calibrationOpen || diagnosticsOpen || isEditableTarget(e.target)) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
         onBack();
@@ -98,7 +109,7 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onBack, calibrationOpen]);
+  }, [onBack, calibrationOpen, diagnosticsOpen]);
 
   return (
     <div className="flex h-full min-h-0">
@@ -158,7 +169,15 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
               />
             )}
 
-            {section === 'about' && <AboutSection language={language} />}
+            {section === 'about' && (
+              <AboutSection
+                language={language}
+                profileBusy={profileBusy}
+                setProfileBusy={setProfileBusy}
+                profileNote={profileNote}
+                setProfileNote={setProfileNote}
+              />
+            )}
           </motion.div>
         </div>
       </div>

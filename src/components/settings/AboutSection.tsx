@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ROW_BUTTON_CLASS, Row } from '@/components/settings/Row';
 import { exportProfile, importProfile, latestProfile, openHelpPage } from '@/lib/invoke';
@@ -6,17 +6,31 @@ import { useRouterStore } from '@/stores/routerStore';
 
 /** The version, the tour, the two ways back to an explanation, and the one file
  *  that carries every memory — as the page's last section. */
-export function AboutSection({ language }: { language: 'zh-CN' | 'en' }) {
+export function AboutSection({
+  language,
+  profileBusy,
+  setProfileBusy,
+  profileNote,
+  setProfileNote,
+}: {
+  language: 'zh-CN' | 'en';
+  profileBusy: boolean;
+  setProfileBusy: (busy: boolean) => void;
+  profileNote: string | null;
+  setProfileNote: (note: string | null) => void;
+}) {
   const { t } = useTranslation();
   const replayWizard = useRouterStore((s) => s.replayWizard);
   const raiseError = useRouterStore((s) => s.raiseError);
   const addLog = useRouterStore((s) => s.addLog);
 
-  // The two presses and their one-line answers. The line lives under the row
-  // rather than in a toast: a path is something a person reads, copies and
-  // clicks, and a toast that vanishes in four seconds is none of those.
-  const [profileNote, setProfileNote] = useState<string | null>(null);
-  const [profileBusy, setProfileBusy] = useState(false);
+  // The two presses and their one-line answers arrive from the page: this
+  // section unmounts when the rail moves, and an import still being answered
+  // must not lose its one-at-a-time guard — or its path line — to a section
+  // switch (the routing section's reset lives in the page for the same reason).
+  // The line lives under the row rather than in a toast: a path is something a
+  // person reads, copies and clicks, and a toast that vanishes in four seconds
+  // is none of those.
 
   const runProfile = useCallback(
     async (task: () => Promise<string>) => {
@@ -36,7 +50,7 @@ export function AboutSection({ language }: { language: 'zh-CN' | 'en' }) {
         setProfileBusy(false);
       }
     },
-    [addLog, raiseError, t],
+    [addLog, raiseError, t, setProfileBusy, setProfileNote],
   );
 
   return (
@@ -86,6 +100,10 @@ export function AboutSection({ language }: { language: 'zh-CN' | 'en' }) {
                 const path = await latestProfile();
                 if (path === null) return t('settings.profileNone');
                 const report = await importProfile(path);
+                // Nothing restored is not "restored 0 files, restart to apply":
+                // the profile carried no file this version manages, so there is
+                // nothing to restart for.
+                if (report.imported.length === 0) return t('settings.profileImportedNone');
                 return t('settings.profileImported', {
                   n: report.imported.length,
                   dir: report.backup_dir,
