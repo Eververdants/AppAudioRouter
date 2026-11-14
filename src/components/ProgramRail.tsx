@@ -9,21 +9,17 @@ import { Spinner } from '@/components/ui/Spinner';
 import { useLiveness } from '@/hooks/useLiveness';
 import { useProgramRoutes } from '@/hooks/useProgramRoutes';
 import { FADE, MAIN_THREAD_TRANSFORM, SPRING_GLIDE, SPRING_TAP } from '@/lib/motion';
-import { heardDevices, programOwners } from '@/lib/routes';
+import { heardDevices, programEntryOf, programOwners } from '@/lib/routes';
 import { useRouterStore } from '@/stores/routerStore';
 
 /**
  * The app list: every programme making sound, and where each one is playing.
  *
- * Rows are separated by nothing but air and their own shapes — a hairline under
- * each row would be the third line on every screen of this app, and a list
- * whose rows are already separated does not need to be ruled as well. Selection
- * is the row lighting up, not an outline drawn around it.
- *
- * Where a programme's sound goes is written on its own row, which is the reason
- * the row exists at all: unrouted programmes all play through the same system
- * default, so naming it there would be a column of identical text. Say nothing
- * until there is something to say.
+ * A plain click selects the one programme the rack's plug buttons will act on —
+ * the everyday path, one program at a time — and the row's checkbox (or
+ * Ctrl+click) adds to the selection, which is how a plug reaches several
+ * programmes at once. The list answers "who is here and where do they play";
+ * the rack answers "what is plugged where".
  */
 export function ProgramRail() {
   const { t } = useTranslation();
@@ -32,6 +28,7 @@ export function ProgramRail() {
   const sessionsLoaded = useRouterStore((s) => s.sessionsLoaded);
   const selectedPids = useRouterStore((s) => s.selectedPids);
   const routedPids = useRouterStore((s) => s.routedPids);
+  const feeds = useRouterStore((s) => s.feeds);
   // The route each row reads, keyed by its own pid: a program's sibling
   // processes carry the same route as the one holding it, so a browser window
   // whose route lives on another process still says where its sound goes —
@@ -105,15 +102,6 @@ export function ProgramRail() {
     return map;
   }, [devices]);
 
-  const playsThrough = (pid: number): string | null => {
-    // The route only: this line is drawn as a route's own answer (`targets`
-    // is non-empty), and the default endpoint is not one — an unrouted
-    // programme's real output is `heardAway`'s business below.
-    const id = routesByPid[pid]?.[0];
-    if (id === undefined) return null;
-    return nameById.get(id) ?? null;
-  };
-
   /**
    * The device an **unrouted** programme is really playing through, when it is
    * not the system default.
@@ -138,9 +126,7 @@ export function ProgramRail() {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <div className="flex h-11 flex-none items-center justify-between gap-1 px-3">
-        <h2 className="truncate text-xs font-semibold uppercase tracking-[0.08em] text-text-muted">
-          {t('rail.title')}
-        </h2>
+        <h2 className="engrave min-w-0 truncate">{t('rail.title')}</h2>
         <div className="flex flex-none items-center gap-0.5">
           <AnimatePresence initial={false}>
             {routedCount > 0 && (
@@ -243,7 +229,7 @@ export function ProgramRail() {
                 }}
                 placeholder={t('rail.search')}
                 aria-label={t('rail.search')}
-                className="w-full rounded-full border border-transparent bg-transparent py-2 pl-8 pr-3 text-[12px] text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-line focus:bg-surface"
+                className="well w-full rounded-ctl py-1.5 pl-8 pr-3 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
               />
             </div>
           </motion.div>
@@ -313,7 +299,7 @@ export function ProgramRail() {
                   <button
                     type="button"
                     onClick={() => void refreshSessions()}
-                    className="pressable pointer-events-auto rounded-ctl border border-line px-2.5 py-1 text-xs font-medium text-text-secondary outline-none hover:border-accent/50 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+                    className="pressable plate pointer-events-auto rounded-ctl px-2.5 py-1 text-xs font-medium text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
                     {t('rail.retry')}
                   </button>
@@ -357,13 +343,17 @@ export function ProgramRail() {
         <AnimatePresence initial={false}>
           {visibleSessions.map((session) => {
             const isSelected = selectedPids.includes(session.pid);
+            // How many wires leave this program, read through its owner: the
+            // route and the feed map are both keyed by the holder pid.
+            const feedOwner = programEntryOf(sessions, feeds, session.pid);
+            const feedCount = feedOwner === undefined ? 0 : (feeds[feedOwner]?.length ?? 0);
             return (
               <RailRow
                 key={session.pid}
                 session={session}
                 targets={routesByPid[session.pid] ?? NO_TARGETS}
-                through={playsThrough(session.pid)}
                 direct={heardAway(session.pid)}
+                feedCount={feedCount}
                 isSelected={isSelected}
                 isSubject={selectedPids[0] === session.pid}
                 // The route is the program's, held under whichever process it
@@ -395,8 +385,8 @@ const NO_TARGETS: string[] = [];
 const RailRow = memo(function RailRow({
   session,
   targets,
-  through,
   direct,
+  feedCount,
   isSelected,
   isSubject,
   stopOwner,
@@ -404,9 +394,10 @@ const RailRow = memo(function RailRow({
 }: {
   session: AudioSession;
   targets: string[];
-  through: string | null;
   /** Where an unrouted programme really plays, when it is not the default. */
   direct: string | null;
+  /** How many inputs this program's audio feeds, read through its owner. */
+  feedCount: number;
   isSelected: boolean;
   isSubject: boolean;
   stopOwner: number;
@@ -459,7 +450,7 @@ const RailRow = memo(function RailRow({
         // slide buried under the moving pane, which reads as the
         // icon flickering. Under them the pane slips beneath instead.
         isSubject ? 'z-0' : 'z-10'
-      } groove-b mb-0.5 flex min-h-[62px] items-center rounded-ctl px-2.5 transition-colors ${
+      } flex min-h-[56px] items-center rounded-ctl px-2.5 transition-colors ${
         isSelected ? '' : 'hover:bg-surface-hover'
       }`}
     >
@@ -477,9 +468,9 @@ const RailRow = memo(function RailRow({
           layoutId="rail-selection"
           transition={SPRING_GLIDE}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-ctl bg-surface-raised"
+          className="plate pointer-events-none absolute inset-0 rounded-ctl shadow-card"
         >
-          <span className="absolute inset-y-0 left-0 w-[2px] bg-accent shadow-[0_0_10px_rgba(255,122,47,0.4)]" />
+          <span className="absolute inset-y-0 left-0 w-[2px] bg-accent shadow-[0_0_10px_rgb(var(--accent-rgb)/0.4)]" />
         </motion.span>
       ) : joined ? (
         <span
@@ -514,21 +505,26 @@ const RailRow = memo(function RailRow({
             whether the pixels have arrived or not. */}
           <ProcessIcon exeName={session.exe_name} name={name} size={16} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-medium text-text-primary">{name}</span>
-            {/* One identity, and where the sound goes once there is somewhere to
-              say. Two segments at most: the row is 236px wide and a line that
-              carries three facts truncates the last one — which used to be the
-              destination and is now the PID. Whatever falls off the end is in
-              the tooltip, so nothing is lost, only ordered. */}
+            <span className="block truncate text-sm font-medium text-text-primary">{name}</span>
+            {/* One identity, and a light count of where the sound goes — the
+              device names live on the rack, so the row carries only the numbers
+              (plus the one fact the rack cannot show: an unrouted programme
+              heard somewhere other than the default). The PID is the one thing
+              that tells two windows of the same program apart, so it stays. */}
             <span
-              title={`${session.exe_name} · ${t('rail.pid', { pid: session.pid })}${targets.length > 0 && through !== null ? ` → ${through}` : direct !== null ? ` → ${direct}` : ''}`}
+              title={`${session.exe_name} · ${t('rail.pid', { pid: session.pid })}${direct !== null ? ` → ${direct}` : ''}`}
               className="block truncate font-mono text-xs tabular-nums text-text-muted"
             >
-              {through !== null && targets.length > 0 ? (
+              {targets.length > 0 ? (
                 <>
-                  <span className="font-sans">{through}</span>
-                  {targets.length > 1 && (
-                    <span className="text-accent"> +{targets.length - 1}</span>
+                  {t('rail.outputsCount', { n: targets.length })}
+                  {feedCount > 0 && (
+                    <>
+                      <span aria-hidden="true" className="opacity-50">
+                        {' · '}
+                      </span>
+                      {t('rail.feedsCount', { n: feedCount })}
+                    </>
                   )}
                   <span aria-hidden="true" className="opacity-50">
                     {' · '}
@@ -563,16 +559,36 @@ const RailRow = memo(function RailRow({
           </span>
         </button>
 
-        {/* Include this one in the change. Replacing Ctrl+click with a
-          control someone can see is the whole point: a batch of five
-          programmes is not something a user should discover they made. */}
-        {!isSubject && (
-          <MiniToggle
-            pressed={joined}
-            label={t('rail.alsoHint')}
-            onClick={() => toggleProcessSelection(session.pid)}
-          />
-        )}
+        {/* Include this one in the selection the rack's plug buttons act on.
+          Replacing Ctrl+click with a control someone can see is the whole
+          point: a batch of five programmes is not something a user should
+          discover they made. */}
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={isSelected}
+          data-select-toggle
+          title={t('rail.selectHint')}
+          aria-label={t('rail.selectHint')}
+          onClick={() => toggleProcessSelection(session.pid)}
+          className={`hit pressable flex h-5 w-5 flex-none items-center justify-center rounded-seg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+            isSelected
+              ? 'border border-accent bg-accent text-accent-ink'
+              : 'well text-text-muted opacity-30 hover:text-accent hover:opacity-100 focus-visible:opacity-100 group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:opacity-100'
+          }`}
+        >
+          <svg
+            width="9"
+            height="9"
+            viewBox="0 0 10 10"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            aria-hidden="true"
+          >
+            <polyline points="1.5 5.5 4 8 8.5 2.5" />
+          </svg>
+        </button>
 
         {targets.length > 0 && (
           <span
@@ -615,81 +631,3 @@ const RailRow = memo(function RailRow({
     </motion.div>
   );
 });
-
-/** The small circle that adds a programme to the batch being changed. */
-function MiniToggle({
-  pressed,
-  label,
-  onClick,
-}: {
-  pressed: boolean;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <motion.button
-      type="button"
-      onClick={onClick}
-      aria-pressed={pressed}
-      title={label}
-      aria-label={label}
-      whileTap={{ scale: 0.82 }}
-      whileHover={{ scale: 1.12 }}
-      transformTemplate={MAIN_THREAD_TRANSFORM}
-      transition={SPRING_TAP}
-      className={`hit flex h-5 w-5 flex-none items-center justify-center rounded-full border text-[11px] leading-none outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
-        pressed
-          ? 'border-accent bg-accent text-accent-ink'
-          : // Present, not conjured: a control that only exists under a pointer
-            // is a control a touch, a pen, or a fast reader never finds — and
-            // this one makes a five-program batch, which is not something to
-            // discover after the fact. Quiet until asked for, then ordinary;
-            // and on a machine with no hover to ask with, ordinary from the
-            // start.
-            'border-line bg-surface text-text-muted opacity-30 hover:text-accent hover:opacity-100 focus-visible:opacity-100 group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:opacity-100'
-      }`}
-    >
-      {/* The plus does not turn into a tick, it is replaced by one: the mark
-          has to be legible at 9 px, and a morph at that size reads as a
-          smudge. */}
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={pressed ? 'on' : 'off'}
-          initial={{ scale: 0.5, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.5, opacity: 0 }}
-          transition={SPRING_TAP}
-          transformTemplate={MAIN_THREAD_TRANSFORM}
-          className="flex"
-        >
-          {pressed ? (
-            <svg
-              width="9"
-              height="9"
-              viewBox="0 0 10 10"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              aria-hidden="true"
-            >
-              <polyline points="1.5 5.5 4 8 8.5 2.5" />
-            </svg>
-          ) : (
-            <svg
-              width="9"
-              height="9"
-              viewBox="0 0 10 10"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              aria-hidden="true"
-            >
-              <line x1="5" y1="1.5" x2="5" y2="8.5" />
-              <line x1="1.5" y1="5" x2="8.5" y2="5" />
-            </svg>
-          )}
-        </motion.span>
-      </AnimatePresence>
-    </motion.button>
-  );
-}

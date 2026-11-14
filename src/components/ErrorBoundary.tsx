@@ -55,7 +55,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     if (error === null) return this.props.children;
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-5 bg-bg-primary px-8 text-center text-text-primary">
-        <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-text-muted">
+        <div className="font-mono text-micro uppercase tracking-[0.14em] text-text-muted">
           App Audio Router
         </div>
         <h1 className="text-lg font-semibold">界面启动失败 · The interface failed to start</h1>
@@ -63,13 +63,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           程序本身还在运行，点下面的按钮重新加载界面。 The app itself is still running — reload the
           interface below.
         </p>
-        <pre className="max-h-40 max-w-[640px] overflow-auto rounded-ctl border border-line-strong bg-surface p-3 text-left font-mono text-xs leading-relaxed text-text-muted">
+        <pre className="well max-h-40 max-w-[640px] overflow-auto rounded-ctl p-3 text-left font-mono text-xs leading-relaxed text-text-muted">
           {error.message || String(error)}
         </pre>
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="pressable h-8 rounded-seg border border-line-strong bg-surface px-3.5 text-sm text-text-secondary outline-none hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="pressable plate h-8 rounded-seg px-3.5 text-sm text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           重新加载 · Reload
         </button>

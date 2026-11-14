@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { OutputTable } from '@/components/OutputTable';
+import { DiagnosticsSheet } from '@/components/DiagnosticsSheet';
+import { DeviceRack } from '@/components/rack/DeviceRack';
 import { LogPanel } from '@/components/LogPanel';
 import { ProgramRail } from '@/components/ProgramRail';
-import { RoutedCapsule } from '@/components/RoutedCapsule';
 import { SettingsPage } from '@/components/SettingsPage';
 import { StartupWizard } from '@/components/StartupWizard';
 import { TitleBar } from '@/components/TitleBar';
@@ -23,8 +23,6 @@ import type {
 } from '@/lib/types';
 import { FADE, MAIN_THREAD_TRANSFORM, SPRING_GLIDE } from '@/lib/motion';
 import { isSilentLaunch, setTrayLabels } from '@/lib/invoke';
-import { DiagnosticsPage } from '@/components/DiagnosticsPage';
-import { BriefingPage } from '@/components/BriefingPage';
 import { revealMainWindow } from '@/lib/window';
 
 /**
@@ -65,11 +63,12 @@ export default function App() {
   const reconcileActiveDuplications = useRouterStore((s) => s.reconcileActiveDuplications);
   const loadStartupNotice = useRouterStore((s) => s.loadStartupNotice);
   const startupNotice = useRouterStore((s) => s.startupNotice);
-  // Which surface and which tab: the store owns both, because the tray menu,
-  // the error card and the briefing page all have to be able to move the user
-  // from where they are standing.
+  // Which surface the window shows: the store owns it, because the tray menu
+  // and the error card both have to be able to move the user from where they
+  // are standing.
   const view = useRouterStore((s) => s.view);
   const setView = useRouterStore((s) => s.setView);
+  const diagnosticsOpen = useRouterStore((s) => s.diagnosticsOpen);
   const unreadErrors = useRouterStore((s) => s.unreadErrors);
   const startupNoticeLoaded = useRouterStore((s) => s.startupNoticeLoaded);
   // Settings is a push, not a peer: leaving it returns to wherever the user
@@ -315,17 +314,11 @@ export default function App() {
             animate={{ opacity: 1, y: 0 }}
             transition={SPRING_GLIDE}
             transformTemplate={MAIN_THREAD_TRANSFORM}
-            className="relative flex min-h-0 flex-1 flex-col"
+            className="relative flex min-h-0 min-w-0 flex-1 flex-col"
           >
             {view === 'settings' ? (
               <div className="min-h-0 flex-1 overflow-auto">
                 <SettingsPage onBack={() => setView(backTo.current)} />
-              </div>
-            ) : view === 'diagnostics' ? (
-              <DiagnosticsPage />
-            ) : view === 'status' ? (
-              <div className="min-h-0 flex-1 overflow-auto">
-                <BriefingPage />
               </div>
             ) : view === 'activity' ? (
               <div className="min-h-0 flex-1 overflow-hidden">
@@ -337,8 +330,7 @@ export default function App() {
                   <ProgramRail />
                 </aside>
                 <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-                  <OutputTable />
-                  <RoutedCapsule />
+                  <DeviceRack />
                 </main>
               </div>
             )}
@@ -347,8 +339,10 @@ export default function App() {
       )}
 
       {/* Last children, so they cover every surface: the standing offer to undo
-          the route that was just applied, and the card for what just failed. */}
+          the route that was just applied, the card for what just failed, and
+          the diagnostics sheet they can call up over whatever is standing. */}
       <Toast />
+      {diagnosticsOpen && <DiagnosticsSheet />}
     </div>
   );
 }

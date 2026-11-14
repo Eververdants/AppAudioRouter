@@ -21,7 +21,7 @@ const LogRow = memo(function LogRow({ log }: { log: LogEntry }) {
       animate={{ opacity: 1 }}
       transition={FADE}
       transformTemplate={MAIN_THREAD_TRANSFORM}
-      className={`flex gap-3 py-0.5 [overflow-wrap:anywhere] ${
+      className={`flex items-baseline gap-2.5 py-0.5 [overflow-wrap:anywhere] ${
         log.level === 'success'
           ? 'text-success'
           : log.level === 'error'
@@ -29,6 +29,10 @@ const LogRow = memo(function LogRow({ log }: { log: LogEntry }) {
             : 'text-text-secondary'
       }`}
     >
+      <i
+        aria-hidden="true"
+        className={`led mt-1 flex-none ${log.level === 'error' ? 'led-error' : log.level === 'success' ? 'led-feed' : ''}`}
+      />
       <span className="flex-none tabular-nums text-text-muted">[{log.timestamp}]</span>
       <span className="min-w-0">{log.message}</span>
     </motion.div>
@@ -57,6 +61,7 @@ const LogRow = memo(function LogRow({ log }: { log: LogEntry }) {
 export function LogPanel() {
   const { t } = useTranslation();
   const logs = useRouterStore((s) => s.logs);
+  const openDiagnostics = useRouterStore((s) => s.openDiagnostics);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [errorsOnly, setErrorsOnly] = useState(false);
   const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle');
@@ -91,7 +96,7 @@ export function LogPanel() {
     <div className="flex min-h-0 flex-1 flex-col">
       {/* The record's own controls. Quiet at rest: a filter nobody has pressed
           and a copy nobody needs yet should not compete with the lines. */}
-      <div className="flex flex-none items-center justify-between gap-3 border-b border-line px-5 py-2">
+      <div className="groove-b flex flex-none items-center justify-between gap-3 px-5 py-2">
         <div className="flex items-center gap-1" role="group" aria-label={t('logPanel.filter')}>
           <button
             type="button"
@@ -117,18 +122,29 @@ export function LogPanel() {
             )}
           </button>
         </div>
-        <button
-          type="button"
-          onClick={() => void copyAll()}
-          disabled={shown.length === 0}
-          className="pressable rounded-seg px-2 py-1 text-xs text-text-muted outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-40 disabled:hover:text-text-muted"
-        >
-          {copied === 'done'
-            ? t('logPanel.copied')
-            : copied === 'failed'
-              ? t('logPanel.copyFailed')
-              : t('logPanel.copy')}
-        </button>
+        <div className="flex items-center gap-1">
+          {/* The sheet the error card's "why" opens can also be called from
+              here: reading the record is exactly when a path question forms. */}
+          <button
+            type="button"
+            onClick={() => openDiagnostics()}
+            className="pressable rounded-seg px-2 py-1 text-xs text-text-muted outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60"
+          >
+            {t('logPanel.diagnose')}
+          </button>
+          <button
+            type="button"
+            onClick={() => void copyAll()}
+            disabled={shown.length === 0}
+            className="pressable rounded-seg px-2 py-1 text-xs text-text-muted outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-40 disabled:hover:text-text-muted"
+          >
+            {copied === 'done'
+              ? t('logPanel.copied')
+              : copied === 'failed'
+                ? t('logPanel.copyFailed')
+                : t('logPanel.copy')}
+          </button>
+        </div>
       </div>
 
       {shown.length === 0 ? (
@@ -144,7 +160,7 @@ export function LogPanel() {
         // second voice talking over the interface.
         <div
           tabIndex={0}
-          className="min-h-0 flex-1 overflow-y-auto px-5 py-2 font-mono text-xs leading-4 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+          className="well min-h-0 flex-1 overflow-y-auto px-5 py-2 font-mono text-xs leading-4 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
         >
           {shown.map((log) => (
             <LogRow key={log.id} log={log} />

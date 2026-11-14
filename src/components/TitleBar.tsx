@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import type { WorkView } from '@/lib/types';
+import { SPRING_GLIDE } from '@/lib/motion';
 import {
   closeWindow,
   isWindowMaximized,
@@ -13,18 +15,12 @@ import {
 // double-mount cannot orphan the first subscription.
 let activeResizeToken: unknown = null;
 
-/** The five places the window can be. */
-type NavKey =
-  | 'shell.nav.routing'
-  | 'shell.nav.status'
-  | 'shell.nav.diagnostics'
-  | 'shell.nav.activity'
-  | 'shell.nav.settings';
+/** The three places the window can be. Diagnostics is not one of them: it is
+ *  a sheet the error card and the record open over wherever the user stands. */
+type NavKey = 'shell.nav.routing' | 'shell.nav.activity' | 'shell.nav.settings';
 
 const ITEMS: { id: WorkView; labelKey: NavKey }[] = [
   { id: 'router', labelKey: 'shell.nav.routing' },
-  { id: 'status', labelKey: 'shell.nav.status' },
-  { id: 'diagnostics', labelKey: 'shell.nav.diagnostics' },
   { id: 'activity', labelKey: 'shell.nav.activity' },
   { id: 'settings', labelKey: 'shell.nav.settings' },
 ];
@@ -51,7 +47,7 @@ function WindowControl({
       // Caption buttons read the theme's own muted ink; the close button says
       // danger in the theme's own error colour instead of a hardcoded red that
       // one theme would swallow.
-      className={`grid h-7 w-[34px] place-items-center rounded-[4px] text-text-muted transition-colors hover:bg-[var(--surface-hover)] hover:text-text-primary ${
+      className={`grid h-7 w-[34px] place-items-center rounded-seg text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary ${
         danger ? 'hover:!text-error' : ''
       }`}
     >
@@ -71,7 +67,7 @@ function WindowControl({
 }
 
 /**
- * The window's one header: the mark, the five places, and the caption buttons.
+ * The window's one header: the mark, the three places, and the caption buttons.
  *
  * There is no separate sidebar. Navigation used to live in a 196 px column of
  * its own, which meant the window carried two vertical bars before any work
@@ -124,8 +120,8 @@ export function TitleBar({
     >
       <div className="flex items-center gap-[9px]">
         <svg
-          width="15"
-          height="15"
+          width="16"
+          height="16"
           viewBox="0 0 26 26"
           fill="none"
           className="text-accent"
@@ -149,40 +145,46 @@ export function TitleBar({
             strokeLinejoin="round"
           />
         </svg>
-        <span className="font-mono text-[9.5px] uppercase tracking-[0.2em] text-text-muted">
-          Audio Router
-        </span>
+        <span className="text-xs font-medium tracking-tight text-text-secondary">Audio Router</span>
       </div>
 
-      <nav className="ml-auto flex items-center gap-0.5">
-        {ITEMS.map((item) => {
-          const active = view === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              data-view={item.id}
-              onClick={() => onChange(item.id)}
-              aria-current={active ? 'page' : undefined}
-              // The chosen place is the one tinted row in the header: the
-              // accent marks "this is where you are", and nothing else up here
-              // is allowed to wear it.
-              className={`relative h-7 rounded-seg px-3 text-[11.5px] transition-colors ${
-                active
-                  ? 'bg-accent/10 text-accent'
-                  : 'text-text-muted hover:bg-[var(--surface-hover)] hover:text-text-secondary'
-              }`}
-            >
-              {t(item.labelKey)}
-              {item.id === 'activity' && unreadErrors > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="absolute right-1.5 top-1.5 h-1 w-1 rounded-full bg-error"
-                />
-              )}
-            </button>
-          );
-        })}
+      {/* The places are keys in one recessed track: the chosen key is raised a
+          step above it. The keycap itself is the mark — its label stays the
+          plain primary ink, because the accent is spent on signals, not on
+          "you are here". (The key slides between stops rather than lighting a
+          second time, which is what makes the row read as one selector instead
+          of three buttons that take turns glowing.) */}
+      <nav className="ml-auto flex items-center">
+        <div className="well flex items-center gap-[3px] rounded-ctl p-[3px]">
+          {ITEMS.map((item) => {
+            const active = view === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-view={item.id}
+                onClick={() => onChange(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex h-[24px] items-center rounded-seg px-3 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                  active ? 'text-text-primary' : 'text-text-muted hover:text-text-secondary'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="titlebar-nav-key"
+                    transition={SPRING_GLIDE}
+                    aria-hidden="true"
+                    className="plate pointer-events-none absolute inset-0 rounded-seg shadow-card"
+                  />
+                )}
+                <span className="relative">{t(item.labelKey)}</span>
+                {item.id === 'activity' && unreadErrors > 0 && (
+                  <span aria-hidden="true" className="led led-error relative ml-1.5" />
+                )}
+              </button>
+            );
+          })}
+        </div>
       </nav>
 
       <div className="ml-2 flex items-center gap-1">
