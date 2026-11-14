@@ -16,7 +16,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
 use crate::audio::duplication::DuplicationManager;
-use crate::audio::{self, AudioDevice};
+use crate::audio::{self, AudioDevice, AudioSession};
 use crate::config::{FeedCarrier, FeedCarrierConfig, FeedConfig};
 
 /// One stage of the path, as the UI shows it.
@@ -47,6 +47,52 @@ fn stage(id: &'static str, state: &'static str, title: String, detail: String) -
         title,
         detail,
         meta: None,
+    }
+}
+
+/// Whether the program behind `exe` is writing into a carrier right now.
+///
+/// The tap ledger (`feed_taps_by_pid`) is keyed by the engine's pid, which is the
+/// program's holder — the lowest pid of its executable, the address every feed
+/// write normalizes to (see `feeds.ts`). The diagnosis is asked about whichever
+/// process is sounding, which for a multi-process program is often a sibling of
+/// the holder, so the ledger has to be resolved by executable: any process of
+/// this program carrying a tap means the program is feeding. Keying on the
+/// sounding pid alone read a healthy feed as a broken write.
+fn program_has_feed_tap(
+    exe: &str,
+    sessions: &[AudioSession],
+    taps: &std::collections::HashMap<u32, String>,
+) -> bool {
+    sessions
+        .iter()
+        .any(|s| s.exe_name.eq_ignore_ascii_case(exe) && taps.contains_key(&s.pid))
+}
+
+/// The stage for a copy whose device the walk could not name.
+///
+/// Two different facts wear the same "no name" shape: the device list could not
+/// be read at all (`devices_read` false), or it was read and this id is not in
+/// it. The first is `unknown` — a read that did not come back, the same word the
+/// session and endpoint stages use — and only the second is the permanent
+/// absence that warns the copy is silent. Asserting absence on a failed read
+/// told the user a device was gone when the walk simply never saw the list.
+fn absent_mirror_stage(id: &str, devices_read: bool) -> PathStage {
+    let title = id[..id.len().min(12)].to_string();
+    if devices_read {
+        stage(
+            "mirror",
+            "warn",
+            title,
+            "The device is not present; its copy is silent.".to_string(),
+        )
+    } else {
+        stage(
+            "mirror",
+            "unknown",
+            title,
+            "The device list could not be read; this copy's device is unknown.".to_string(),
+        )
     }
 }
 
@@ -103,11 +149,11 @@ pub async fn export_diagnosis(app: AppHandle, text: String) -> Result<String, St
         .join("diagnostics");
     tokio::task::spawn_blocking(move || {
         std::fs::create_dir_all(&dir).map_err(|e| format!("create_dir failed: {e}"))?;
-        // The same naming the profile exports use: a moment, so a second save
-        // never overwrites a first.
+        // The same naming the profile exports use: a moment to the millisecond,
+        // so two reports saved in the same second never overwrite one another.
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
+            .map(|d| d.as_millis())
             .unwrap_or(0);
         let path = dir.join(format!("diagnosis-{stamp}.txt"));
         std::fs::write(&path, &text).map_err(|e| format!("write failed: {e}"))?;
@@ -323,12 +369,7 @@ fn diagnose_path_blocking(
                             .map(|c| c.label());
                         stages.push(mirror);
                     }
-                    None => stages.push(stage(
-                        "mirror",
-                        "warn",
-                        id[..id.len().min(12)].to_string(),
-                        "The device is not present; its copy is silent.".to_string(),
-                    )),
+                    None => stages.push(absent_mirror_stage(id, devices.is_some())),
                 }
             }
         }
@@ -347,14 +388,23 @@ fn diagnose_path_blocking(
     {
         let exe = session.as_ref().map(|s| s.exe_name.clone());
         let targets: Vec<String> = exe
+            .as_ref()
             .map(|e| {
                 rules
                     .iter()
-                    .filter(|(s, _)| s.eq_ignore_ascii_case(&e))
+                    .filter(|(s, _)| s.eq_ignore_ascii_case(e))
                     .map(|(_, t)| t.clone())
                     .collect()
             })
             .unwrap_or_default();
+        // The tap ledger is keyed by the engine's pid — the program's holder,
+        // the lowest pid of its executable — while the diagnosis is asked about
+        // whichever process is sounding. Resolve by executable so a multi-process
+        // source that feeds without being routed is not read as a broken write.
+        let feeding = exe
+            .as_ref()
+            .zip(sessions.as_deref())
+            .is_some_and(|(e, list)| program_has_feed_tap(e, list, &taps));
         let (state, detail) = if targets.is_empty() {
             ("ok", "No feeds on this program.".to_string())
         } else if carrier.render.is_none() || carrier.capture.is_none() {
@@ -363,7 +413,7 @@ fn diagnose_path_blocking(
                 "Recorded but silent: no carrier pair is configured — pick one in Settings."
                     .to_string(),
             )
-        } else if taps.contains_key(&chosen_pid.unwrap_or(0)) {
+        } else if feeding {
             (
                 "ok",
                 "Writing into the carrier's playback side; each target records from the \
@@ -433,4 +483,50 @@ fn diagnose_path_blocking(
     }
 
     stages
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn session(pid: u32, exe: &str) -> AudioSession {
+        AudioSession {
+            pid,
+            exe_name: exe.to_string(),
+            display_name: None,
+            exe_path: None,
+            playing: true,
+            device_ids: Vec::new(),
+        }
+    }
+
+    /// The tap ledger is keyed by the holder (lowest pid), but the diagnosis is
+    /// asked about the sounding sibling. A multi-process source that feeds
+    /// without being routed must still read as feeding, not as a broken write.
+    #[test]
+    fn a_feed_is_resolved_by_program_not_by_the_sounding_pid() {
+        let sessions = vec![session(101, "chrome.exe"), session(100, "chrome.exe")];
+        let mut taps = std::collections::HashMap::new();
+        taps.insert(100u32, "carrier-render".to_string());
+        // The holder's tap answers for the sounding sibling 101.
+        assert!(program_has_feed_tap("chrome.exe", &sessions, &taps));
+        // A program with no tap of its own is not feeding.
+        assert!(!program_has_feed_tap("other.exe", &sessions, &taps));
+    }
+
+    #[test]
+    fn a_program_with_no_tap_is_not_feeding() {
+        let sessions = vec![session(100, "chrome.exe")];
+        let taps = std::collections::HashMap::new();
+        assert!(!program_has_feed_tap("chrome.exe", &sessions, &taps));
+    }
+
+    /// A failed device read is `unknown`, not a permanent absence: only a list
+    /// that was read and does not hold the id warns that the copy is silent.
+    #[test]
+    fn an_unread_device_list_is_unknown_not_a_missing_device() {
+        let id = "{0.0.0.00000000}.{1c1b1e0d-e0e3-41de-915c-5db74e4b693a}";
+        assert_eq!(absent_mirror_stage(id, false).state, "unknown");
+        assert_eq!(absent_mirror_stage(id, true).state, "warn");
+    }
 }
