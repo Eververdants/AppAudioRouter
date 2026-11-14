@@ -26,11 +26,15 @@ import {
  * remember to open two languages and compare.
  */
 
-/** Read one `pub const NAME: TYPE = 400;` (or a private `const`) out of Rust. */
+/** Read one `pub const NAME: TYPE = 400;` (or a private `const`) out of Rust.
+ * Anchored to a whole declaration: a twin quoted in a doc comment above the
+ * real one is not the constant the pair is bound to. */
 function rustConst(file: string, name: string): number {
   const path = `${REPO}/src-tauri/src/${file}`;
   const source = readFileSync(path, 'utf8');
-  const found = source.match(new RegExp(`(?:pub\\s+)?const\\s+${name}\\s*:[^=]+=\\s*([0-9_]+)`));
+  const found = source.match(
+    new RegExp(`^[ \\t]*(?:pub\\s+)?const\\s+${name}\\s*:[^=\\n]+=\\s*([0-9_]+)\\s*;`, 'm'),
+  );
   if (found === null || found[1] === undefined) {
     throw new Error(
       `src-tauri/src/${file} no longer declares ${name}: the TypeScript twin in ` +

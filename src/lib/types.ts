@@ -187,9 +187,9 @@ export interface FeedCarrier {
 /** What setting one feed target actually did.
  *
  * `delivered` is false — with a `reason` — when the rule is recorded but no
- * sound can move yet: no carrier is configured, or the source is routed to a
- * device (its one per-app render slot is taken by that device, so the feed
- * rides along suspended until the device route stops). */
+ * sound can move yet: no carrier is configured. A device route on the source is
+ * not such a reason: the feed is an extra tap of the same audio, so the source
+ * keeps playing on its own devices either way. */
 export interface FeedOutcome {
   delivered: boolean;
   reason: 'no_carrier' | null;
