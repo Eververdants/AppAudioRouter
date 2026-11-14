@@ -79,9 +79,13 @@ impl VolumeMap {
 
     /// Store one route's override for a device. The neutral 100 % is the
     /// absence here too — it is removed rather than stored, the same rule
-    /// `set` keeps for the device layer.
+    /// `set` keeps for the device layer. So is the device's own share:
+    /// inheriting is the absence, and a second copy of the same number under
+    /// another name is a drift waiting to happen — writing the inherited
+    /// number back removes the override, the same rule the delay overrides
+    /// keep (see `config::delays`).
     fn store_override(&mut self, exe: &str, device_id: &str, percent: u32) {
-        if percent >= 100 {
+        if percent >= 100 || percent == self.default_of(device_id) {
             self.overrides.remove(&override_key(exe, device_id));
         } else {
             self.overrides.insert(override_key(exe, device_id), percent);
@@ -231,6 +235,27 @@ mod tests {
         // 0 is mute — a value of its own, stored.
         map.store_override("a.exe", "dev", 0);
         assert_eq!(map.effective("a.exe", "dev"), 0);
+    }
+
+    /// Writing the device's own share back is how a copy returns to it: the
+    /// override is removed, not stored as a second copy of the number — the
+    /// same delete-on-equal rule the delay overrides keep. A share that differs
+    /// from the device's own is a fact of this route and stays.
+    #[test]
+    fn writing_the_devices_own_share_back_removes_the_override() {
+        let mut map = VolumeMap::default();
+        map.volumes.insert("dev".to_string(), 70);
+        // A different share is this route's own number: it stands.
+        map.store_override("a.exe", "dev", 60);
+        assert_eq!(map.overrides.get(&override_key("a.exe", "dev")), Some(&60));
+        assert_eq!(map.effective("a.exe", "dev"), 60);
+        // The device's own share written back is inheriting, not a second copy:
+        // the override goes, and the effective value is unchanged.
+        map.store_override("a.exe", "dev", 70);
+        assert!(!map.overrides.contains_key(&override_key("a.exe", "dev")));
+        assert_eq!(map.effective("a.exe", "dev"), 70);
+        // Another route of the same device never had an override to remove.
+        assert_eq!(map.effective("b.exe", "dev"), 70);
     }
 
     /// An older build's file loads with an empty route layer, and a clamped
