@@ -109,33 +109,25 @@ export function heardDevices(
  * The route of the program each process belongs to, keyed by process id.
  *
  * `routedPids` holds one entry per routed program, under the pid it was applied
- * to. Everything that draws a route **per process** — the rail row, the board,
- * the Status page's staged-vs-live comparison — asks by the process it is
- * drawing, and a program's sibling processes have to read the same route as the
- * one holding it: left to the raw entry they would describe a program that is
- * not routed and offer no way out of a route that is running. Callers that need
- * one entry per program (the Status page's rows, the routed capsule) read the
- * raw table instead, keyed by the owner.
+ * to. Everything that draws a route **per process** — the rail's row, its output
+ * count and its place in the order — asks by the process it is drawing, and a
+ * program's sibling processes have to read the same route as the one holding
+ * it: left to the raw entry they would describe a program that is not routed and
+ * offer no way out of a route that is running. The holder is the one
+ * `programOwners` names, so the route a row draws and the entry its ✕ addresses
+ * are the same one. Callers that need one entry per program (the rack's device
+ * cards) read the raw table instead, keyed by that owner.
  */
 export function programRoutes(
   sessions: AudioSession[],
   routedPids: Record<number, string[]>,
 ): Record<number, string[]> {
-  // Fold the routed entries onto their executable first, so the per-process
-  // pass below is one lookup each rather than a scan of the routed list per row.
-  const byExe = new Map<string, string[]>();
-  for (const raw of Object.keys(routedPids)) {
-    const pid = Number(raw);
-    const ids = routedPids[pid];
-    if (ids === undefined || ids.length === 0) continue;
-    const session = sessions.find((s) => s.pid === pid);
-    if (session !== undefined) byExe.set(session.exe_name.toLowerCase(), ids);
-  }
-  if (byExe.size === 0) return {};
+  const owners = programOwners(sessions, routedPids);
   const routes: Record<number, string[]> = {};
   for (const session of sessions) {
-    const ids = byExe.get(session.exe_name.toLowerCase());
-    if (ids !== undefined) routes[session.pid] = ids;
+    const owner = owners[session.pid];
+    const ids = owner === undefined ? undefined : routedPids[owner];
+    if (ids !== undefined && ids.length > 0) routes[session.pid] = ids;
   }
   return routes;
 }

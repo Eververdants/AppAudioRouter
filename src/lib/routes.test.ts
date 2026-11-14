@@ -111,4 +111,14 @@ describe('programRoutes', () => {
     // A route for a process no longer on the list answers for nobody.
     expect(programRoutes(SESSIONS, { 9999: ['tv'] })).toEqual({});
   });
+
+  it('draws the entry of the lowest pid when a program holds two', () => {
+    // The row's ✕ addresses the holder `programOwners` names, so the route the
+    // row draws has to be that holder's: the other entry would name devices the
+    // stop does not take down.
+    expect(programRoutes(SESSIONS, { 2002: ['tv'], 2001: ['speakers'] })).toEqual({
+      2001: ['speakers'],
+      2002: ['speakers'],
+    });
+  });
 });
