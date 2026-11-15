@@ -11,13 +11,12 @@ const TOAST_DISMISS_MS = 8000;
 /**
  * Two things stand here briefly, and they answer different questions.
  *
- * The offer to undo the route that was just applied. Routing is one click, and
+ * The offer to undo the move that was just applied. Routing is one click, and
  * it is a click that takes over programs the user may not have meant to move —
  * several at once when they were multi-selected, and onto every selected
  * device. This is the way back, on screen for as long as the mistake is still
- * fresh. Feeds have no card here on purpose: they land through the hub like
- * every other plan edit, and the hub lands their way back out too — a second
- * way back beside it would be one more thing standing in the way.
+ * fresh. A feed gesture keeps the same courtesy: one card for the whole plug,
+ * however many wires it landed, and the undo takes them all back down.
  *
  * And the notice that something the user just asked for did not happen. Every
  * failure used to land only in the activity log — the third tab, the one
@@ -254,24 +253,34 @@ export function Toast() {
             className="plate float pointer-events-auto flex items-center gap-3 rounded-full py-2 pl-4 pr-2"
           >
             <span className="text-xs text-text-secondary">
-              {/* The offer names what just happened — plugged, unplugged, or
-                  back to the default — not just that something moved: "routed
-                  music.exe" answers nothing for someone who did not mean to
-                  route anything. The undo puts the previous route back in every
-                  case; only the sentence differs. */}
-              {snapshot.offer === 'unplug'
-                ? t('toast.unplugged', {
-                    process: only?.exeName ?? '',
-                    device: snapshot.deviceName,
-                  })
-                : snapshot.offer === 'stop'
-                  ? t('toast.stoppedOne', { process: only?.exeName ?? '' })
-                  : entries.length > 1
-                    ? t('toast.routedMany', { n: entries.length, device: snapshot.deviceName })
-                    : t('toast.routedOne', {
-                        process: only?.exeName ?? '',
-                        device: snapshot.deviceName,
-                      })}
+              {/* The offer names what just happened — plugged, unplugged, fed,
+                  or back to the default — not just that something moved:
+                  "routed music.exe" answers nothing for someone who did not
+                  mean to route anything. The undo puts the previous state back
+                  in every case; only the sentence differs. */}
+              {snapshot.offer === 'feed'
+                ? snapshot.feed !== undefined && snapshot.feed.sources.length === 1
+                  ? t('toast.feeded', {
+                      source: snapshot.feed.sources[0]?.exe ?? '',
+                      target: snapshot.feed.targetExe,
+                    })
+                  : t('toast.feededMany', {
+                      n: snapshot.feed?.sources.length ?? 0,
+                      target: snapshot.feed?.targetExe ?? '',
+                    })
+                : snapshot.offer === 'unplug'
+                  ? t('toast.unplugged', {
+                      process: only?.exeName ?? '',
+                      device: snapshot.deviceName,
+                    })
+                  : snapshot.offer === 'stop'
+                    ? t('toast.stoppedOne', { process: only?.exeName ?? '' })
+                    : entries.length > 1
+                      ? t('toast.routedMany', { n: entries.length, device: snapshot.deviceName })
+                      : t('toast.routedOne', {
+                          process: only?.exeName ?? '',
+                          device: snapshot.deviceName,
+                        })}
             </span>
             <button
               type="button"
