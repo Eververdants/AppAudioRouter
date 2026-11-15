@@ -136,19 +136,26 @@ export function selectionStrip(page: Page) {
   return page.locator('main [data-selection-strip]');
 }
 
-/** One device card of the rack, by the device it names. */
+/** One idle device's tray chip, by the device it names. The chip is the rack's
+ *  only standing plug socket since the cards became programme cards. */
 export function deviceCard(page: Page, name: string) {
   return page.locator('main [data-device-card]').filter({ hasText: name });
 }
 
-/** The plug socket on one device card — the verb that lands on the selection. */
+/** One routed programme's card, by its exe. */
+export function programCard(page: Page, exeName: string) {
+  return page.locator(`main [data-program-card="${exeName}"]`);
+}
+
+/** The plug socket on one tray chip — the verb that lands on the selection. */
 export function plugButton(page: Page, deviceName: string) {
   return deviceCard(page, deviceName).locator('[data-plug]');
 }
 
-/** One (device, program) pair: a plugged row on a device card. */
+/** One (device, program) pair: a plugged row on the programme's card. The
+ *  card scopes the programme; the row's own text scopes the device. */
 export function pairRow(page: Page, deviceName: string, exeName: string) {
-  return deviceCard(page, deviceName).locator('[data-pair]').filter({ hasText: exeName });
+  return programCard(page, exeName).locator('[data-pair]').filter({ hasText: deviceName });
 }
 
 /**

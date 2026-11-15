@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { DEFAULT_STATE, installBridge } from './tauri/bridge';
-import { appRow, callsFor, emit, landRoute, openApp, setFailing } from './fixtures';
+import { appRow, callsFor, deviceCard, emit, landRoute, openApp, setFailing } from './fixtures';
 
 /**
  * What the app says when the backend refuses. A press that did nothing must not
@@ -108,10 +108,6 @@ test('a read that refused is not an empty list', async ({ page }) => {
 
 /** A plug whose refusal is waited for, so the assertions below race nothing. */
 async function plugWaitForRefusal(page: import('@playwright/test').Page, deviceName: string) {
-  await page
-    .locator('main [data-device-card]')
-    .filter({ hasText: deviceName })
-    .locator('[data-plug]')
-    .click();
+  await deviceCard(page, deviceName).locator('[data-plug]').click();
   await page.getByRole('alert').waitFor();
 }

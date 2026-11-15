@@ -83,10 +83,7 @@ test('the rack is walkable, and Enter on a plug lands the route', async ({ page 
 
   // The plug sockets are ordinary buttons in the tab order: focus one, press
   // Enter, and the route lands — the same landing a pointer's click gets.
-  const plug = page
-    .locator('main [data-device-card]')
-    .filter({ hasText: 'TV' })
-    .locator('[data-plug]');
+  const plug = page.locator('main [data-plug="tv"]');
   await plug.focus();
   await page.keyboard.press('Enter');
 

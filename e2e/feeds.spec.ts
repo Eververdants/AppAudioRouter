@@ -52,6 +52,28 @@ test('a programme can be sent into another programme’s input, and taken back',
   await expect(wire).toHaveCount(0);
 });
 
+test('a feed plug keeps the same undo courtesy: one card takes the whole gesture back', async ({
+  page,
+}) => {
+  await openApp(page);
+  await appRow(page, 'music.exe').click();
+
+  await feedTargetRow(page, 'game.exe').locator('[data-feed-plug]').click();
+
+  const undo = page.getByRole('button', { name: 'Undo' });
+  await expect(undo).toBeVisible();
+
+  // The undo runs the wire down through the same path the ✕ uses — the rule
+  // leaves the memory with it.
+  await undo.click();
+  const removed = await callsFor(page, 'remove_feed_target');
+  expect(removed).toHaveLength(1);
+  expect(removed[0]?.args).toMatchObject({ sourcePid: 1001, targetPid: 1002 });
+  await expect(feedTargetRow(page, 'game.exe').locator('[data-feed-wire="music.exe"]')).toHaveCount(
+    0,
+  );
+});
+
 test('a feed with no carrier configured is recorded and says why it is silent', async ({
   page,
 }) => {
@@ -104,8 +126,9 @@ test('a device route and a feed are two verbs, and neither takes the other down'
   await landRoute(page, 'music.exe', ['TV']);
   await resetCalls(page);
 
-  // The feed is an additional path: no route is asked for again, and no undo
-  // capsule rides it — the way back out is the wire's own cut.
+  // The feed is an additional path: no route is asked for again. The way back
+  // rides the same toast every other verb uses — its own spec below holds the
+  // card to the whole gesture.
   await appRow(page, 'music.exe').click();
   await feedTargetRow(page, 'game.exe').locator('[data-feed-plug]').click();
 

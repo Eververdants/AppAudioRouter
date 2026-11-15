@@ -8,6 +8,7 @@ import {
   openApp,
   pairRow,
   plug,
+  programCard,
   rack,
   selectionStrip,
   selectionToggle,
@@ -56,7 +57,8 @@ test('plugging lands the route at once, with the undo offer beside it', async ({
   // stands for eight seconds — the safety the old apply button used to be.
   await expect(pairRow(page, 'TV', 'music.exe')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
-  await expect(appRow(page, 'music.exe')).toContainText('out ×1');
+  // The rail's second line names where the programme now plays, not a count.
+  await expect(appRow(page, 'music.exe')).toContainText('TV');
 });
 
 test('one programme per click: each selection gets its own route', async ({ page }) => {
@@ -113,11 +115,18 @@ test('a plug that changes nothing asks for nothing', async ({ page }) => {
   await openApp(page);
   await landRoute(page, 'music.exe', ['TV']);
 
-  // The programme is already plugged into the TV: the socket is honest about
-  // it — the press lands nothing rather than putting the device on twice.
+  // The programme is already plugged into the TV: the device has left the
+  // tray (it lives on the programme's card now), and the card's own way to
+  // reach it says so — the picker row reads "already plugged", disabled, so
+  // the honest answer to "plug it again" is a row that refuses, not a second
+  // device on the route.
   await appRow(page, 'music.exe').click();
   const before = await callsFor(page, 'apply_route');
-  await plug(page, 'TV');
+  await expect(deviceCard(page, 'TV')).toHaveCount(0);
+  await programCard(page, 'music.exe').locator('[data-add-output]').click();
+  const row = page.getByRole('menuitem', { name: /TV/ });
+  await expect(row).toBeDisabled();
+  await page.keyboard.press('Escape');
   expect(await callsFor(page, 'apply_route')).toHaveLength(before.length);
 });
 

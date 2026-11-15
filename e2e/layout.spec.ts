@@ -6,10 +6,11 @@ import { landRoute, openApp, pairRow } from './fixtures';
  * The window's own minimum has to have room for the one column and the rack
  * beside it.
  *
- * The table this replaced had no fixed width either, and the budget it left —
- * the rail plus a readable column — carries over: the rack's device cards are
- * plates that take what the window gives them and never ask for more, so the
- * only budget is the rail plus a column narrow enough to still read.
+ * The tables and device cards this rack replaced had no fixed width either,
+ * and the budget they left — the rail plus a readable column — carries over:
+ * the rack's programme cards are plates that take what the window gives them
+ * and never ask for more, so the only budget is the rail plus a column narrow
+ * enough to still read.
  */
 
 /** The app list, as laid out in App.tsx. */

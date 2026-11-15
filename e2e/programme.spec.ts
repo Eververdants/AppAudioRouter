@@ -83,17 +83,19 @@ test('a copy’s measured delay arrives with its engine, not before', async ({ p
   await expect(seatCell).not.toHaveAttribute('title', /Measured/);
 });
 
-test('the rack answers for every programme at once; the rail keeps the count', async ({ page }) => {
+test('the rack answers for every programme at once; the rail names where each plays', async ({
+  page,
+}) => {
   await openApp(page);
 
   await landRoute(page, 'music.exe', ['TV']);
   await landRoute(page, 'game.exe', ['TV']);
 
   // Both programmes are named where they play — on the device card that carries
-  // them — while the rail carries the count and the list stays quiet about the
-  // device names a card already says.
+  // them, and again on their own rail rows: the row's second line answers
+  // "where is this one playing" without a scan across the cards.
   await expect(pairRow(page, 'TV', 'music.exe')).toBeVisible();
   await expect(pairRow(page, 'TV', 'game.exe')).toBeVisible();
-  await expect(appRow(page, 'music.exe')).toContainText('out ×1');
-  await expect(appRow(page, 'game.exe')).toContainText('out ×1');
+  await expect(appRow(page, 'music.exe')).toContainText('TV');
+  await expect(appRow(page, 'game.exe')).toContainText('TV');
 });
