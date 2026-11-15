@@ -177,10 +177,21 @@ export function DeviceRack() {
             </>
           )}
 
+          {/* The inputs group leads the shelf: feeding is this product's
+              headline verb, so the programs a feed can arrive at stand between
+              the work (the cards) and the waiting hardware — not below it. */}
+          <FeedTargets />
+
           {idleDevices.length > 0 && (
             <div className="pb-1 pt-5">
               <div className="px-1 pb-2 text-xs font-medium text-text-muted">
-                {t('rack.otherOutputs')}
+                {/* The shelf's title follows the hand, like its contents: with
+                    nothing selected it is the hardware nobody is using; with a
+                    selection standing it is every output that selection could
+                    still reach — including one another programme holds. */}
+                {selectedPids.length === 0
+                  ? t('rack.otherOutputs')
+                  : t('rack.otherOutputsSelected')}
               </div>
               <div className="flex flex-wrap gap-2">
                 {idleDevices.map((device) => (
@@ -202,8 +213,6 @@ export function DeviceRack() {
               </div>
             </div>
           )}
-
-          <FeedTargets />
         </div>
       </div>
     </div>
