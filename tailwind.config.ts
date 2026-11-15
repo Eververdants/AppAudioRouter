@@ -90,13 +90,16 @@ const config: Config = {
          the machine's own print: mono, all caps, wide-tracked, always through
          the `.engrave` class — never a sentence, never body copy. The only
          other marks below `xs` are glyphs inside 16px controls (✕, ⌄) and the
-         letter tile of a program with no icon yet. */
+         letter tile of a program with no icon yet. The 2026-11-15 pass raised
+         every reading size one step — the rack and the record read as a
+         product, not an instrument panel — and left `micro` alone: print is
+         print at any density. */
       fontSize: {
         micro: ['10px', { lineHeight: '14px' }],
-        xs: ['12px', { lineHeight: '17px' }],
-        sm: ['13px', { lineHeight: '19px' }],
-        base: ['14px', { lineHeight: '21px' }],
-        lg: ['20px', { lineHeight: '28px' }],
+        xs: ['13px', { lineHeight: '18px' }],
+        sm: ['14px', { lineHeight: '20px' }],
+        base: ['15px', { lineHeight: '22px' }],
+        lg: ['24px', { lineHeight: '32px' }],
       },
     },
   },

@@ -23,16 +23,18 @@
    so the first paint already carries the right colours. Keep both copies in
    sync when adjusting the palette. */
 :root {
-  /* The window's own plane: warm paper. Cards are white, wells are pressed
-     into it, and everything separates by a step of value plus a hairline. */
-  --bg-primary: #f4f2ee;
-  --bg-tertiary: #edebe6;
-  --text-primary: #1b1a17;
-  --text-secondary: #57544d;
+  /* The window's own plane: cool paper. Cards are white, wells are pressed
+     into it, and everything separates by a step of value plus a hairline. The
+     hue is deliberately neutral — a tool's grey, not a café's cream — so the
+     one amber signal colour stays the only warmth on the page. */
+  --bg-primary: #f5f6f7;
+  --bg-tertiary: #eceef0;
+  --text-primary: #1a1c1e;
+  --text-secondary: #545a61;
   /* Every figure a person reads sits on white, on the sunken wells or on the
-     paper itself. #6e6a62 clears all three at 12px (5.1 / 4.8 / 4.7 against
+     paper itself. #666c73 clears all three at 12px (5.3 / 4.6 / 4.9 against
      AA's 4.5). */
-  --text-muted: #6e6a62;
+  --text-muted: #666c73;
   /* The readable accent — burnt orange, the one signal colour in the window.
      #c2410c is 5.0:1 as text on white and takes white text on top of it, so
      anything with words in it clears AA both ways. */
@@ -46,15 +48,15 @@
   --warning: #9a5c12;
 
   --surface: #ffffff;
-  --surface-sunken: #eceae4;
+  --surface-sunken: #eceef0;
   --surface-raised: #ffffff;
-  --surface-hover: rgba(20, 18, 12, 0.05);
-  --hairline-strong: #d8d4cb;
+  --surface-hover: rgba(15, 18, 22, 0.05);
+  --hairline-strong: #d7dade;
   /* The soft line between rows inside a card — a quieter rule than the
      strong edge a card shows the room. */
   --hairline: rgba(0, 0, 0, 0.08);
   /* Text on top of the accent fill. */
-  --accent-ink: #fff6ef;
+  --accent-ink: #ffffff;
 
   /* The three roles a device can be in, painted on the rack. `primary` is the
      accent, because it is the same fact accent already marks; `mirror` is a
@@ -63,7 +65,7 @@
      the slate of hardware no route touches. */
   --type-primary: #c2410c;
   --type-mirror: #3e7ca6;
-  --type-idle: #8a867c;
+  --type-idle: #85898f;
   /* A program's input as a route target: green, so "sound flowing into another
      program" reads as its own kind of wire at a glance. */
   --type-feed: #3e7d46;
@@ -71,8 +73,8 @@
   /* Shadow exists only under things that float above the layout — toasts,
      menus, dialogs. The planes of the layout itself stay flat; their edges
      are hairlines. */
-  --shadow-pop: 0 12px 32px rgba(30, 22, 10, 0.16), 0 2px 8px rgba(30, 22, 10, 0.1);
-  --shadow-card: 0 1px 2px rgba(30, 22, 10, 0.08);
+  --shadow-pop: 0 12px 32px rgba(15, 18, 24, 0.16), 0 2px 8px rgba(15, 18, 24, 0.1);
+  --shadow-card: 0 1px 2px rgba(15, 18, 24, 0.08);
 
   /* RGB channel mirrors for the colours Tailwind combines with opacity
      modifiers (`bg-accent/15`, `hover:bg-error/10`, …). Tailwind can't apply
@@ -82,13 +84,13 @@
   --accent-rgb: 194 65 12;
   --error-rgb: 191 58 43;
   --warning-rgb: 154 92 18;
-  --bg-tertiary-rgb: 237 235 230;
-  --text-muted-rgb: 110 106 98;
-  --hairline-rgb: 216 212 203;
+  --bg-tertiary-rgb: 236 238 240;
+  --text-muted-rgb: 102 108 115;
+  --hairline-rgb: 215 218 222;
   --surface-rgb: 255 255 255;
   --type-primary-rgb: 194 65 12;
   --type-mirror-rgb: 62 124 166;
-  --type-idle-rgb: 138 134 124;
+  --type-idle-rgb: 133 137 143;
   --type-feed-rgb: 62 125 70;
 }
 
