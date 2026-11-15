@@ -312,11 +312,14 @@ export function ScrubReadout({
       <span className="min-w-[15px] flex-none text-left font-mono text-xs leading-none text-text-muted">
         {unit}
       </span>
-      {/* Hairline underline: the only hint that the number is live, and it
-          costs no width, so the annotation never moves. */}
+      {/* Dotted underline: the standing hint that the number is editable. It
+          used to appear only under the pointer, but a cue that exists only on
+          hover is invisible to every other hand; dots read as "a value you can
+          set" where a solid rule reads as a link, and at a fraction of the
+          muted ink it costs no width and never shouts. */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-transparent transition-colors group-hover/scrub:bg-accent/40 group-focus-visible/scrub:bg-accent/40"
+        className="pointer-events-none absolute inset-x-0 bottom-0 border-b border-dotted border-text-muted/40 transition-colors group-hover/scrub:border-accent/50 group-focus-visible/scrub:border-accent/50"
       />
     </span>
   );
