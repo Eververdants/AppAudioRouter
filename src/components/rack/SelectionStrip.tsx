@@ -46,10 +46,28 @@ export function SelectionStrip() {
   const routedCount = Object.keys(useRouterStore((s) => s.routedPids)).length;
 
   const session = sessions.find((s) => s.pid === selectedPids[0]);
+  // `''` only ever reaches the live sentence: the single-selection branch has
+  // already narrowed `session` before its own `name` is read.
+  const name = session?.display_name ?? session?.exe_name ?? '';
+  // The one sentence a screen reader hears when the selection changes: the
+  // strip's visible content swaps wholesale between branches, but this span
+  // (first child of the same root in every branch) is the node that persists
+  // across the swap, so its text change is what gets announced. The gain
+  // scrub lives outside it on purpose — a slider reports its own value, and
+  // a live region reading every step would be a second mouth on the strip.
+  const liveSentence =
+    selectedPids.length === 0
+      ? t('rack.pickProgram')
+      : selectedPids.length > 1 || session === undefined
+        ? t('rack.selectedMany', { n: selectedPids.length })
+        : (name ?? '');
 
   if (selectedPids.length === 0) {
     return (
       <div data-selection-strip className="groove-b flex h-12 flex-none items-center px-5">
+        <span className="sr-only" role="status">
+          {liveSentence}
+        </span>
         <div className="mx-auto flex w-full max-w-[960px] items-center gap-2.5 text-xs text-text-secondary">
           {/* The empty rack's one waymark: an arrow to where the answer comes
               from. It is a signpost, not a signal — nothing is happening yet —
@@ -85,6 +103,9 @@ export function SelectionStrip() {
   if (selectedPids.length > 1 || session === undefined) {
     return (
       <div data-selection-strip className="groove-b flex h-12 flex-none items-center px-5">
+        <span className="sr-only" role="status">
+          {liveSentence}
+        </span>
         <div className="mx-auto flex w-full max-w-[960px] items-center gap-3 text-xs text-text-secondary">
           <span className="min-w-0 truncate">
             {t('rack.selectedMany', { n: selectedPids.length })}
@@ -123,7 +144,6 @@ export function SelectionStrip() {
       </div>
     );
   }
-  const name = session.display_name ?? session.exe_name;
   const exe = session.exe_name;
   const playing = soundingExes[exe.toLowerCase()] === true;
   // 100 is the audio as the program produced it — the middle of this range, not
@@ -133,6 +153,9 @@ export function SelectionStrip() {
   const gain = sourceVolumes[exe] ?? PRIMARY_VOLUME_MAX;
   return (
     <div data-selection-strip className="groove-b flex h-12 flex-none items-center px-5">
+      <span className="sr-only" role="status">
+        {liveSentence}
+      </span>
       <div className="mx-auto flex w-full max-w-[960px] items-center gap-3">
         <ProcessIcon exeName={exe} name={name} size={20} />
         <span className="min-w-0 truncate text-sm font-medium text-text-primary">{name}</span>

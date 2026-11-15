@@ -465,6 +465,11 @@ const RailRow = memo(function RailRow({
               selectProcess(session.pid);
             }
           }}
+          // The selection pane is aria-hidden decoration, so this button is
+          // where the state enters the tree: `aria-current` is what makes
+          // "the stage switched to this programme" a thing a screen reader
+          // can hear instead of something only the eye saw slide.
+          aria-current={isSubject ? 'true' : undefined}
           className="pressable flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {/* The executable's own icon, in a slot that is its size
@@ -479,82 +484,85 @@ const RailRow = memo(function RailRow({
               that tells two windows of the same program apart, so it stays. */}
             <span
               title={`${session.exe_name} · ${t('rail.pid', { pid: session.pid })}${direct !== null ? ` → ${direct}` : ''}`}
-              className="block truncate text-xs text-text-muted"
+              className="flex min-w-0 items-center text-xs text-text-muted"
             >
-              {targets.length > 0 ? (
-                <>
-                  {/* The names, not a count: "out ×1" is bookkeeping, "TV" is
-                      the answer to where this programme plays. The route's own
-                      order is kept — the main output leads — and two names are
-                      the line's budget; further ones fold into a +n. When not
-                      one of them can be named, the count stands in. */}
-                  {namedTargets.length > 0 ? (
-                    <>
-                      {/* Device names are sentences, not identifiers — the
-                          mono is reserved for the exe and the PID. */}
-                      {namedTargets.slice(0, 2).map((device, index) => (
-                        <Fragment key={`${index}-${device}`}>
-                          {index > 0 && (
+              {/* The line is a flex row, not one truncating string: the PID is
+                  the one thing that tells two windows of the same program
+                  apart, so it never pays for the device names' width — it sits
+                  outside the truncating span, and the names clip first. */}
+              <span className="min-w-0 truncate">
+                {targets.length > 0 ? (
+                  <>
+                    {/* The names, not a count: "out ×1" is bookkeeping, "TV" is
+                        the answer to where this programme plays. The route's own
+                        order is kept — the main output leads — and two names are
+                        the line's budget; further ones fold into a +n. When not
+                        one of them can be named, the count stands in. */}
+                    {namedTargets.length > 0 ? (
+                      <>
+                        {/* Device names are sentences, not identifiers — the
+                            mono is reserved for the exe and the PID. */}
+                        {namedTargets.slice(0, 2).map((device, index) => (
+                          <Fragment key={`${index}-${device}`}>
+                            {index > 0 && (
+                              <span aria-hidden="true" className="opacity-50">
+                                {' · '}
+                              </span>
+                            )}
+                            {device}
+                          </Fragment>
+                        ))}
+                        {namedTargets.length > 2 && (
+                          <>
                             <span aria-hidden="true" className="opacity-50">
                               {' · '}
                             </span>
-                          )}
-                          {device}
-                        </Fragment>
-                      ))}
-                      {namedTargets.length > 2 && (
-                        <>
-                          <span aria-hidden="true" className="opacity-50">
-                            {' · '}
-                          </span>
-                          {`+${namedTargets.length - 2}`}
-                        </>
-                      )}
-                    </>
-                  ) : (
-                    t('rail.outputsCount', { n: targets.length })
-                  )}
-                  {feedCount > 0 && (
-                    <>
-                      <span aria-hidden="true" className="opacity-50">
-                        {' · '}
-                      </span>
-                      {t('rail.feedsCount', { n: feedCount })}
-                    </>
-                  )}
-                  <span aria-hidden="true" className="opacity-50">
-                    {' · '}
-                  </span>
-                  <span className="font-mono tabular-nums">
-                    {t('rail.pid', { pid: session.pid })}
-                  </span>
-                </>
-              ) : (
-                <>
-                  {/* An unrouted programme heard somewhere other than the
-                      default says where — the row's one surprising fact, and
-                      the one the volume mixer would agree with. */}
-                  {direct !== null && (
-                    <>
-                      {direct}
-                      <span aria-hidden="true" className="opacity-50">
-                        {' · '}
-                      </span>
-                    </>
-                  )}
-                  {exeDiffers && (
-                    <>
-                      <span className="font-mono tabular-nums">{session.exe_name}</span>
-                      <span aria-hidden="true" className="opacity-50">
-                        {' · '}
-                      </span>
-                    </>
-                  )}
-                  <span className="font-mono tabular-nums">
-                    {t('rail.pid', { pid: session.pid })}
-                  </span>
-                </>
-              )}
+                            {`+${namedTargets.length - 2}`}
+                          </>
+                        )}
+                      </>
+                    ) : (
+                      t('rail.outputsCount', { n: targets.length })
+                    )}
+                    {feedCount > 0 && (
+                      <>
+                        <span aria-hidden="true" className="opacity-50">
+                          {' · '}
+                        </span>
+                        {t('rail.feedsCount', { n: feedCount })}
+                      </>
+                    )}
+                    <span aria-hidden="true" className="opacity-50">
+                      {' · '}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    {/* An unrouted programme heard somewhere other than the
+                        default says where — the row's one surprising fact, and
+                        the one the volume mixer would agree with. */}
+                    {direct !== null && (
+                      <>
+                        {direct}
+                        <span aria-hidden="true" className="opacity-50">
+                          {' · '}
+                        </span>
+                      </>
+                    )}
+                    {exeDiffers && (
+                      <>
+                        <span className="font-mono tabular-nums">{session.exe_name}</span>
+                        <span aria-hidden="true" className="opacity-50">
+                          {' · '}
+                        </span>
+                      </>
+                    )}
+                  </>
+                )}
+              </span>
+              <span className="flex-none font-mono tabular-nums">
+                {t('rail.pid', { pid: session.pid })}
+              </span>
             </span>
           </span>
         </button>
