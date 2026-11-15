@@ -448,37 +448,42 @@ function WelcomeStep() {
   );
 }
 
-/** A still sketch of the rack's shape — two device cards with a plugged
- * programme on each, and one feed beneath. It teaches the reading order,
- * nothing more: it draws no live route and carries no state, which is what
- * keeps the rack the only place a route is ever drawn. */
+/** A still sketch of the rack's shape — a programme card with its two device
+ * rows, an idle device's tray chip waiting beneath, and one feed beside. It
+ * teaches the reading order, nothing more: it draws no live route and carries
+ * no state, which is what keeps the rack the only place a route is ever
+ * drawn. */
 function BoardSketch() {
   const { t } = useTranslation();
   return (
     <div className="mt-6 flex w-[420px] flex-col gap-2" aria-hidden="true">
-      <div className="flex gap-2">
-        <div className="plate flex-1 rounded-card px-3 py-2">
-          <span className="engrave">{t('wizard.sketchDevice')}</span>
-          <div className="mt-1.5 flex items-center gap-1.5">
-            <span className="jack jack-lit">
-              <span className="h-1 w-1 rounded-full bg-accent" />
-            </span>
-            <span className="text-xs text-text-primary">{t('wizard.sketchProgram')}</span>
-          </div>
+      <div className="plate rounded-card px-3 py-2">
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs font-medium text-text-primary">{t('wizard.sketchProgram')}</span>
         </div>
-        <div className="plate flex-1 rounded-card px-3 py-2">
-          <span className="engrave">{t('wizard.sketchDevice')}</span>
-          <div className="mt-1.5 flex items-center gap-1.5">
-            <span className="jack">
-              <span className="h-1 w-1 rounded-full bg-text-muted/40" />
-            </span>
-            <span className="text-xs text-text-primary">{t('wizard.sketchProgram')}</span>
-            <span className="ml-auto font-mono text-micro tabular-nums text-text-muted">180ms</span>
-          </div>
+        <div className="mt-1.5 flex items-center gap-1.5">
+          <span className="jack jack-lit">
+            <span className="h-1 w-1 rounded-full bg-accent" />
+          </span>
+          <span className="text-xs text-text-primary">{t('wizard.sketchDevice')}</span>
+          <span className="ml-auto rounded-full border border-[rgb(var(--accent-rgb)/0.35)] bg-[rgb(var(--accent-rgb)/0.08)] px-1.5 py-px font-mono text-micro uppercase tracking-[0.14em] text-accent">
+            {t('rack.mainBadge')}
+          </span>
+        </div>
+        <div className="mt-1.5 flex items-center gap-1.5">
+          <span className="jack">
+            <span className="h-1 w-1 rounded-full bg-text-muted/40" />
+          </span>
+          <span className="text-xs text-text-primary">{t('wizard.sketchDevice')}</span>
+          <span className="ml-auto font-mono text-micro tabular-nums text-text-muted">180ms</span>
         </div>
       </div>
+      <div className="plate flex h-9 w-[220px] items-center gap-2 rounded-full pl-3 pr-1.5">
+        <span className="text-xs text-text-secondary">{t('wizard.sketchDevice')}</span>
+        <span className="jack ml-auto text-xs leading-none text-text-muted">+</span>
+      </div>
       <div className="plate rounded-card px-3 py-2">
-        <span className="engrave">{t('wizard.sketchFeed')}</span>
+        <span className="text-xs font-medium text-text-muted">{t('wizard.sketchFeed')}</span>
         <div className="mt-1.5 flex items-center gap-1.5">
           <span className="led led-feed" />
           <span className="text-xs text-type-feed">{t('wizard.sketchProgram')}</span>

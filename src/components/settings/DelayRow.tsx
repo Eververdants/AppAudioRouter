@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DelayStepper } from '@/components/ui/DelayStepper';
+import { DeviceGlyph } from '@/lib/deviceIcon';
 import { useRouterStore } from '@/stores/routerStore';
 
 /** A device row: name + the shared −/value/+ delay stepper. This edits the
@@ -21,10 +22,13 @@ export function DelayRow({ deviceId, name }: { deviceId: string; name: string })
     [routeDelays, deviceId],
   );
   return (
-    <div className="flex items-center gap-3 border-b border-line py-2.5 last:border-b-0">
+    <div className="groove-b flex items-center gap-3 py-2.5 last:border-b-0">
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-xs text-text-secondary" title={name}>
-          {name}
+        <span className="flex items-center gap-2">
+          <DeviceGlyph name={name} className="text-text-muted" />
+          <span className="block truncate text-sm text-text-secondary" title={name}>
+            {name}
+          </span>
         </span>
         {overrideCount > 0 && (
           <span className="mt-0.5 block font-mono text-micro text-text-muted">
