@@ -113,6 +113,7 @@
     "colShare": "Volume",
     "colShareHint": "The main row turns the programme's Windows session volume; a copy's row turns its share against the main one.",
     "otherOutputs": "Other outputs",
+    "otherOutputsSelected": "Reachable outputs",
     "mainBadge": "Main",
     "plugOne": "Plug in {{process}}",
     "plugMany": "Plug in {{n}} programmes",
@@ -122,12 +123,14 @@
     "feedHint": "The target's input is replaced outright (not mixed into); several feeds add up at the target. A feed is an additional path — the source keeps playing on its own devices.",
     "feedNoMatch": "No matching apps",
     "feedEmpty": "No running apps to feed",
+    "feedNoCarrierNotice": "Feeds stay recorded but silent until a loopback endpoint pair is picked in Settings.",
+    "feedNoCarrierAction": "Open Settings",
     "feedPlugTitle": "The selected programmes' audio feeds {{process}}'s input",
     "feedCutAria": "Stop feeding {{process}} from {{source}}",
     "feedState": {
       "live": "Feeding",
       "suspended": "Broken",
-      "no-carrier": "No carrier"
+      "no-carrier": "Not connected"
     },
     "loopbackNotice": "This Windows cannot carry multi-device output or feeds (process loopback needs Windows 11, build 20348+); single-device routing is unaffected",
     "routingNotice": "This Windows is too old to route programs (the per-app channel needs Windows 10 1809, build 17763+)"
@@ -289,6 +292,8 @@
     "stoppedOne": "{{process}} is back on the system default",
     "feeded": "{{source}} now feeds {{target}}",
     "feededMany": "{{n}} programmes now feed {{target}}",
+    "feededNoCarrier": "{{source}} → {{target}} noted, but nothing is connected yet — pick a loopback endpoint pair in Settings.",
+    "feededManyNoCarrier": "{{n}} rules noted for {{target}}, but nothing is connected yet — pick a loopback endpoint pair in Settings.",
     "undo": "Undo",
     "dismiss": "Dismiss",
     "openLog": "See the record",

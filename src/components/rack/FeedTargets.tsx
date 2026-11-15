@@ -39,6 +39,7 @@ export function FeedTargets() {
   const applying = useRouterStore((s) => s.applying);
   const addFeedsToTarget = useRouterStore((s) => s.addFeedsToTarget);
   const removeFeed = useRouterStore((s) => s.removeFeed);
+  const setView = useRouterStore((s) => s.setView);
 
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
@@ -114,6 +115,26 @@ export function FeedTargets() {
           <span className="text-xs font-medium text-text-muted">{t('rack.feedTitle')}</span>
         </div>
 
+        {/* The carrier, named where the wire would land: a rule recorded with
+            nothing to carry it keeps its row lit "未接通" below, but the one
+            thing that would change that lives in Settings — so the card says
+            so and carries the jump, instead of leaving the reason on a lamp. */}
+        {(feedCarrier.render === null || feedCarrier.capture === null) && (
+          <div className="groove-b flex items-center gap-2 px-3 py-2">
+            <i aria-hidden="true" className="led led-warn flex-none" />
+            <span className="min-w-0 flex-1 text-xs leading-snug text-text-secondary">
+              {t('rack.feedNoCarrierNotice')}
+            </span>
+            <button
+              type="button"
+              onClick={() => setView('settings')}
+              className="pressable flex-none rounded-seg px-1.5 py-0.5 text-xs font-semibold text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
+            >
+              {t('rack.feedNoCarrierAction')}
+            </button>
+          </div>
+        )}
+
         <div className="px-3 pt-3">
           <input
             type="text"
@@ -170,9 +191,34 @@ export function FeedTargets() {
                     onClick={() => sendTo(session.pid)}
                     aria-label={t('rack.feedPlugTitle', { process: name })}
                     title={t('rack.feedPlugTitle', { process: name })}
-                    className="hit jack pressable text-sm text-text-muted outline-none hover:border-type-feed/70 hover:text-type-feed focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-40 disabled:hover:border-[rgb(var(--text-muted-rgb)/0.35)] disabled:hover:text-text-muted"
+                    className={`hit jack pressable text-sm outline-none hover:border-type-feed/70 hover:text-type-feed focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-40 disabled:hover:border-[rgb(var(--text-muted-rgb)/0.35)] disabled:hover:text-text-muted ${
+                      selectedPids.length > 0 && !applying
+                        ? // A selection standing: this is the socket every picked
+                          // programme is waiting on, so it pre-lights in the feed
+                          // wire's own green — the same courtesy the tray's plug
+                          // sockets get from the accent.
+                          'border-type-feed/50 text-type-feed'
+                        : 'text-text-muted'
+                    }`}
                   >
-                    +
+                    {/* The plug verbs share the socket shape but not the glyph:
+                        this one points *into* a programme — it is the only verb
+                        aimed at an input — where the device sockets say "+". */}
+                    <svg
+                      width="11"
+                      height="11"
+                      viewBox="0 0 12 12"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M1.5 6h7" />
+                      <path d="m5.5 3 3 3-3 3" />
+                      <path d="M10.5 2v8" />
+                    </svg>
                   </button>
                 </div>
                 {wires.length > 0 && (

@@ -84,10 +84,12 @@ test('a feed with no carrier configured is recorded and says why it is silent', 
 
   // Recorded: the rule is in the memory and on the rack. Honest: the wire says
   // the rule has nothing to carry it yet, rather than showing one that moves
-  // no sound.
+  // no sound — and the card names the way out instead of leaving the reason
+  // on a lamp.
   expect(await callsFor(page, 'set_feed_target')).toHaveLength(1);
   const wire = feedTargetRow(page, 'game.exe').locator('[data-feed-wire="music.exe"]');
-  await expect(wire).toContainText('No carrier');
+  await expect(wire).toContainText('Not connected');
+  await expect(page.getByText('Open Settings')).toBeVisible();
 });
 
 test('the wire a sibling process shows is its programme’s own, and its cut lands from there', async ({

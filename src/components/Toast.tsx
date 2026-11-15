@@ -38,6 +38,12 @@ export function Toast() {
   const dismissError = useRouterStore((s) => s.dismissError);
   const setView = useRouterStore((s) => s.setView);
   const openDiagnostics = useRouterStore((s) => s.openDiagnostics);
+  // A feed lands as a *rule* even when nothing can carry it yet; whether the
+  // carrier stands decides which sentence the offer's card says. Reading the
+  // carrier here, at render time, keeps the store's snapshot shape untouched —
+  // and a carrier configured mid-window flips the sentence to the truth.
+  const feedCarrier = useRouterStore((s) => s.feedCarrier);
+  const carrierMissing = feedCarrier.render === null || feedCarrier.capture === null;
   // Held while the pointer or the keyboard is on *that* card, so a user reaching
   // for the button does not have it taken away mid-reach. Which card is held,
   // not whether one is: two cards can stand at once, and freezing both
@@ -257,17 +263,31 @@ export function Toast() {
                   or back to the default — not just that something moved:
                   "routed music.exe" answers nothing for someone who did not
                   mean to route anything. The undo puts the previous state back
-                  in every case; only the sentence differs. */}
+                  in every case; only the sentence differs. A feed with no
+                  carrier gets its own sentence: the success wording over a
+                  wire that cannot move sound is the one lie this product's own
+                  promise forbids — the rule stands, and the sentence says so
+                  and names the way out. */}
               {snapshot.offer === 'feed'
                 ? snapshot.feed !== undefined && snapshot.feed.sources.length === 1
-                  ? t('toast.feeded', {
-                      source: snapshot.feed.sources[0]?.exe ?? '',
-                      target: snapshot.feed.targetExe,
-                    })
-                  : t('toast.feededMany', {
-                      n: snapshot.feed?.sources.length ?? 0,
-                      target: snapshot.feed?.targetExe ?? '',
-                    })
+                  ? carrierMissing
+                    ? t('toast.feededNoCarrier', {
+                        source: snapshot.feed.sources[0]?.exe ?? '',
+                        target: snapshot.feed.targetExe,
+                      })
+                    : t('toast.feeded', {
+                        source: snapshot.feed.sources[0]?.exe ?? '',
+                        target: snapshot.feed.targetExe,
+                      })
+                  : carrierMissing
+                    ? t('toast.feededManyNoCarrier', {
+                        n: snapshot.feed?.sources.length ?? 0,
+                        target: snapshot.feed?.targetExe ?? '',
+                      })
+                    : t('toast.feededMany', {
+                        n: snapshot.feed?.sources.length ?? 0,
+                        target: snapshot.feed?.targetExe ?? '',
+                      })
                 : snapshot.offer === 'unplug'
                   ? t('toast.unplugged', {
                       process: only?.exeName ?? '',
