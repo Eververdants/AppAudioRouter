@@ -25,6 +25,7 @@ export function Ring({
   size = 16,
   live = false,
   className = '',
+  title,
 }: {
   /** What the thing wearing it is doing: played by the system, a copy of it,
    *  or nothing at all. */
@@ -34,9 +35,20 @@ export function Ring({
   /** Sound is coming out of this one right now. */
   live?: boolean;
   className?: string;
+  /** Pointer-only hint. The ring is aria-hidden — the row it sits in carries
+   *  the accessible name — so this exists for the eye that cannot yet tell a
+   *  status lamp from a radio dial. */
+  title?: string;
 }) {
   const classes = ['con-ring', TONE_CLASS[tone], live ? 'con-ring-live' : '', className]
     .filter(Boolean)
     .join(' ');
-  return <span aria-hidden="true" className={classes} style={{ width: size, height: size }} />;
+  return (
+    <span
+      aria-hidden="true"
+      title={title}
+      className={classes}
+      style={{ width: size, height: size }}
+    />
+  );
 }

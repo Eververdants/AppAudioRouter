@@ -1,4 +1,4 @@
-import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { Fragment, memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import type { AudioSession } from '@/lib/types';
@@ -39,7 +39,6 @@ export function ProgramRail() {
   // program.
   const ownerByPid = useMemo(() => programOwners(sessions, routedPids), [sessions, routedPids]);
   const defaultDeviceId = useRouterStore((s) => s.defaultDeviceId);
-  const stopAllRoutes = useRouterStore((s) => s.stopAllRoutes);
   const refreshSessions = useRouterStore((s) => s.refreshSessions);
   const refreshing = useRouterStore((s) => s.sessionsRefreshing);
 
@@ -48,7 +47,6 @@ export function ProgramRail() {
   // background window owes nobody a repaint.
   const liveness = useLiveness();
 
-  const routedCount = Object.keys(routedPids).length;
   const sessionsError = useRouterStore((s) => s.sessionsError);
   const [query, setQuery] = useState('');
 
@@ -125,47 +123,11 @@ export function ProgramRail() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <div className="flex h-11 flex-none items-center justify-between gap-1 px-3">
-        <h2 className="engrave min-w-0 truncate">{t('rail.title')}</h2>
+      {/* The strip on the rack's side is 48px; the two first hairlines of the
+          columns line up because this header answers with the same height. */}
+      <div className="flex h-12 flex-none items-center justify-between gap-1 px-3">
+        <h2 className="min-w-0 truncate text-xs font-medium text-text-muted">{t('rail.title')}</h2>
         <div className="flex flex-none items-center gap-0.5">
-          <AnimatePresence initial={false}>
-            {routedCount > 0 && (
-              <motion.span
-                key="stop-all"
-                initial={{ opacity: 0, scale: 0.7 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.7 }}
-                transition={SPRING_TAP}
-                transformTemplate={MAIN_THREAD_TRANSFORM}
-                className="flex"
-              >
-                {/* Stops every routed programme at once, so it asks first: one
-                    click here otherwise takes the audio of programmes the user
-                    was not even looking at. */}
-                <ConfirmButton
-                  variant="icon"
-                  label={t('rail.stopAll')}
-                  confirmLabel={t('rail.stopAllConfirm')}
-                  onConfirm={() => void stopAllRoutes()}
-                  icon={
-                    <svg
-                      width="13"
-                      height="13"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      aria-hidden="true"
-                    >
-                      <circle cx="12" cy="12" r="9" />
-                      <rect x="9" y="9" width="6" height="6" rx="1" />
-                    </svg>
-                  }
-                />
-              </motion.span>
-            )}
-          </AnimatePresence>
           <motion.button
             // Called through a lambda on purpose: `refreshSessions` takes an
             // optional "this came from a notification" flag, and the click event
@@ -352,6 +314,9 @@ export function ProgramRail() {
                 key={session.pid}
                 session={session}
                 targets={routesByPid[session.pid] ?? NO_TARGETS}
+                targetNames={(routesByPid[session.pid] ?? NO_TARGETS).map(
+                  (id) => nameById.get(id) ?? null,
+                )}
                 direct={heardAway(session.pid)}
                 feedCount={feedCount}
                 isSelected={isSelected}
@@ -385,6 +350,7 @@ const NO_TARGETS: string[] = [];
 const RailRow = memo(function RailRow({
   session,
   targets,
+  targetNames,
   direct,
   feedCount,
   isSelected,
@@ -394,6 +360,9 @@ const RailRow = memo(function RailRow({
 }: {
   session: AudioSession;
   targets: string[];
+  /** The targets' display names, in the route's own order (the main output
+   *  leads); null where a device has left the list. */
+  targetNames: Array<string | null>;
   /** Where an unrouted programme really plays, when it is not the default. */
   direct: string | null;
   /** How many inputs this program's audio feeds, read through its owner. */
@@ -429,6 +398,10 @@ const RailRow = memo(function RailRow({
     session.display_name !== null &&
     session.display_name.toLowerCase() !== session.exe_name.toLowerCase() &&
     session.display_name.toLowerCase() !== exeStem.toLowerCase();
+  // The names the second line can honestly print: a device that has left the
+  // list contributes nothing rather than a GUID — and when none of them can be
+  // named, the count stands in below.
+  const namedTargets = targetNames.filter((entry): entry is string => entry !== null);
 
   return (
     <motion.div
@@ -450,7 +423,7 @@ const RailRow = memo(function RailRow({
         // slide buried under the moving pane, which reads as the
         // icon flickering. Under them the pane slips beneath instead.
         isSubject ? 'z-0' : 'z-10'
-      } flex min-h-[56px] items-center rounded-ctl px-2.5 transition-colors ${
+      } flex min-h-[52px] items-center rounded-ctl px-2.5 transition-colors ${
         isSelected ? '' : 'hover:bg-surface-hover'
       }`}
     >
@@ -475,18 +448,11 @@ const RailRow = memo(function RailRow({
       ) : joined ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-ctl bg-accent/[0.07]"
+          className="pointer-events-none absolute inset-0 rounded-ctl bg-accent/[0.14]"
         />
       ) : null}
 
       <div className="relative flex min-w-0 flex-1 items-center gap-2">
-        <Ring
-          size={14}
-          tone={targets.length > 0 ? 'main' : 'idle'}
-          live={sounding}
-          className="transition-transform group-hover/row:scale-110"
-        />
-
         <button
           type="button"
           onClick={(event) => {
@@ -513,11 +479,41 @@ const RailRow = memo(function RailRow({
               that tells two windows of the same program apart, so it stays. */}
             <span
               title={`${session.exe_name} · ${t('rail.pid', { pid: session.pid })}${direct !== null ? ` → ${direct}` : ''}`}
-              className="block truncate font-mono text-xs tabular-nums text-text-muted"
+              className="block truncate text-xs text-text-muted"
             >
               {targets.length > 0 ? (
                 <>
-                  {t('rail.outputsCount', { n: targets.length })}
+                  {/* The names, not a count: "out ×1" is bookkeeping, "TV" is
+                      the answer to where this programme plays. The route's own
+                      order is kept — the main output leads — and two names are
+                      the line's budget; further ones fold into a +n. When not
+                      one of them can be named, the count stands in. */}
+                  {namedTargets.length > 0 ? (
+                    <>
+                      {/* Device names are sentences, not identifiers — the
+                          mono is reserved for the exe and the PID. */}
+                      {namedTargets.slice(0, 2).map((device, index) => (
+                        <Fragment key={`${index}-${device}`}>
+                          {index > 0 && (
+                            <span aria-hidden="true" className="opacity-50">
+                              {' · '}
+                            </span>
+                          )}
+                          {device}
+                        </Fragment>
+                      ))}
+                      {namedTargets.length > 2 && (
+                        <>
+                          <span aria-hidden="true" className="opacity-50">
+                            {' · '}
+                          </span>
+                          {`+${namedTargets.length - 2}`}
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    t('rail.outputsCount', { n: targets.length })
+                  )}
                   {feedCount > 0 && (
                     <>
                       <span aria-hidden="true" className="opacity-50">
@@ -529,7 +525,9 @@ const RailRow = memo(function RailRow({
                   <span aria-hidden="true" className="opacity-50">
                     {' · '}
                   </span>
-                  {t('rail.pid', { pid: session.pid })}
+                  <span className="font-mono tabular-nums">
+                    {t('rail.pid', { pid: session.pid })}
+                  </span>
                 </>
               ) : (
                 <>
@@ -538,7 +536,7 @@ const RailRow = memo(function RailRow({
                       the one the volume mixer would agree with. */}
                   {direct !== null && (
                     <>
-                      <span className="font-sans">{direct}</span>
+                      {direct}
                       <span aria-hidden="true" className="opacity-50">
                         {' · '}
                       </span>
@@ -546,13 +544,15 @@ const RailRow = memo(function RailRow({
                   )}
                   {exeDiffers && (
                     <>
-                      {session.exe_name}
+                      <span className="font-mono tabular-nums">{session.exe_name}</span>
                       <span aria-hidden="true" className="opacity-50">
                         {' · '}
                       </span>
                     </>
                   )}
-                  {t('rail.pid', { pid: session.pid })}
+                  <span className="font-mono tabular-nums">
+                    {t('rail.pid', { pid: session.pid })}
+                  </span>
                 </>
               )}
             </span>
@@ -562,7 +562,11 @@ const RailRow = memo(function RailRow({
         {/* Include this one in the selection the rack's plug buttons act on.
           Replacing Ctrl+click with a control someone can see is the whole
           point: a batch of five programmes is not something a user should
-          discover they made. */}
+          discover they made. It leads the row visually (`order-first`) the
+          way a list checkbox does everywhere else, at full ink — a control
+          this load-bearing does not wait for a hover to exist. The DOM order
+          still puts the name button first: the row is addressed by opening
+          the programme, and the checkbox is the batch's addendum. */}
         <button
           type="button"
           role="checkbox"
@@ -571,24 +575,43 @@ const RailRow = memo(function RailRow({
           title={t('rail.selectHint')}
           aria-label={t('rail.selectHint')}
           onClick={() => toggleProcessSelection(session.pid)}
-          className={`hit pressable flex h-5 w-5 flex-none items-center justify-center rounded-seg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          className={`hit pressable order-first flex h-5 w-5 flex-none items-center justify-center rounded-seg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
             isSelected
               ? 'border border-accent bg-accent text-accent-ink'
-              : 'well text-text-muted opacity-30 hover:text-accent hover:opacity-100 focus-visible:opacity-100 group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:opacity-100'
+              : 'well text-text-muted hover:text-accent'
           }`}
         >
-          <svg
-            width="9"
-            height="9"
-            viewBox="0 0 10 10"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            aria-hidden="true"
-          >
-            <polyline points="1.5 5.5 4 8 8.5 2.5" />
-          </svg>
+          {/* The tick only exists on a checked box: drawn grey in the rest
+              state it would read as "already picked" — an empty box is the
+              standard rest shape, and the hover's accent already says the
+              box is live. */}
+          {isSelected && (
+            <svg
+              width="9"
+              height="9"
+              viewBox="0 0 10 10"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              aria-hidden="true"
+            >
+              <polyline points="1.5 5.5 4 8 8.5 2.5" />
+            </svg>
+          )}
         </button>
+
+        {/* The lamp, at the row's far end where status columns live: it
+            reports this programme is making sound, and its tone says whether
+            that sound has a route. Leading with it used to make every row
+            read as a radio selector — a lamp belongs beside the ✕, not
+            beside the name. */}
+        <Ring
+          size={14}
+          tone={targets.length > 0 ? 'main' : 'idle'}
+          live={sounding}
+          title={sounding ? t('rail.ringSounding') : t('rail.ringSilent')}
+          className="transition-transform group-hover/row:scale-110"
+        />
 
         {targets.length > 0 && (
           <span
