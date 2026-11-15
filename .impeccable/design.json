@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-15",
+  "title": "Design System: App Audio Router",
+  "extensions": {
+    "colorMeta": {
+      "signal-amber": { "role": "primary", "displayName": "Signal Amber", "canonical": "#ff8a3d", "tonalRamp": ["#3a1a08", "#6e3010", "#a34a17", "#c95f1f", "#e97a33", "#ff8a3d", "#ffa05e", "#ffbd8f"] },
+      "signal-ember": { "role": "primary", "displayName": "Signal Ember", "canonical": "#c2410c", "tonalRamp": ["#4a1505", "#7a2610", "#9a3412", "#c2410c", "#d95b28", "#e8793f", "#f39a63", "#f8bd94"] },
+      "steel-blue": { "role": "secondary", "displayName": "Steel Blue", "canonical": "#6fb3d8", "tonalRamp": ["#12242f", "#1c3a4b", "#2a5670", "#3e7ca6", "#5595bd", "#6fb3d8", "#93c8e6", "#bcdff0"] },
+      "steel-blue-deep": { "role": "secondary", "displayName": "Steel Blue (day)", "canonical": "#3e7ca6" },
+      "feed-green": { "role": "secondary", "displayName": "Feed Green", "canonical": "#8cc98f", "tonalRamp": ["#0f2413", "#1d4223", "#2d5c31", "#3e7d46", "#5d9b64", "#8cc98f", "#b1dfb3", "#d5efd6"] },
+      "feed-green-deep": { "role": "secondary", "displayName": "Feed Green (day)", "canonical": "#3e7d46" },
+      "idle-slate": { "role": "secondary", "displayName": "Idle Slate", "canonical": "#5a5f66" },
+      "idle-slate-day": { "role": "secondary", "displayName": "Idle Slate (day)", "canonical": "#85898f" },
+      "alarm-red": { "role": "tertiary", "displayName": "Alarm Red", "canonical": "#ee6a55", "tonalRamp": ["#38100b", "#5e1c13", "#8f2a1e", "#bf3a2b", "#dd5040", "#ee6a55", "#f6907f", "#fbbcab"] },
+      "alarm-red-deep": { "role": "tertiary", "displayName": "Alarm Red (day)", "canonical": "#bf3a2b" },
+      "caution-amber": { "role": "tertiary", "displayName": "Caution Amber", "canonical": "#ffb168" },
+      "caution-amber-deep": { "role": "tertiary", "displayName": "Caution Amber (day)", "canonical": "#9a5c12" },
+      "ink-ground": { "role": "neutral", "displayName": "Ink Ground", "canonical": "#101114", "tonalRamp": ["#0c0d10", "#101114", "#181a20", "#1f2228", "#24262e", "#343a44", "#565b64", "#82878f"] },
+      "ink-shelf": { "role": "neutral", "displayName": "Ink Shelf", "canonical": "#15161a" },
+      "ink-card": { "role": "neutral", "displayName": "Ink Card", "canonical": "#181a20" },
+      "ink-raised": { "role": "neutral", "displayName": "Ink Raised", "canonical": "#1f2228" },
+      "ink-recess": { "role": "neutral", "displayName": "Ink Recess", "canonical": "#0c0d10" },
+      "ink-text": { "role": "neutral", "displayName": "Ink Text", "canonical": "#f0f1f4" },
+      "ink-text-secondary": { "role": "neutral", "displayName": "Ink Text Secondary", "canonical": "#a6abb4" },
+      "ink-text-muted": { "role": "neutral", "displayName": "Ink Text Muted", "canonical": "#82878f" },
+      "hairline-ink": { "role": "neutral", "displayName": "Hairline (ink)", "canonical": "#343a44" },
+      "paper-ground": { "role": "neutral", "displayName": "Cool Paper", "canonical": "#f5f6f7", "tonalRamp": ["#c4c8cd", "#d0d4d8", "#d7dade", "#e0e3e6", "#eceef0", "#f0f2f4", "#f5f6f7", "#ffffff"] },
+      "paper-shelf": { "role": "neutral", "displayName": "Paper Shelf", "canonical": "#eceef0" },
+      "white-card": { "role": "neutral", "displayName": "White Card", "canonical": "#ffffff" },
+      "paper-text": { "role": "neutral", "displayName": "Paper Text", "canonical": "#1a1c1e" },
+      "paper-text-secondary": { "role": "neutral", "displayName": "Paper Text Secondary", "canonical": "#545a61" },
+      "paper-text-muted": { "role": "neutral", "displayName": "Paper Text Muted", "canonical": "#666c73" },
+      "hairline-day": { "role": "neutral", "displayName": "Hairline (day)", "canonical": "#d7dade" }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "页与分区的 h1、对话框标题——全应用唯一一档标题。" },
+      "title": { "displayName": "Title", "purpose": "卡头程序名、行标题、设置行标题。" },
+      "body": { "displayName": "Body", "purpose": "正文、消息、状态词。" },
+      "label": { "displayName": "Label", "purpose": "meta 行、组头(medium)、列头——人的话,句子式大小写。" },
+      "micro": { "displayName": "Micro / 机印", "purpose": "mono 全大写宽字距,只服务记号:步骤号、MAIN 徽章、版本、PID、时间戳。经 .engrave 使用。" }
+    },
+    "shadows": [
+      { "name": "pop-light", "value": "0 12px 32px rgba(15,18,24,0.16), 0 2px 8px rgba(15,18,24,0.1)", "purpose": "浮层全高程(亮色):Toast、菜单、Tooltip、对话框。" },
+      { "name": "pop-dark", "value": "0 12px 32px rgba(0,0,0,0.5), 0 2px 8px rgba(0,0,0,0.4)", "purpose": "浮层全高程(暗色)。" },
+      { "name": "card-light", "value": "0 1px 2px rgba(15,18,24,0.08)", "purpose": "1px 微影(亮色):选中条、选中 pane 的临时抬起。" },
+      { "name": "card-dark", "value": "0 1px 2px rgba(0,0,0,0.35)", "purpose": "1px 微影(暗色)。" },
+      { "name": "led-halo", "value": "0 0 6px <语义色>/0.5", "purpose": "亮灯的信号辉光——界面允许自己的唯一 glow。" }
+    ],
+    "motion": [
+      { "name": "spring-tap", "value": "spring(stiffness 500, damping 30)", "purpose": "微交互:按压、hover、徽章弹入。" },
+      { "name": "spring-glide", "value": "spring(stiffness 380, damping 34)", "purpose": "有位移的行程:选中 pane、视图切换、浮层到场。" },
+      { "name": "spring-route", "value": "spring(stiffness 300, damping 20)", "purpose": "路由动作本身。" },
+      { "name": "fade", "value": "0.18s ease-out", "purpose": "纯透明度,弹簧只会显得慢。" },
+      { "name": "press-scale", "value": "transform: scale(0.96), 0.15s ease", "purpose": "非 Motion 按钮的下压(.pressable);Motion 按钮用 whileTap,两者不同住。" },
+      { "name": "ring-pulse", "value": "2.2s ease-out infinite", "purpose": "同心圆 live 扩散环——全项目唯一常驻循环,useLiveness 闸门看住,卸载不是暂停。" }
+    ],
+    "breakpoints": [
+      { "name": "default-window", "value": "1280px" },
+      { "name": "min-window", "value": "880px" },
+      { "name": "rack-cap", "value": "960px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "accent 填充的唯一信号按钮;少用,稀有就是它的表达。",
+      "html": "<button class=\"ds-btn-primary\">Plug in</button>",
+      "css": ".ds-btn-primary { background: var(--accent); color: var(--accent-ink); border: none; border-radius: 8px; padding: 7px 16px; font: 500 14px/20px Inter, 'Segoe UI', 'Microsoft YaHei UI', sans-serif; cursor: pointer; transition: transform 0.15s ease, background-color 0.15s ease; } .ds-btn-primary:hover { background: var(--accent-hover); } .ds-btn-primary:active { transform: scale(0.96); } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }"
+    },
+    {
+      "name": "Plate Button",
+      "kind": "button",
+      "refersTo": "button-plate",
+      "description": "卡底 + 强 hairline 描边的次级按钮;按下缩小一口气。",
+      "html": "<button class=\"ds-btn-plate\">Reset to default</button>",
+      "css": ".ds-btn-plate { background: var(--surface); color: var(--text-primary); border: 1px solid var(--hairline-strong); border-radius: 8px; padding: 7px 16px; font: 400 14px/20px Inter, 'Segoe UI', 'Microsoft YaHei UI', sans-serif; cursor: pointer; transition: transform 0.15s ease, background-color 0.15s ease; } .ds-btn-plate:hover { background: var(--surface-hover); } .ds-btn-plate:active { transform: scale(0.96); } .ds-btn-plate:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }"
+    },
+    {
+      "name": "Input Well",
+      "kind": "input",
+      "refersTo": "input-well",
+      "description": "凹陷场:凹底 + inset hairline 内缘——缝,不是影子。",
+      "html": "<input class=\"ds-input-well\" placeholder=\"Search apps…\" />",
+      "css": ".ds-input-well { background: var(--surface-sunken); box-shadow: inset 0 0 0 1px var(--hairline); border: none; border-radius: 8px; padding: 7px 12px; font: 400 14px/20px Inter, 'Segoe UI', 'Microsoft YaHei UI', sans-serif; color: var(--text-primary); width: 220px; } .ds-input-well::placeholder { color: var(--text-muted); } .ds-input-well:focus { outline: none; box-shadow: inset 0 0 0 1px var(--hairline), 0 0 0 2px var(--accent-muted); }"
+    },
+    {
+      "name": "LED Lamps",
+      "kind": "custom",
+      "refersTo": "plate-card",
+      "description": "6px 状态灯:灭 = 凹坑,亮 = 语义色 + 收紧辉光;全项目唯一点状态语言。",
+      "html": "<div class=\"ds-led-row\"><span class=\"ds-led\" title=\"off\"></span><span class=\"ds-led ds-led-accent\" title=\"accent\"></span><span class=\"ds-led ds-led-feed\" title=\"feed\"></span><span class=\"ds-led ds-led-error\" title=\"error\"></span></div>",
+      "css": ".ds-led-row { display: flex; gap: 10px; align-items: center; padding: 8px 0; } .ds-led { width: 6px; height: 6px; border-radius: 9999px; background: rgb(var(--text-muted-rgb) / 0.32); box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.35); } .ds-led-accent { background: var(--accent); box-shadow: 0 0 6px rgb(var(--accent-rgb) / 0.5); } .ds-led-feed { background: var(--type-feed); box-shadow: 0 0 6px rgb(var(--type-feed-rgb) / 0.5); } .ds-led-error { background: var(--error); box-shadow: 0 0 6px rgb(var(--error-rgb) / 0.5); }"
+    },
+    {
+      "name": "Jack Socket",
+      "kind": "custom",
+      "refersTo": "plate-card",
+      "description": "20px 插孔座,亮芯 = 主输出座位;patch bay 的点头,不是连线。",
+      "html": "<div class=\"ds-jack-row\"><span class=\"ds-jack\">02</span><span class=\"ds-jack ds-jack-lit\">01</span></div>",
+      "css": ".ds-jack-row { display: flex; gap: 12px; align-items: center; padding: 8px 0; } .ds-jack { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; border-radius: 9999px; border: 1px solid rgb(var(--text-muted-rgb) / 0.35); background: rgb(var(--text-muted-rgb) / 0.06); font: 400 10px/1 'JetBrains Mono', Consolas, monospace; color: var(--text-muted); transition: border-color 0.15s ease, background-color 0.15s ease; } .ds-jack-lit { border-color: rgb(var(--type-primary-rgb) / 0.8); background: rgb(var(--type-primary-rgb) / 0.12); color: var(--type-primary); }"
+    },
+    {
+      "name": "Tray Chip",
+      "kind": "chip",
+      "refersTo": "chip-capsule",
+      "description": "托盘胶囊 chip:h-9 rounded-full,DeviceGlyph + 设备名 + 插孔;唯一常驻插孔。",
+      "html": "<div class=\"ds-chip\"><svg class=\"ds-chip-glyph\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11 5 6 9H2v6h4l5 4V5z\"/><path d=\"M15.5 8.5a5 5 0 0 1 0 7\"/></svg><span>Speakers</span><span class=\"ds-jack ds-chip-jack\">+</span></div>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px 0 12px; border-radius: 9999px; background: var(--surface); border: 1px solid var(--hairline-strong); color: var(--text-primary); font: 400 13px/18px Inter, 'Segoe UI', 'Microsoft YaHei UI', sans-serif; width: fit-content; } .ds-chip-glyph { color: var(--text-muted); flex: none; } .ds-chip-jack { cursor: pointer; } .ds-chip-jack:hover { border-color: rgb(var(--accent-rgb) / 0.4); }"
+    },
+    {
+      "name": "Program Card Row",
+      "kind": "card",
+      "refersTo": "plate-card",
+      "description": ".plate 卡:head-wash 卡头 + groove 缝分隔的配对行;静态无影。",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-head\"><span>Music.exe</span><span class=\"ds-led ds-led-accent\"></span></div><div class=\"ds-card-row\"><span class=\"ds-jack ds-jack-lit\">01</span><span>Studio monitors</span><span class=\"ds-card-val\">12 ms</span></div></div>",
+      "css": ".ds-card { width: 320px; background: var(--surface); border: 1px solid var(--hairline-strong); border-radius: 10px; overflow: hidden; font-family: Inter, 'Segoe UI', 'Microsoft YaHei UI', sans-serif; } .ds-card-head { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 14px; background: rgba(0,0,0,0.035); font: 500 14px/20px Inter, 'Segoe UI', 'Microsoft YaHei UI', sans-serif; color: var(--text-primary); } .ds-card-row { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border-top: 1px solid var(--hairline); font: 400 13px/18px Inter, 'Segoe UI', 'Microsoft YaHei UI', sans-serif; color: var(--text-secondary); } .ds-card-val { margin-left: auto; font: 400 13px/18px 'JetBrains Mono', Consolas, monospace; font-variant-numeric: tabular-nums; color: var(--text-muted); }"
+    },
+    {
+      "name": "Concentric Ring",
+      "kind": "custom",
+      "refersTo": "plate-card",
+      "description": "外环说「是什么」,内芯说「在不正在响」,中间的空圈是必须的;live 扩散环走闸门。",
+      "html": "<div class=\"ds-ring-row\"><span class=\"ds-ring ds-ring-main\" title=\"main\"></span><span class=\"ds-ring ds-ring-copy\" title=\"copy\"></span><span class=\"ds-ring\" title=\"idle\"></span><span class=\"ds-ring ds-ring-main ds-ring-live\" title=\"live\"></span></div>",
+      "css": ".ds-ring-row { display: flex; gap: 16px; align-items: center; padding: 8px 0; } .ds-ring { position: relative; display: inline-block; flex: none; width: 20px; height: 20px; border-radius: 9999px; border: 1.5px solid rgb(var(--text-muted-rgb) / 0.4); } .ds-ring::after { content: ''; position: absolute; left: 50%; top: 50%; width: 42%; height: 42%; border-radius: 9999px; background: transparent; transform: translate(-50%, -50%); } .ds-ring-main { border-color: var(--type-primary); } .ds-ring-main::after { background: var(--type-primary); box-shadow: 0 0 0 3px rgb(var(--type-primary-rgb) / 0.16); } .ds-ring-copy { border-color: var(--type-mirror); } .ds-ring-copy::after { background: var(--type-mirror); box-shadow: 0 0 0 3px rgb(var(--type-mirror-rgb) / 0.16); } .ds-ring-live::before { content: ''; position: absolute; inset: -5px; border-radius: 9999px; border: 1.5px solid var(--type-primary); animation: ds-ring-pulse 2.2s ease-out infinite; pointer-events: none; } @keyframes ds-ring-pulse { 0% { opacity: 0.55; transform: scale(0.82); } 100% { opacity: 0; transform: scale(1.3); } } @media (prefers-reduced-motion: reduce) { .ds-ring-live::before { animation: none; } }"
+    },
+    {
+      "name": "Engrave Label",
+      "kind": "custom",
+      "refersTo": "plate-card",
+      "description": "机印:mono 10px 全大写 0.14em 字距——只服务记号,不是句子。",
+      "html": "<span class=\"ds-engrave\">Main</span>",
+      "css": ".ds-engrave { font: 400 10px/14px 'JetBrains Mono', Consolas, monospace; text-transform: uppercase; letter-spacing: 0.14em; color: var(--text-muted); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "深夜信号台 (Signal Ink)",
+    "overview": "窗口是深夜里的一台仪器:近中性的墨色地台上,卡片浮起整整一个明度档,琥珀橙是唯一的暖色——它只亮在「正在发生」的地方。层级由明度分层与发丝线表达,不靠堆线框;影子只属于真正浮在版面之上的东西。亮色主题是同一台仪器在日光下:冷纸地台(工具的灰,不是咖啡馆的米色)、白卡,信号色换成烧橙——两套主题近中性平面、一档明度差的规则完全相同。这套界面的性格是被握住的工具:被握住的软矩形、按下缩小一口气(scale 0.96)、每个动作立即落地;它平实、诚实(失败直说哪台设备没声音)、且隐身——空闲即静止,界面上没有一个装饰性的循环。",
+    "keyCharacteristics": [
+      "两套主题都是近中性平面:墨(dark)/ 冷纸(light);唯一的暖色是信号色",
+      "层级 = 明度分层 + hairline,不是线框堆叠;虚线一处都不存在",
+      "版面无影,影子是浮层的特权;辉光只作为 LED 信号出现",
+      "机印(mono 全大写宽字距)只服务记号;句子、栏头、组头是人话",
+      "插孔座表意(20px 圆座),从不画线、不画布;路由只由设备架表达一次",
+      "动效只报告状态,全部走四条共享曲线;常驻循环全项目仅一枚且被闸门看住",
+      "数字与标识符一律 mono tabular;角色的字色就是它的层"
+    ],
+    "rules": [
+      { "name": "一枚信号色", "body": "琥珀是唯一交互语义色;角色色(钢青蓝/送入绿/idle 石板)只画信号的身份,两族不许互借。靛紫永远不用。", "section": "colors" },
+      { "name": "先算对比度再落笔", "body": "每一档文字色必须在其最差的底面上过 AA 才算数;把 muted 调回「在卡片上 3.9:1」的旧值就是一次回归。", "section": "colors" },
+      { "name": "机印是记号不是句子", "body": "栏头、组头、状态词是人话,不许机印化;每个组印一次,不许每行数据重复;任何要读的字不小于 13px,机印是唯一的 10px。", "section": "typography" },
+      { "name": "影子是浮层的特权", "body": "版面之内永远无影;谁真正浮在整个版面之上(Toast、菜单、Tooltip、对话框、向导),谁才配 shadow-pop。backdrop-filter 永久禁用;液态玻璃、aurora 天幕、霜化玻璃都已删除,不要复活。", "section": "elevation" }
+    ],
+    "dos": [
+      "用明度分层做层级:卡片对地台整整一档,井比地台整整暗一档。",
+      "数字与标识符一律 font-mono tabular-nums(PID、ms、%、版本、exe、序号)。",
+      "全部动效取四条共享曲线(spring-tap / spring-glide / spring-route / fade);凡动 opacity/transform 的 motion 元素挂 MAIN_THREAD_TRANSFORM——入场退场都算。",
+      "常驻循环接 useLiveness 闸门,不可见/失焦/减动效时卸载。",
+      "空态说「还没东西」;枚举未返回前画占位(读取中),不说「没有程序在放音」。",
+      "不可逆动作两段确认,结果(清了几台 / 哪几台还钉着)写在按钮下面。"
+    ],
+    "donts": [
+      "版面内加阴影——影子只给 .float 浮层;也别发明 --shadow-float 这个名字。",
+      "用 backdrop-filter、液态玻璃、aurora 天幕、didone 字标——全部已删,不要复活。",
+      "把栏头、组头、状态词做成 mono 大写机印——那是「仪器面板」味的来源;机印只服务记号。",
+      "写句子于 10px;要读的字不小于 13px;即兴字号(9/10.5/11.5px)不许回来。",
+      "在调用点现调弹簧参数——邻居弹得不一样看着像 bug;只用四条共享曲线。",
+      "加第二个常驻循环或纯装饰动画——全项目只有同心圆的 live 脉冲一处;落位闪光是 one-shot,不许改成循环。",
+      "用连线、画布、路由树表达路由——插孔座表意,路由只由设备架表达一次,没有第二份摘要。",
+      "靛紫;角色色与 accent 两族互借;虚线(已废);圆角阶梯外即兴(rounded-[13px])。"
+    ]
+  }
+}

@@ -4,7 +4,19 @@
 
 ---
 
-## ⚠️ 2026-11-15（第四轮）：冷静的工具感——排版去机印、左栏行重排、看板封顶（现行视觉/密度基线）
+## ⚠️ 2026-11-15（第五轮）：critique 修复——诚实度、钢青蓝落地、送入动线（现行）
+
+评估（impeccable critique，31/40）定的五条修复一次落地；交互模型与三动词一个未动。
+
+- **单设备路由的停止按钮可见**：`ProgramCard` 单设备分支的 `ConfirmButton` 此前没传 `icon`——行尾渲染 24px 空圆按钮（整条路由唯一的撤销出口不可见）。现在穿与左栏 ✕ 同形的字形；两段确认语义不变（拔唯一一台 = 整条停，依旧先问）。
+- **无载体送入不再假成功**：`Toast` 的 feed 分支按 `feedCarrier` 分叉——无载体时发 `toast.feededNoCarrier` / `feededManyNoCarrier`（「已记下规则；还没接通——去设置」），不再用进行时成功句；`FeedTargets` 卡头下常驻一枚无载体提示行（warn LED + `rack.feedNoCarrierNotice` + 「去设置」跳 `setView('settings')`）。英文 `rack.feedState.no-carrier` 由 "No carrier" 改 "Not connected"（去行话）；`feeds.spec` 的文本钉同步。
+- **钢青蓝落地（角色色三枚全部画出来了）**：make-main 座（副本行首）静息 `border-type-mirror/50 text-type-mirror`，hover/focus 仍 accent——「交互语义只归 accent」的红线不动，座边与 ⇄ 画的是副本的**身份**。`Ring` 的 `copy` 音保留为通用 API（暂无调用点）。
+- **覆盖值有形状记号**：延迟/份额被路由覆盖时数值旁挂一枚 accent 星标（`OverrideMark`，aria-hidden）——层语义不再只靠色相（检测器证据：色相曾是唯一可见区分）；层词同时拼进 `ScrubReadout` 的 `label`（无障碍名），title 照旧。份额 gauge 未填充轨 0.18 → 0.30（旧值在卡底上几乎不可见）。
+- **送入动线**：`FeedTargets` 整卡提到托盘**之前**（送入是旗舰动词；本节「架尾」旧口径就此改写）；送入插孔静息字形由「+」改为「→|」（arrow-into）——它是唯一指向**输入**的动词，与设备插座的「+」可区分；选中集非空时预亮 `border-type-feed/50 text-type-feed`（与托盘插孔的 accent 预亮同一礼遇）。托盘标题随选中切换：`rack.otherOutputs`（无选中 = 未占用硬件）/ `rack.otherOutputsSelected`（有选中 = 选中集尚未覆盖的输出，含被别人占用的）。
+- **键盘/读屏**：左栏名字按钮挂 `aria-current`（subject 行）——选中 pane 是 aria-hidden 装饰，这里是选中态进无障碍树的门；`SelectionStrip` 三分支各带一枚常驻 sr-only `role="status"`（内容 = 当前选中句，跨分支持久才播报得出）；rail 第二行改 flex，PID 移出截断区（设备名截断时 PID 不再陪葬）。
+- zh `rack.sourceGainHint` 的「会话语义音量」改「会话音量」。
+
+## ⚠️ 2026-11-15（第四轮）：冷静的工具感——排版去机印、左栏行重排、看板封顶
 
 交互模型与三动词一个没动；这一轮只动表达层，起因是用户口径：「界面不够专业，要专业易用」。
 
