@@ -19,10 +19,74 @@ let activeResizeToken: unknown = null;
  *  a sheet the error card and the record open over wherever the user stands. */
 type NavKey = 'shell.nav.routing' | 'shell.nav.activity' | 'shell.nav.settings';
 
-const ITEMS: { id: WorkView; labelKey: NavKey }[] = [
-  { id: 'router', labelKey: 'shell.nav.routing' },
-  { id: 'activity', labelKey: 'shell.nav.activity' },
-  { id: 'settings', labelKey: 'shell.nav.settings' },
+const ITEMS: {
+  id: WorkView;
+  labelKey: NavKey;
+  /** The view's glyph, drawn in the key beside the label: a nav that reads at
+   *  a glance even before its word does. */
+  icon: ReactNode;
+}[] = [
+  {
+    id: 'router',
+    labelKey: 'shell.nav.routing',
+    icon: (
+      <svg
+        width="13"
+        height="13"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        aria-hidden="true"
+      >
+        <circle cx="4.5" cy="12" r="2" />
+        <circle cx="19.5" cy="7" r="2" />
+        <circle cx="19.5" cy="17" r="2" />
+        <path d="M6.5 12c4.5 0 5.5-5 11-5" />
+        <path d="M6.5 12c4.5 0 5.5 5 11 5" />
+      </svg>
+    ),
+  },
+  {
+    id: 'activity',
+    labelKey: 'shell.nav.activity',
+    icon: (
+      <svg
+        width="13"
+        height="13"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        aria-hidden="true"
+      >
+        <path d="M8 6h12M8 12h12M8 18h7" />
+        <path d="M4 6h.01M4 12h.01M4 18h.01" strokeWidth="2.4" />
+      </svg>
+    ),
+  },
+  {
+    id: 'settings',
+    labelKey: 'shell.nav.settings',
+    icon: (
+      <svg
+        width="13"
+        height="13"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+    ),
+  },
 ];
 
 /** Window control button, drawn at the size of a Windows 11 caption button and
@@ -148,13 +212,16 @@ export function TitleBar({
         <span className="text-xs font-medium tracking-tight text-text-secondary">Audio Router</span>
       </div>
 
-      {/* The places are keys in one recessed track: the chosen key is raised a
-          step above it. The keycap itself is the mark — its label stays the
-          plain primary ink, because the accent is spent on signals, not on
-          "you are here". (The key slides between stops rather than lighting a
-          second time, which is what makes the row read as one selector instead
-          of three buttons that take turns glowing.) */}
-      <nav className="ml-auto flex items-center">
+      {/* The places are keys in one recessed track, printed at the window's
+          leading edge where a reader's eye lands first — not parked beside the
+          caption buttons, where "Settings" and "close" sit one accidental
+          click apart. The chosen key is raised a step above the track; the
+          keycap itself is the mark, its label stays the plain primary ink,
+          because the accent is spent on signals, not on "you are here". (The
+          key slides between stops rather than lighting a second time, which is
+          what makes the row read as one selector instead of three buttons that
+          take turns glowing.) */}
+      <nav className="ml-3 flex items-center">
         <div className="well flex items-center gap-[3px] rounded-ctl p-[3px]">
           {ITEMS.map((item) => {
             const active = view === item.id;
@@ -165,7 +232,7 @@ export function TitleBar({
                 data-view={item.id}
                 onClick={() => onChange(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`relative flex h-[24px] items-center rounded-seg px-3 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                className={`relative flex h-7 items-center rounded-seg px-3 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
                   active ? 'text-text-primary' : 'text-text-muted hover:text-text-secondary'
                 }`}
               >
@@ -177,7 +244,10 @@ export function TitleBar({
                     className="plate pointer-events-none absolute inset-0 rounded-seg shadow-card"
                   />
                 )}
-                <span className="relative">{t(item.labelKey)}</span>
+                <span className="relative flex items-center gap-1.5">
+                  {item.icon}
+                  {t(item.labelKey)}
+                </span>
                 {item.id === 'activity' && unreadErrors > 0 && (
                   <>
                     <span aria-hidden="true" className="led led-error relative ml-1.5" />
@@ -194,7 +264,7 @@ export function TitleBar({
         </div>
       </nav>
 
-      <div className="ml-2 flex items-center gap-1">
+      <div className="ml-auto flex items-center gap-1">
         <WindowControl label={t('titleBar.minimize')} onClick={() => void minimizeWindow()}>
           <line x1="0" y1="5" x2="10" y2="5" />
         </WindowControl>
