@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { ProcessIcon } from '@/components/ui/ProcessIcon';
 import { feedLiveness } from '@/stores/router/liveness';
 import { feedTargetPool, findInPool } from '@/stores/router/pure/processes';
-import { beginErrorBatch, endErrorBatch } from '@/stores/router/gates';
 import { useRouterStore } from '@/stores/routerStore';
 
 /** One landed feed, read from the row of the program it feeds. The source is
@@ -38,7 +37,7 @@ export function FeedTargets() {
   const feedTapFailures = useRouterStore((s) => s.feedTapFailures);
   const selectedPids = useRouterStore((s) => s.selectedPids);
   const applying = useRouterStore((s) => s.applying);
-  const addFeed = useRouterStore((s) => s.addFeed);
+  const addFeedsToTarget = useRouterStore((s) => s.addFeedsToTarget);
   const removeFeed = useRouterStore((s) => s.removeFeed);
 
   const [query, setQuery] = useState('');
@@ -101,26 +100,18 @@ export function FeedTargets() {
       });
   }, [pool, sessions, windowApps, selectedExes, q, wiresByTarget]);
 
-  const sendTo = async (targetPid: number) => {
+  const sendTo = (targetPid: number) => {
     if (selectedPids.length === 0 || applying) return;
-    // One user gesture, one card: several selected sources hitting a loop (or
-    // any other refusal) collapse into a single notice, the way a batched stop
-    // does.
-    beginErrorBatch();
-    try {
-      for (const pid of selectedPids) {
-        await addFeed(pid, targetPid);
-      }
-    } finally {
-      endErrorBatch(useRouterStore.setState);
-    }
+    // The store lands the whole gesture — one error card for the batch, one
+    // undo snapshot for every wire that landed — so the component only aims it.
+    void addFeedsToTarget(selectedPids, targetPid);
   };
 
   return (
     <div data-feed-targets className="pt-5">
       <section className="cc plate overflow-hidden rounded-card">
         <div className="head-wash groove-b flex h-11 items-center px-3">
-          <span className="engrave">{t('rack.feedTitle')}</span>
+          <span className="text-xs font-medium text-text-muted">{t('rack.feedTitle')}</span>
         </div>
 
         <div className="px-3 pt-3">
@@ -143,7 +134,10 @@ export function FeedTargets() {
           />
         </div>
 
-        <div className="flex flex-col px-3 pb-2 pt-1">
+        {/* Bounded, so the card can never grow past the window: the rack's
+            floor stays where the fold is, and a long candidate list scrolls
+            inside its own card instead of pushing the work below it. */}
+        <div className="flex max-h-[224px] flex-col overflow-y-auto px-3 pb-2 pt-1">
           {candidates.length === 0 && (
             <p className="px-1 py-2 text-xs text-text-muted">
               {q !== '' ? t('rack.feedNoMatch') : t('rack.feedEmpty')}
@@ -173,7 +167,7 @@ export function FeedTargets() {
                     type="button"
                     data-feed-plug={exe}
                     disabled={selectedPids.length === 0 || applying}
-                    onClick={() => void sendTo(session.pid)}
+                    onClick={() => sendTo(session.pid)}
                     aria-label={t('rack.feedPlugTitle', { process: name })}
                     title={t('rack.feedPlugTitle', { process: name })}
                     className="hit jack pressable text-sm text-text-muted outline-none hover:border-type-feed/70 hover:text-type-feed focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-40 disabled:hover:border-[rgb(var(--text-muted-rgb)/0.35)] disabled:hover:text-text-muted"
@@ -209,7 +203,9 @@ export function FeedTargets() {
                                   : ''
                             }`}
                           />
-                          <span className="engrave">{t(`rack.feedState.${state}`)}</span>
+                          <span className="text-xs font-medium">
+                            {t(`rack.feedState.${state}`)}
+                          </span>
                           <span className={wire.gone ? 'font-mono tabular-nums' : 'font-sans'}>
                             {sourceName}
                           </span>

@@ -2,12 +2,16 @@ import { useTranslation } from 'react-i18next';
 import { useRouterStore } from '@/stores/routerStore';
 
 /**
- * The plug socket: the one verb that works on the rail's selection.
+ * The tray chip's plug socket: the one verb that works on the rail's
+ * selection, aimed at a device the shelf holds.
  *
- * Shared by the device card's band and the tray chip an empty device wears —
- * the socket looks and behaves the same wherever the device shows up, because
- * it is the same action wherever it shows up. With a selection standing, the
- * socket pre-lights: it is the button every picked program is waiting on.
+ * With a selection standing, the socket pre-lights: it is the button every
+ * picked program is waiting on. A socket with nothing selected is disabled,
+ * and its name says why — "pick a programme first" is the reason the ink
+ * already gives in the selection strip, repeated where the hand is. A device
+ * every selected programme already follows never wears a chip (the shelf
+ * only holds reachable targets); the picker on a selected programme's card
+ * is where its "already plugged" row stands instead.
  */
 export function PlugJack({ deviceId }: { deviceId: string }) {
   const { t } = useTranslation();
@@ -34,7 +38,7 @@ export function PlugJack({ deviceId }: { deviceId: string }) {
       disabled={selectedCount === 0 || applying}
       onClick={() => void plugDevice(deviceId)}
       aria-label={plugAria}
-      title={t('rack.plugTitle')}
+      title={selectedCount === 0 ? t('rack.plugIdle') : t('rack.plugTitle')}
       className={`hit jack pressable text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-40 ${
         selectedCount > 0 && !applying
           ? 'border-accent/40 text-text-secondary hover:border-accent/80 hover:text-accent'

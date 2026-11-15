@@ -12,17 +12,18 @@ import {
   state,
   type Backend,
 } from '@/test/routerHarness';
-import { DeviceCard } from './DeviceCard';
 import { DeviceRack } from './DeviceRack';
 import { FeedTargets } from './FeedTargets';
+import { ProgramCard, type RoutedProgram } from './ProgramCard';
 
 (globalThis as unknown as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
 /**
  * The rack's own promises, pinned where they are made: a figure with no
  * executable left to write under is a reading and not a control, the feed
- * picker's second tier is reached by search alone, and a wire whose source left
- * the session list keeps the ✕ that takes it down.
+ * picker's second tier is reached by search alone, a wire whose source left
+ * the session list keeps the ✕ that takes it down, and a programme card's
+ * picker refuses the device the selection already follows.
  */
 
 let root: Root | null = null;
@@ -103,10 +104,31 @@ afterEach(() => {
   container = null;
 });
 
-describe('DeviceCard', () => {
-  it('a gone pair writes no primary volume: its figure is a reading', async () => {
+describe('ProgramCard', () => {
+  /** The programme a card is the story of, built per test: the store's own
+   *  grouping lives in DeviceRack, so these hand it the shape it would hand
+   *  the card. */
+  function programOf(overrides: Partial<RoutedProgram>): RoutedProgram {
+    return {
+      pid: 1001,
+      exe: 'music.exe',
+      name: 'music.exe',
+      gone: false,
+      deviceIds: ['speakers'],
+      isSubject: false,
+      ...overrides,
+    };
+  }
+
+  it('a gone programme writes no primary volume: its figure is a reading', async () => {
     reset({ devices: [SPEAKERS], sessions: [], routedPids: { 1001: ['speakers'] } });
-    mount(<DeviceCard device={SPEAKERS} />);
+    mount(
+      <ProgramCard
+        program={programOf({ gone: true, exe: 'PID 1001', name: 'PID 1001' })}
+        devices={[SPEAKERS]}
+        connectedIds={new Set()}
+      />,
+    );
     expect(cell('primary').hasAttribute('inert')).toBe(true);
     expect(slider('primary').className).toContain('opacity-50');
 
@@ -116,9 +138,9 @@ describe('DeviceCard', () => {
     expect(state().primaryVolumes).toEqual({});
   });
 
-  it('a live pair writes the primary volume under its exe', async () => {
+  it('a live programme writes the primary volume under its exe', async () => {
     reset({ devices: [SPEAKERS], sessions: [MUSIC], routedPids: { 1001: ['speakers'] } });
-    mount(<DeviceCard device={SPEAKERS} />);
+    mount(<ProgramCard program={programOf({})} devices={[SPEAKERS]} connectedIds={new Set()} />);
     expect(cell('primary').hasAttribute('inert')).toBe(false);
 
     await commitFigure('primary', '60');
@@ -132,7 +154,18 @@ describe('DeviceCard', () => {
 
   it('a gone copy keeps its delay and share as readings, not controls', async () => {
     reset({ devices: [SPEAKERS, TV], sessions: [], routedPids: { 1001: ['speakers', 'tv'] } });
-    mount(<DeviceCard device={TV} />);
+    mount(
+      <ProgramCard
+        program={programOf({
+          gone: true,
+          exe: 'PID 1001',
+          name: 'PID 1001',
+          deviceIds: ['speakers', 'tv'],
+        })}
+        devices={[SPEAKERS, TV]}
+        connectedIds={new Set()}
+      />,
+    );
     for (const row of ['delay', 'share']) {
       expect(cell(row).hasAttribute('inert')).toBe(true);
       expect(slider(row).className).toContain('opacity-50');
@@ -147,16 +180,26 @@ describe('DeviceCard', () => {
   });
 
   it('one plug that lands two rows flashes both', async () => {
-    reset({ devices: [SPEAKERS], sessions: [MUSIC, GAME], routedPids: {} });
-    mount(<DeviceCard device={SPEAKERS} />);
+    reset({ devices: [SPEAKERS, TV], sessions: [MUSIC], routedPids: {} });
+    mount(
+      <ProgramCard
+        program={programOf({ deviceIds: [] })}
+        devices={[SPEAKERS, TV]}
+        connectedIds={new Set()}
+      />,
+    );
     expect(container?.querySelectorAll('[data-pair]')).toHaveLength(0);
 
+    // The route landing arrives as the programme's device list growing — the
+    // rows that were not here last render are the ones the flash reports.
     await act(async () => {
-      reset({
-        devices: [SPEAKERS],
-        sessions: [MUSIC, GAME],
-        routedPids: { 1001: ['speakers'], 1002: ['speakers'] },
-      });
+      root?.render(
+        <ProgramCard
+          program={programOf({ deviceIds: ['speakers', 'tv'] })}
+          devices={[SPEAKERS, TV]}
+          connectedIds={new Set()}
+        />,
+      );
     });
 
     expect(container?.querySelectorAll('[data-pair] > span[aria-hidden="true"]')).toHaveLength(2);
@@ -221,5 +264,90 @@ describe('DeviceRack', () => {
     reset({ devices: [] });
     mount(<DeviceRack />);
     expect(container?.textContent).toContain(i18next.t('rack.noDevices'));
+  });
+});
+
+describe('PlugJack', () => {
+  it('a tray socket with nothing selected stays disabled, and the reason is its name', () => {
+    reset({ devices: [SPEAKERS], sessions: [MUSIC], selectedPids: [] });
+    mount(<DeviceRack />);
+    const jack = container?.querySelector<HTMLButtonElement>('[data-plug="speakers"]');
+    expect(jack?.hasAttribute('disabled')).toBe(true);
+    expect(jack?.getAttribute('aria-label')).toBe(i18next.t('rack.plugIdle'));
+    expect(jack?.textContent).toBe('+');
+  });
+
+  it('a tray socket under a selection still offers the plug', () => {
+    reset({ devices: [SPEAKERS], sessions: [MUSIC], selectedPids: [1001] });
+    mount(<DeviceRack />);
+    const jack = container?.querySelector<HTMLButtonElement>('[data-plug="speakers"]');
+    expect(jack?.hasAttribute('disabled')).toBe(false);
+    expect(jack?.getAttribute('aria-label')).toBe(
+      i18next.t('rack.plugOne', { process: 'music.exe' }),
+    );
+    expect(jack?.textContent).toBe('+');
+  });
+});
+
+describe('AddOutput', () => {
+  /** The picker is a selected programme's card tail; these hand the card the
+   *  shape DeviceRack would hand it. */
+  function mountCard(overrides: { deviceIds?: string[]; connectedIds?: string[] }): void {
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC],
+      selectedPids: [1001],
+      routedPids: { 1001: overrides.deviceIds ?? ['speakers'] },
+    });
+    mount(
+      <ProgramCard
+        program={{
+          pid: 1001,
+          exe: 'music.exe',
+          name: 'music.exe',
+          gone: false,
+          deviceIds: overrides.deviceIds ?? ['speakers'],
+          isSubject: true,
+        }}
+        devices={[SPEAKERS, TV]}
+        connectedIds={new Set(overrides.connectedIds ?? ['speakers'])}
+      />,
+    );
+  }
+
+  it('a card that already holds every target carries no invitation', () => {
+    mountCard({ deviceIds: ['speakers', 'tv'], connectedIds: ['speakers', 'tv'] });
+    expect(container?.querySelector('[data-add-output]')).toBeNull();
+  });
+
+  it('the picker arms the plug on a device the route does not hold yet', async () => {
+    mountCard({ deviceIds: ['speakers'], connectedIds: ['speakers'] });
+    await press(container?.querySelector('[data-add-output]'));
+
+    const rows = [...(container?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
+    const tvRow = rows.find((row) => row.textContent?.includes('TV'));
+    expect(tvRow).toBeDefined();
+    expect(tvRow?.hasAttribute('disabled')).toBe(false);
+
+    await press(tvRow);
+
+    expect(backend.calls).toContainEqual({
+      cmd: 'apply_route',
+      args: expect.objectContaining({ pid: 1001, deviceIds: ['speakers', 'tv'] }),
+    });
+  });
+
+  it('the picker refuses a device every selected programme already follows', async () => {
+    mountCard({ deviceIds: ['speakers'], connectedIds: ['speakers', 'tv'] });
+    await press(container?.querySelector('[data-add-output]'));
+
+    const rows = [...(container?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
+    const tvRow = rows.find((row) => row.textContent?.includes('TV'));
+    expect(tvRow?.hasAttribute('disabled')).toBe(true);
+    expect(tvRow?.textContent).toContain(i18next.t('rack.plugConnected'));
+
+    await press(tvRow);
+
+    expect(backend.calls.filter((c) => c.cmd === 'apply_route')).toEqual([]);
   });
 });
