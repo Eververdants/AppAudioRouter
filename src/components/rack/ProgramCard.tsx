@@ -40,6 +40,21 @@ export interface RoutedProgram {
   isSubject: boolean;
 }
 
+/** The route-override mark: an asterisk after the figure, present only when
+ *  the row's value is this route's own rather than the device's. Hue alone
+ *  used to carry that distinction — the mark adds a shape a scan can find,
+ *  and the figure's accessible name and tooltip carry the sentence. */
+function OverrideMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex-none self-start pl-0.5 font-mono text-micro leading-none text-accent"
+    >
+      *
+    </span>
+  );
+}
+
 export function ProgramCard({
   program,
   devices,
@@ -144,7 +159,10 @@ export function ProgramCard({
             <div className={`${ROUTE_GRID} h-12`}>
               {/* The role socket: lit for the output Windows plays directly,
                   open for a copy — and a copy's socket is the make-main
-                  button, the ⇄ saying so before its title is read. */}
+                  button, the ⇄ saying so before its title is read. At rest it
+                  wears the copy's own identity colour (the steel blue every
+                  copy signal carries); hover and focus still turn the accent —
+                  interaction semantics belong to the accent alone. */}
               <span className="flex justify-center">
                 {isMain ? (
                   <span className="jack jack-lit" title={t('rack.roleMainTitle')}>
@@ -160,7 +178,7 @@ export function ProgramCard({
                       process: program.name,
                       device: deviceName,
                     })}
-                    className="hit jack pressable text-text-muted outline-none hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+                    className="hit jack pressable border-type-mirror/50 text-type-mirror outline-none hover:border-accent/80 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
                     <svg
                       width="11"
@@ -249,7 +267,7 @@ export function ProgramCard({
                         step={delayStepMs}
                         format={(v) => (v === 0 ? '0' : v > 0 ? `+${v}` : String(v))}
                         unit="ms"
-                        label={t('deviceDelay.valueLabel', { device: deviceName })}
+                        label={`${t('deviceDelay.valueLabel', { device: deviceName })} · ${delayRoute ? t('rack.layerRoute') : t('rack.layerDevice')}`}
                         hint={
                           latencyMs !== undefined
                             ? `${t('rack.layerRoute')} · ${t('deviceLatency.reading', { ms: latencyMs })} · ${t('sourceLevel.hint', { step: formatStep(delayStepMs) })}`
@@ -262,32 +280,39 @@ export function ProgramCard({
                           void setRouteDelay(program.exe, deviceId, clampDelay(next));
                         }}
                       />
+                      {delayRoute && <OverrideMark />}
                     </span>
                     <span
                       className="flex flex-col items-end justify-center gap-1 pr-1"
                       data-row-value="share"
                       inert={program.gone}
                     >
-                      <ScrubReadout
-                        value={share}
-                        min={0}
-                        max={100}
-                        step={5}
-                        format={(v) => String(v)}
-                        unit="%"
-                        label={t('deviceVolume.valueLabel', { device: deviceName })}
-                        hint={`${shareRoute ? t('rack.layerRoute') : t('rack.layerDevice')} · ${t('sourceLevel.hint', { step: '5%' })}`}
-                        neutral={!shareRoute}
-                        dim={program.gone}
-                        onCommit={(next) => {
-                          if (program.gone) return;
-                          void setRouteVolume(program.exe, deviceId, next);
-                        }}
-                      />
+                      <span className="flex items-start">
+                        <ScrubReadout
+                          value={share}
+                          min={0}
+                          max={100}
+                          step={5}
+                          format={(v) => String(v)}
+                          unit="%"
+                          label={`${t('deviceVolume.valueLabel', { device: deviceName })} · ${shareRoute ? t('rack.layerRoute') : t('rack.layerDevice')}`}
+                          hint={`${shareRoute ? t('rack.layerRoute') : t('rack.layerDevice')} · ${t('sourceLevel.hint', { step: '5%' })}`}
+                          neutral={!shareRoute}
+                          dim={program.gone}
+                          onCommit={(next) => {
+                            if (program.gone) return;
+                            void setRouteVolume(program.exe, deviceId, next);
+                          }}
+                        />
+                        {shareRoute && <OverrideMark />}
+                      </span>
                       {/* The share's own gauge: a setting drawn as the
                           setting, wearing the layer's colour (accent = this
-                          route's own override, muted ink = the device's). */}
-                      <span className="h-[3px] w-[64px] overflow-hidden rounded-full bg-[rgb(var(--text-muted-rgb)/0.18)]">
+                          route's own override, muted ink = the device's).
+                          The unfilled track stays a touch stronger than a
+                          whisper — at 0.18 it all but vanished against the
+                          card. */}
+                      <span className="h-[3px] w-[64px] overflow-hidden rounded-full bg-[rgb(var(--text-muted-rgb)/0.30)]">
                         <span
                           className={`block h-full rounded-full ${
                             shareRoute ? 'bg-accent/80' : 'bg-[rgb(var(--text-muted-rgb)/0.45)]'
@@ -322,11 +347,29 @@ export function ProgramCard({
                 </span>
               ) : (
                 <span className="flex items-center justify-center" data-unplug={deviceId}>
+                  {/* The glyph has to be passed, not assumed: an icon variant
+                      without one renders a hollow circle — the route's only
+                      way out, invisible. The rail's stop button wears the
+                      same ✕. */}
                   <ConfirmButton
                     variant="icon"
                     label={t('rail.stopRoute')}
                     confirmLabel={t('rail.stopRouteConfirm')}
                     onConfirm={() => void unplugDevice(program.pid, deviceId)}
+                    icon={
+                      <svg
+                        width="10"
+                        height="10"
+                        viewBox="0 0 10 10"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        aria-hidden="true"
+                      >
+                        <line x1="1" y1="1" x2="9" y2="9" />
+                        <line x1="9" y1="1" x2="1" y2="9" />
+                      </svg>
+                    }
                   />
                 </span>
               )}
