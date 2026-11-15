@@ -31,4 +31,13 @@ describe('process selection', () => {
     state().toggleProcessSelection(1002);
     expect(state().selectedPids).toEqual([]);
   });
+
+  it('clearSelection empties the batch at once', () => {
+    installBackend();
+    reset({ sessions: [MUSIC, GAME], selectedPids: [1001, 1002] });
+
+    state().clearSelection();
+
+    expect(state().selectedPids).toEqual([]);
+  });
 });

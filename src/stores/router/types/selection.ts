@@ -14,4 +14,8 @@ export interface SelectionState {
 export interface SelectionActions {
   selectProcess: (pid: number) => void;
   toggleProcessSelection: (pid: number) => void;
+  /** Empty the selection: the plug buttons go back to their idle "pick a
+   *  programme first" state, and no further action addresses the rows that
+   *  were picked. */
+  clearSelection: () => void;
 }

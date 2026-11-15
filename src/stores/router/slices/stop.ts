@@ -34,6 +34,32 @@ export function createStopSlice(set: SetRouterState, get: GetRouterState): Route
       let failure: string | null = null;
       let memoryDiffers = false;
       try {
+        if (snapshot.offer === 'feed' && snapshot.feed !== undefined) {
+          // A feed offer's wires come down through their own verb — it unrecords
+          // the memory and releases the target's side the same way a manual cut
+          // does, and none of it touches routes, so no reconciliation is due.
+          for (const source of snapshot.feed.sources) {
+            try {
+              await get().removeFeed(source.pid, snapshot.feed.targetPid);
+            } catch (e) {
+              failure ??= String(e);
+            }
+          }
+          if (failure === null) {
+            get().addLog(
+              i18next.t('log.feedUndone', {
+                n: snapshot.feed.sources.length,
+                target: snapshot.feed.targetExe,
+              }),
+              'info',
+            );
+          } else {
+            get().raiseError(i18next.t('log.routeUndoFailed', { error: failure }), {
+              detail: failure,
+            });
+          }
+          return;
+        }
         for (const entry of snapshot.entries) {
           const previous = entry.previous;
           try {

@@ -1,6 +1,6 @@
 import i18next from 'i18next';
 import * as api from '@/lib/invoke';
-import { feedRestoreDecided, queueAssignmentWork } from '../gates';
+import { beginErrorBatch, endErrorBatch, feedRestoreDecided, queueAssignmentWork } from '../gates';
 import { feedLiveness } from '../liveness';
 import { rememberFeedTargets } from '../pure/memory';
 import { deriveFeeds, feedTargetPool, findInPool, lowestPidByExe } from '../pure/processes';
@@ -85,10 +85,10 @@ export function createFeedsSlice(set: SetRouterState, get: GetRouterState): Feed
 
     addFeed: async (sourcePid, targetPid) => {
       const { sessions, windowApps, feeds } = get();
-      if (sourcePid === targetPid) return;
+      if (sourcePid === targetPid) return false;
       const source = sessions.find((s) => s.pid === sourcePid);
       const target = findInPool(sessions, windowApps, targetPid);
-      if (source === undefined || target === undefined) return;
+      if (source === undefined || target === undefined) return false;
       // A feed belongs to the program, and the live map is rebuilt from the memory
       // on each program's lowest pid (`deriveFeeds`). The board can be looking at
       // a sibling process, so an add kept under that pid would give one rule two
@@ -101,8 +101,8 @@ export function createFeedsSlice(set: SetRouterState, get: GetRouterState): Feed
         lowestPidByExe(sessions).get(source.exe_name.toLowerCase()) ?? sourcePid;
       const canonicalTarget =
         feedTargetPool(sessions, windowApps).get(target.exe_name.toLowerCase()) ?? targetPid;
-      if (canonicalSource === canonicalTarget) return;
-      if ((feeds[canonicalSource] ?? []).includes(canonicalTarget)) return;
+      if (canonicalSource === canonicalTarget) return false;
+      if ((feeds[canonicalSource] ?? []).includes(canonicalTarget)) return false;
       // The board has shown this pair since the user staged it; landing records
       // the rule in the memory and puts the wire into the live map, where the
       // three-state word and the moving dashes read it.
@@ -157,6 +157,10 @@ export function createFeedsSlice(set: SetRouterState, get: GetRouterState): Feed
             'error',
           );
         }
+        // The rule stands whatever delivery says — a no-carrier landing is
+        // recorded on purpose — so this wire counts as landed for the gesture
+        // that called it, undoable like any other landed rule.
+        return true;
       } catch (e) {
         // The backend refused the rule: roll the whole optimistic write back, so
         // the UI never shows a wire the audio service does not know about.
@@ -190,7 +194,41 @@ export function createFeedsSlice(set: SetRouterState, get: GetRouterState): Feed
         } else {
           get().raiseError(i18next.t('log.feedSetFailed', { error: raw }), { detail: raw });
         }
+        return false;
       }
+    },
+
+    addFeedsToTarget: async (sourcePids, targetPid) => {
+      if (sourcePids.length === 0) return;
+      const { sessions, windowApps } = get();
+      const target = findInPool(sessions, windowApps, targetPid);
+      if (target === undefined) return;
+      // One user gesture, one card: several selected sources hitting a loop (or
+      // any other refusal) collapse into a single notice, and every wire that
+      // did land shares one undo snapshot — the undo takes the whole gesture
+      // back, not whichever wire happened to land last.
+      const landed: Array<{ pid: number; exe: string }> = [];
+      beginErrorBatch();
+      try {
+        for (const sourcePid of sourcePids) {
+          if (await get().addFeed(sourcePid, targetPid)) {
+            const source = get().sessions.find((s) => s.pid === sourcePid);
+            if (source !== undefined) landed.push({ pid: sourcePid, exe: source.exe_name });
+          }
+        }
+      } finally {
+        endErrorBatch(set);
+      }
+      if (landed.length === 0) return;
+      set({
+        undoSnapshot: {
+          entries: [],
+          remembered: false,
+          deviceName: '',
+          offer: 'feed',
+          feed: { targetPid, targetExe: target.exe_name, sources: landed },
+        },
+      });
     },
 
     removeFeed: async (sourcePid, targetPid) => {
@@ -212,6 +250,10 @@ export function createFeedsSlice(set: SetRouterState, get: GetRouterState): Feed
       const canonicalTarget =
         (targetExe === undefined ? undefined : targetByExe.get(targetExe)) ?? targetPid;
       if (!(feeds[canonicalSource] ?? []).includes(canonicalTarget)) return;
+      // A standing undo card may describe the wire this cut takes down, and a
+      // manual cut is the user acting against the offer — the same reason a
+      // manual stop drops the route snapshot instead of leaving it standing.
+      set({ undoSnapshot: null });
       // Where this wire sat among its source's other wires, in the board and in
       // the memory the board is rebuilt from: a rollback that appended would
       // renumber every feed the user still has standing.

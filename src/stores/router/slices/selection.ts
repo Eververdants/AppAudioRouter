@@ -16,5 +16,7 @@ export function createSelectionSlice(set: SetRouterState, get: GetRouterState): 
           ? s.selectedPids.filter((p) => p !== pid)
           : [...s.selectedPids, pid],
       })),
+
+    clearSelection: () => set({ selectedPids: [] }),
   };
 }

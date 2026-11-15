@@ -41,9 +41,16 @@ export interface FeedsActions {
   /** Point the carrier at a new endpoint pair; pending feeds try to deliver. */
   setFeedCarrier: (render: string | null, capture: string | null) => Promise<void>;
   /** Land one feed rule: record it in the memory, pin the endpoints the carrier
-   *  can carry, and log the pair's honest outcome. The landing primitive the
-   *  hub's apply drives for every planned feed — never called on a pick. */
-  addFeed: (sourcePid: number, targetPid: number) => Promise<void>;
+   *  can carry, and log the pair's honest outcome. Resolves `true` when the
+   * wire landed (recorded without a refusal), `false` when nothing changed or
+   * the backend refused — the primitive the rack's feed plug drives, once per
+   * selected source. */
+  addFeed: (sourcePid: number, targetPid: number) => Promise<boolean>;
+  /** The whole feed gesture, not one wire: land every selected source into one
+   *  target with the refusals collapsed into a single card, and leave **one**
+   *  undo snapshot covering the wires that landed — the same one card per user
+   *  action the route verbs keep. */
+  addFeedsToTarget: (sourcePids: number[], targetPid: number) => Promise<void>;
   /** Take one landed feed rule down: unrecord it, release the target's side,
    *  and leave the source's own output untouched. */
   removeFeed: (sourcePid: number, targetPid: number) => Promise<void>;

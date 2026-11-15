@@ -119,6 +119,60 @@ describe('feeds', () => {
     expect(state().errorNotice?.detail).toContain('this feed would loop');
   });
 
+  it('one feed gesture leaves one undo snapshot, and the undo takes every wire down', async () => {
+    // The backend has to know all three sessions: its remove asks the process
+    // lists for the names behind the pids, and a pid it cannot name is a
+    // refusal — the same answer the real backend gives.
+    const OBS: AudioSession = { pid: 1003, exe_name: 'obs.exe' };
+    const backend = installBackend({ sessions: [MUSIC, GAME, OBS] });
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC, GAME, OBS],
+      feedCarrier: backend.carrier,
+      defaultDeviceId: 'speakers',
+    });
+
+    // Both selected programmes fed into one target: one user gesture, one card
+    // — not whichever wire happened to land last.
+    await state().addFeedsToTarget([MUSIC.pid, OBS.pid], GAME.pid);
+
+    expect(state().feeds[MUSIC.pid]).toEqual([GAME.pid]);
+    expect(state().feeds[OBS.pid]).toEqual([GAME.pid]);
+    expect(state().undoSnapshot?.offer).toBe('feed');
+    expect(state().undoSnapshot?.feed?.targetPid).toBe(GAME.pid);
+    expect(state().undoSnapshot?.feed?.targetExe).toBe('game.exe');
+    expect(state().undoSnapshot?.feed?.sources).toEqual([
+      { pid: MUSIC.pid, exe: 'music.exe' },
+      { pid: OBS.pid, exe: 'obs.exe' },
+    ]);
+
+    // The undo takes the whole gesture back through the same remove path the
+    // wire's ✕ uses — the memory un-records with it.
+    await state().undoLastRoute();
+    expect(state().feeds).toEqual({});
+    expect(state().rememberedFeeds).toEqual([]);
+    expect(backend.calls.filter((c) => c.cmd === 'remove_feed_target')).toHaveLength(2);
+  });
+
+  it('a manual cut drops a standing feed offer instead of fighting it', async () => {
+    const backend = installBackend();
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC, GAME],
+      feedCarrier: backend.carrier,
+      defaultDeviceId: 'speakers',
+    });
+
+    await state().addFeedsToTarget([MUSIC.pid], GAME.pid);
+    expect(state().undoSnapshot?.offer).toBe('feed');
+
+    // The user acted against the offer the same way a manual stop acts against
+    // a route offer: the snapshot goes, the cut stands.
+    await state().removeFeed(MUSIC.pid, GAME.pid);
+    expect(state().undoSnapshot).toBeNull();
+    expect(state().feeds[MUSIC.pid]).toBeUndefined();
+  });
+
   it('delivers remembered feeds again after a restart — the rack is not delivery', async () => {
     // Fresh names: the restore-decided set lives at module level, and a pair
     // an earlier test added was claimed by that add.

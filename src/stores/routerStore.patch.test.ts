@@ -106,6 +106,24 @@ describe('plugDevice', () => {
     expect(lastLog()?.message).toContain('music.exe');
   });
 
+  it('a plug that changes nothing says so in the log instead of returning silently', async () => {
+    const backend = installBackend();
+    reset({
+      devices: [SPEAKERS],
+      sessions: [MUSIC],
+      selectedPids: [1001],
+      routedPids: { 1001: ['speakers'] },
+    });
+
+    await state().plugDevice('speakers');
+
+    expect(backend.calls.filter((c) => c.cmd === 'apply_route')).toHaveLength(0);
+    expect(lastLog()?.message).toBe(i18next.t('log.plugNoop', { device: 'Speakers' }));
+    expect(lastLog()?.level).toBe('info');
+    // And nothing was routed a second time, so there is nothing to undo.
+    expect(state().undoSnapshot).toBeNull();
+  });
+
   it('lands on the sibling that already holds the program’s route', async () => {
     // The assignment and the engine are the executable's, kept under whichever
     // pid landed them. Plugging a sibling instead would leave the old engine

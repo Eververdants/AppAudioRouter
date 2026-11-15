@@ -258,13 +258,26 @@ export interface ReplacedRoute {
   previous: string[] | null;
 }
 
+/** One feed gesture's wires, as they stood before the undo takes them down. */
+export interface ReplacedFeed {
+  /** The target every source in this gesture was fed into — one plug lands a
+   * whole selection into one target, so the target is the gesture's constant. */
+  targetPid: number;
+  targetExe: string;
+  /** Each selected source whose wire landed, with the executable the card and
+   * the memory speak in. The pid is addressed back through `removeFeed`, which
+   * canonicalizes to the program's holder the same way the add did. */
+  sources: Array<{ pid: number; exe: string }>;
+}
+
 /**
- * What the last routing move replaced, so it can be put back.
+ * What the last move replaced, so it can be put back.
  *
  * Routing lands as you plug — a plug, an unplug and a make-main each overwrite
- * whatever the touched programs were playing through. This is the memory behind
- * the toast that offers to undo the move, one entry per program the backend
- * accepted.
+ * whatever the touched programs were playing through, and a feed plug lands one
+ * wire per selected source. This is the memory behind the toast that offers to
+ * undo the move: route offers carry one entry per program the backend accepted,
+ * the feed offer carries the wires that landed.
  */
 export interface UndoSnapshot {
   entries: ReplacedRoute[];
@@ -273,12 +286,17 @@ export interface UndoSnapshot {
   remembered: boolean;
   /** Display name of the device the move named — the card describes what just
    * happened ("plugged into X" / "unplugged from X"), and the undo puts the
-   * previous route back whatever that was. */
+   * previous route back whatever that was. Empty for a feed offer, whose card
+   * names programs instead of a device. */
   deviceName: string;
   /** What the card's sentence describes: a route that just landed (the
-   * default), a device just unplugged, or a program that just went back to the
-   * system default because its last device left. */
-  offer: 'plug' | 'unplug' | 'stop';
+   * default), a device just unplugged, a program that just went back to the
+   * system default because its last device left, or wires that just started
+   * feeding a program's input. */
+  offer: 'plug' | 'unplug' | 'stop' | 'feed';
+  /** The wires a feed offer puts back on — present only when `offer` is
+   * `'feed'`, whose `entries` stay empty: feeds are not routes. */
+  feed?: ReplacedFeed;
 }
 
 /** A live duplication engine and its ordered route targets. */

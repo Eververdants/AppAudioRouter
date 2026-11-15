@@ -111,6 +111,7 @@ export function createPatchSlice(set: SetRouterState, get: GetRouterState): Patc
       // put one device on a route twice. An unrouted program is plugged even
       // when the device is the one it already follows: the click is the intent
       // to pin it there, which is exactly what the old model could not express.
+      const device = deviceName(deviceId, get().devices);
       const moves = targets
         .map((target): Move | null => {
           const previous = routedNow[target.pid] ?? [];
@@ -118,8 +119,13 @@ export function createPatchSlice(set: SetRouterState, get: GetRouterState): Patc
           return { ...target, next: [...previous, deviceId], previous };
         })
         .filter((move): move is Move => move !== null);
-      if (moves.length === 0) return;
-      const device = deviceName(deviceId, get().devices);
+      if (moves.length === 0) {
+        // Every selected program is already plugged here: the click changed
+        // nothing, and a silent no-op reads as a press that missed. The log is
+        // the honest version of "nothing happened, and here is why".
+        get().addLog(i18next.t('log.plugNoop', { device }), 'info');
+        return;
+      }
       await landRoutes(set, get, {
         moves,
         device,
