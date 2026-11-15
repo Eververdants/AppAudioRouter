@@ -99,8 +99,10 @@
 - **送入（送进另一个程序的输入）是「附加」，不是改道（2026-10-24 起）**：引擎把源程序的音频当成**一路 tap** 写进载体的播放侧
   （`duplication/mirror.rs` 的 `MirrorChannel::feed_tap`），目标的捕获端钉到载体的录音侧。**源程序自己的输出一点不动**——设备路由照常出声，
   没路由就照常跟着系统默认。**与设备路由一样即插即用（2026-11-14 起）**：架子的「程序输入」组里每行一枚送入插孔（作用于**选中集**，
-  批量送入的错误卡由 `beginErrorBatch` 合流），线上的 ✕ 调 `removeFeed` 当场断开——`addFeed` / `removeFeed` 两个原语本来就是即时的，
-  两段式退出后它们成了唯一的路；记忆、恢复认领与三态日志都在它们里。送入没有撤销快照（与从前一致）：线的 ✕ 就是它的撤销。
+  批量送入的错误卡由 `beginErrorBatch` 合流——2026-11-15 起这合流搬进了 store 的 `addFeedsToTarget`，组件只负责瞄准），线上的 ✕ 调 `removeFeed` 当场断开——`addFeed` / `removeFeed` 两个原语本来就是即时的，
+  两段式退出后它们成了唯一的路；记忆、恢复认领与三态日志都在它们里。**送入也留撤销快照（2026-11-15 起）**：`addFeedsToTarget`
+  把一次手势成功落地的全部线缆收进一枚 `offer: 'feed'` 的快照（`UndoSnapshot.feed`），Undo 走 `removeFeed` 整批放下；
+  线上的 ✕ 立即断开并**丢弃** standing 的送入快照——手动动作对快照的道理与 `stopRoute` 相同。
   - **送入目标不要求有音频会话（2026-10-24 起）**：捕获端点的按进程钉写覆盖之后开始的会话，所以接收端可以是
     「运行中但从未出过声」的应用（闲置的录音机、停在菜单的游戏）。目标端的解析一律走**池子**
     （`feedTargetPool`：会话列表 ∪ 窗口应用快照；`list_window_apps` 在启动与打开选择器时各读一次，事件驱动无轮询）——
@@ -147,7 +149,7 @@
 - **单个镜像失败走自己的事件，不并进 `duplication-stopped`**：`duplication/render.rs` 的 `fail_mirror()` 发 `duplication-mirror-failed`（pid / generation / deviceId / error），引擎继续为其余设备播放。前端 `handleMirrorFailed` 用与引擎级事件**同一套 generation 守卫**（过期的镜像不得改动已经被替换掉的路由），再把该设备从 `routedPids[pid]` 里摘掉并写一条 error 日志点名它。
   修的是这个观感问题：以前只 `warn!` 到 release 会丢弃的 stderr，界面上整条路由看起来完整生效，但有一台设备根本没声音——和"程序坏了"没法区分。**不要把它并回 `duplication-stopped`**：那条会拆掉整个引擎，而这里其余设备还在正常出声。
 - `stop_route` 返回 `StopOutcome`（`released` / `pinned_device`）：没释放成功时前端写一条 error 日志点名那台设备，而不是报"已恢复系统默认"；设置页的「重置每应用音频输出」、以及 `refreshSessions` 发现被路由的 pid 消失后调用的 `releaseStaleRoutes()`，都归到同一套端点归还逻辑（见 [background.md](./background.md) 的「每应用端点分配的生命周期」）
-- **撤销是一个快照，不是一叠栈**：`undoSnapshot` 记下这一动作**替换掉的**每一条（原设备列表，含当时的顺序），撤销时逐条放回：非空按**快照里的原顺序**重路由（那是用户当时落地的顺序，主位不变），原本没有路由的走 `stopRoute`。即插即用下三动词各留一枚（`offer` 字段区分 plug / unplug / stop，撤销卡的句子跟着换），拔掉最后一台的那枚在 `stopRoute` **应答之后**才写入（被拒的停止没有东西可撤），且带 `keepUndo` 让 stop 路径不吞掉它。
+- **撤销是一个快照，不是一叠栈**：`undoSnapshot` 记下这一动作**替换掉的**每一条（原设备列表，含当时的顺序），撤销时逐条放回：非空按**快照里的原顺序**重路由（那是用户当时落地的顺序，主位不变），原本没有路由的走 `stopRoute`。即插即用下三动词各留一枚，送入手势也是（`offer` 字段区分 plug / unplug / stop / feed，撤销卡的句子跟着换；feed 的 `entries` 为空，线缆在 `feed.sources` 里），拔掉最后一台的那枚在 `stopRoute` **应答之后**才写入（被拒的停止没有东西可撤），且带 `keepUndo` 让 stop 路径不吞掉它。
   **记忆也要跟着处理**，否则下次启动会把刚撤掉的路由装回来：重路由那条用**与当初相同的 `remember` 标志**，于是旧设备列表被写回去；而 `stopRoute` 那条会**清掉**记忆——这里没有「写任意记忆」的命令，所以是清掉而不是还原，丢的是一条当时并未生效的记忆，比「撤销被悄悄翻回去」小得多。手动停止路由会**丢弃**快照（那条路由已被用户改过，再对它撤销就是逆着用户最后一次操作走）。
 - **显示名是显示层，exe 是身份层，两层不许互换**（2026-10-04 起）：`AudioSession.display_name`（`process_meta.rs`）按「窗口标题 → FileDescription → 无（前端显示 `exe_name`）」取链。窗口标题用**一次 `EnumWindows` 扫全表**拿，且**只有可见窗口有资格**（Z 序、无 owner、非 tool window 者优先；隐藏窗口的标题是别人的管件——steam.exe 有个不可见窗口标题就叫「无标题」，而可见的 Steam 窗口属于 steamwebhelper.exe——托盘常驻的程序理应落到 FileDescription）。FileDescription 读一次后按镜像路径在本轮枚举内缓存——浏览器十几个进程共享一个文件。
   - ⚠️ **`VerQueryValueW` 的长度单位有两套**：字符串值是**含 null 的字符数**，Translation 表才是**字节**——按字节读字符串曾把 "Microsoft Edge"（15 含 null）砍成 "Microso"。`file_description_reads_the_whole_string` 用真文件钉住这一点。

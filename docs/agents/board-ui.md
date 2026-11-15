@@ -4,6 +4,133 @@
 
 ---
 
+## ⚠️ 2026-11-15（第四轮）：冷静的工具感——排版去机印、左栏行重排、看板封顶（现行视觉/密度基线）
+
+交互模型与三动词一个没动；这一轮只动表达层，起因是用户口径：「界面不够专业，要专业易用」。
+
+### 调色板：亮色「暖纸 → 冷纸」
+
+- 亮色地台 `#f4f2ee` → `#f5f6f7`；文字、发丝线、阴影随之转中性冷灰。唯一事实来源仍是
+  `index.css`，同步三处：`:root`、`index.html` 首帧内联、`AppearanceSection` 的 `THEME_PREVIEW`。
+  **暗色一字未动**；accent 琥珀橙与三枚角色色不动——信号色是身份。
+
+### 排版：engrave 收缩为「标识符印刷」
+
+- **栏头、列头、组头、状态词不再是机印**（纪律详见 [theme.md](./theme.md) 的 `.engrave` 段）：
+  组头（Apps / Other outputs / Program inputs / Source gain）改 `text-xs font-medium text-text-muted`
+  句子式；列头（Device / Delay / Volume）同式，`en.json` 的 `colProgram/colDelay/colShare` 从
+  全大写改回句子式大小写；状态词（feeding n、Feeding/Broken/No carrier、Already plugged、向导示意卡
+  标签）改 `text-xs`。**别把大写 mono 标签请回来**——那是「仪器面板」味的来源，用户点名要去。
+- 引导卡步骤号 01–03 与 MAIN 徽章**保持机印**——它们是记号，不是句子。
+
+### 左栏行（`ProgramRail`） anatomy 重排
+
+- 新 anatomy：**勾选框视觉行首**（`order-first`，静息全不透明——`well` 底不变，不再 `opacity-60`）；
+  **Ring 灯移到行尾**（状态列语义，不再是「行首的假单选钮」；tone/live/title/`useLiveness` 闸门原样）；
+  行高 56 → 52；第二行 meta 容器改 sans `text-xs text-text-muted`，exe 名与 PID 保留
+  `font-mono tabular-nums`。
+- ⚠️ **DOM 顺序不许动**：名字按钮仍是行内第一个 `<button>`——`appRow` 的 `.first()`
+  （`e2e/fixtures.ts:98`，49 处 spec 全是 click）靠它命中「打开这个程序」而不是勾选框。
+  勾选框的行首是**视觉位**（flex `order`），要改成 DOM 行首必须连同 fixtures 一起改。
+
+### 看板封顶
+
+- 架子滚动内容（列头 + 程序卡 + 托盘 + 送入卡）与选中条内容包 `mx-auto w-full max-w-[960px]`
+  ——宽窗口不再把每行拉伸到整幅、数值不再飘到最远端。sticky 列头在普通 wrapper 内照常生效；
+  `layout.spec` 的 rail 304 / rack ≥520 / 无横向溢出不受影响。
+
+### 页头删除（本轮追加，用户指令）
+
+- **路由页头整条删除**（`RoutingHeader` 组件与文件一并删除：h1「Routing」+ 计数副题 + 右侧动作）——
+  标题栏的导航键已经说了「在这里」，其下再来一条大标题是同一句话说两遍。`PageHeader` 组件保留，
+  只剩活动页在用（All|Failures 段落选择 + Diagnose + Copy，那是功能行不是页头）。
+- **「全部回默认」落到选中条右端**（`SelectionStrip` 三分支各挂一枚，`routedCount > 0` 才显示）：
+  页头没了之后，路由域唯一的常驻条就是架子顶部这条；页头第三轮的迁移理由（它作用于路由、不属于程序清单）
+  依旧成立——架子正是路由面，选中条是它的头。⚠️ 三分支**都要**渲染：`routing.spec` 的 stop-all 一条
+  在 `landRoute`（选中态）之后即期待可见；`stopAllRail` 按 role+name 全局定位，位置无关。
+- 左栏头部 h-11 → h-12：与选中条同高，两列从标题栏下开始的第一条发丝线对齐。
+- `header.routingCount` / `header.routingIdle` 两枚键随页头删除（两语言同步删，对称测试仍绿）。
+
+### 其余页面的顺手修正
+
+- `ScrubReadout` 的可编辑提示线 1px 实线 → **1px 点线**（读作「可编辑值」而非超链接）；
+  常驻不撤（非 hover-only 的既定决定不变），hover/focus 仍升 accent。
+- 记录页 success 行文字中性化（`text-text-secondary`，绿只留给灯珠），error 行保持红。
+- `DelayRow` 的 `border-line` → `groove-b`，与 Row/Block 同一条发丝线。
+
+---
+
+## ⚠️ 2026-11-15（第三轮）：程序主视角——架子按程序分组 + 页面头体系（现行交互基线）
+
+全应用大改的三件事一次落定：**外壳与页面头**、**字阶上调**、**路由页分组轴反转**。前两件不动模型；第三件把本文最重的红线改写。
+
+### 分组轴反转：程序卡（B）
+
+- **新口径**：**程序卡是路由的唯一编辑面**。一张卡 = 一个被路由的程序；卡头 = 程序（图标 + 名字 + feeding n；gone 的程序以 PID 落款），卡内行 = 它的设备，**主位在前**。行内结构（角色座 / 设备名列 / 延迟 / 份额 + meter / 拔出）与三动词、`data-pair="{device.id}:{exe}"`、`data-row-value`、`data-make-main`、`data-unplug` **全部原样**——变的只是行按谁归档。
+- 「路由只由设备架表达」的旧红线就此**改写而非放松**：设备卡不再存在。旧红线防的是“同一批设备讲两遍”；现在每根线仍只画一遍，只是按程序归档。列头由 PROGRAM 改印 DEVICE（`rack.colProgram`）。
+- **排序**：选中程序的卡最前（`isSubject`），其余按枚举稳定序。
+- **托盘语义（跟手）**：无选中 = 未被占用的硬件；有选中 = **选中集尚未覆盖的输出**——包括被别的程序占用的（两个程序共享一台设备就是这么接的）。选中集全覆盖的设备不出 chip。chip 是唯一常驻插孔；`data-device-card` 从此只在 chip 上。
+- **添加输出 picker**：选中程序卡尾一行「Add an output」（`data-add-output`），**只在 `isSubject` 卡出现**——动作二分保持：菜单行调 `plugDevice`，仍作用于**选中集**；菜单行对「选中集全覆盖」的设备显示 `rack.plugConnected` 并禁用。焦点规矩照旧：开→焦点进首行，Escape 还给触发钮，外部按下不还。`PlugJack` 简化回两态（✓ 态移进 picker 行）。
+- **行内 sr-only exe**：每行带一个隐形 exe——读屏走进行里仍能听到这对（设备，程序）的两端；pairRow fixture 因此改为「按程序卡定位 + 行内设备名过滤」，40+ 调用点零改。
+
+### 外壳与页面头（A）
+
+- 导航三键从右上移到**左上**（品牌之后），键内加 13px 图标；`data-view` / `aria-current` 原样。窗口键留在右上（`ml-auto`）。**不建左导航栏**——2026-11-07 删过的“两根竖栏”不许回来。
+- `PageHeader`（新组件）：h1（`text-lg`）+ 计数副题 + 右侧动作。路由页头副题**只写计数**（`header.routingCount`「n programmes on m devices」），永不列名单——副题一旦点名行就成了第二份路由摘要；「全部回默认」ConfirmButton 从左栏头部迁来（`stopAllRail` 助手按 role+name 定位，不受影响）。
+- 活动页头 = All|Failures `SegmentedControl`（`layoutId="log-filter"`）+ Diagnose + Copy；日志行升级：时间戳 mono 右对齐定宽列、消息 `text-sm` sans、行高加大；空态给图标锚。日志容器仍 `tabIndex={0}`、仍无 live region。
+- **空态引导卡**：`routedPids` 为空时三步卡（`rack.guideTitle/guideStep1-3`）替代孤立列头；列头只在有程序卡时渲染。
+
+### 字阶与图形（C）
+
+- `xs 12→13`、`sm 13→14`、`base 14→15`、`lg 20→24`；`micro 10` 不动（改的是 `tailwind.config.ts` 令牌，不是调用点）。
+- `DeviceGlyph`（`lib/deviceIcon.tsx`）：按设备名启发式给硬件一枚 14px glyph（耳机/音箱/显示器/同轴/通用），托盘 chip、程序卡行、设置页 DelayRow 三处共用。
+- 份额行加 3px meter（设定值可视化，不是电平表；颜色随层：橙 = 路由覆盖、灰 = 设备层）。延迟是带符号值，不画。
+
+### e2e 钩子表变更
+
+| 钩子 | 现在落在哪 |
+| --- | --- |
+| `data-program-card={exe}` | 一张程序卡（新） |
+| `data-device-card={id}` | **只**是托盘 chip |
+| `data-add-output` | 选中程序卡尾的添加输出行 |
+| `data-pair` / `data-row-value` / `data-make-main` / `data-unplug` / `data-plug` / `data-feed-*` | 原样 |
+
+向导的 `BoardSketch` 与 `wizard.boardBody/boardPoint1` 同步改为程序卡叙事。
+
+---
+
+## ⚠️ 2026-11-15（第二轮）：表达层补课——看得见的多选、可发现的换主输出、送入的撤销卡
+
+交互模型一个没动（三个动词、即插即用、单槽撤销快照）；这一轮把上一轮留在 title / aria 里的语义搬回明面：
+
+- **选中状态可见**：左栏勾选框静息 `opacity-30` → **`opacity-60`**（旧值曾被写成"常驻"，但 30% 在墨底上等于没有）；
+  批量加入的行 wash `bg-accent/[0.07]` → **`[0.14]`**（仍低于 subject 的实底 pane）。选中条多选分支句尾有一枚
+  **「清空选择」**按钮（新 store 动作 `clearSelection`）——批量需要一枚一次全撤的门。
+- **空选中不再是一块死区**：选中条空分支升级为 `text-text-secondary` + 一枚 accent 左向箭头（静态路标，不是循环）；
+  `PlugJack` 禁用时 `title` 换 `rack.plugIdle`——禁用的原因对鼠标用户可见。
+- **换主输出的座有了动词的脸**：副本行开座里 6px 灰点换成 **11px ⇄ 交换箭头**（currentColor，hover/focus 升 accent），
+  并补上 focus ring。`data-make-main` / title / aria 原样。
+- **插孔会报告「已连接」**：选中集**全部**已插在本设备时，`+` 变 **✓**（`rack.plugConnected`），仍可点击——点击是 no-op，
+  store 写一条 `log.plugNoop`（`patch.ts` 的静默 return 退役）。
+- **送入有了撤销卡**（推翻 state.md 的旧决定）：`addFeedsToTarget` 把一次手势成功落地的全部线缆收进一枚
+  `offer: 'feed'` 快照（`UndoSnapshot.feed`），Undo 走 `removeFeed` 整批放下；线上的 ✕ 立即断开并丢弃 standing 快照。
+  `Toast` 的句子映射加了 feed 分支（`toast.feeded` / `toast.feededMany`）。
+- **左栏第二行写设备名**：已路由行 `out ×{{n}}` → 设备名（route 顺序主位在前，最多 2 个，更多 `+n`；名字查不到逐个跳过，
+  全查不到回退 `outputsCount`）。`feeding n` 与 PID 后缀**保留**（PID 常驻是文档化决定，见 [state.md](./state.md)）。
+  e2e 的 `out ×1` 钉已改为设备名钉。
+- **数值的层语义有了词**：delay / share 的 ScrubReadout `hint` 前拼 `rack.layerRoute` / `rack.layerDevice`
+  （色仍是编码，词是解释）；DELAY / VOLUME 列头、`SOURCE GAIN` 标签各挂一句 title。
+- **ScrubReadout 的编辑提示线常驻**：`bg-text-muted/25` 静息、hover/focus 升 accent——hover-only 的 affordance
+  对别的手不存在。
+- **列头粘住**：架顶 PROGRAM / DELAY / VOLUME 行 `sticky top-0 z-10 bg-primary groove-b`——卡片从下面滑过时列头不走。
+- **送入卡封顶**：候选列表 `max-h-[224px] overflow-y-auto`——卡片不再无限生长，把折叠线下的工作顶走
+  （本轮走查的原话：第二主角被排成了脚注）。
+- **`Ring` 接受可选 `title`**：左栏行首的环挂着 `rail.ringSounding` / `rail.ringSilent`——它长得像 radio 但它是灯，
+  pointer 用户现在能被告知这一点。环的形状语言（正圆家族）不动。
+- **导航键帽 24 → 28px**（`h-7`）。
+
+---
+
 ## ⚠️ 2026-11-15：「Signal Ink」重制——架子从「一块大井」变成「墨面 + 卡片 + 托盘」（现行视觉）
 
 交互模型与 [2026-11-14](#️-2026-11-14路由页换成设备架交互即插即用现行) 的三条动词完全一致；这一轮只重做表达：
@@ -228,8 +355,8 @@
 
 - 送入**是计划**（2026-10-24 起，与设备路由同一个两段式）：选择器把目标加进送入计划 `selectedFeedPids`，
   hub 落地——它一端由引擎写（引擎多跑一路 tap，把源的音频写进载体的播放侧），另一端钉在目标上
-  （目标的捕获端 ← 载体的录音侧）；撤销同样是两拍（✕ 撤出计划、再按 hub），**没有送入专属的撤销 Toast**
-  （`feedUndo` 已删）。**源程序自己的输出一个字节都不动**——它正被路由到设备时设备照常出声，没路由时照常跟着系统默认。
+  （目标的捕获端 ← 载体的录音侧）；撤销与设备路由共用同一张 Toast（2026-11-15 起：一次手势一枚 `offer: 'feed'` 快照，
+  Undo 走 `removeFeed` 整批放下），线上的 ✕ 立即断开。**源程序自己的输出一个字节都不动**——它正被路由到设备时设备照常出声，没路由时照常跟着系统默认。
 - 三态由 `feedLiveness()` 判定，卡上照实写（只对**已落地**的行说；未落地的行是提案，写计划词「送入」）：
   **`live`（送入）= 载体已配**——送入是附加的一路（引擎把同一份音频写进载体），**与设备路由并存**，设备照常出声；
   **`suspended`（已断开）= 载体已配、但写入载体的那一路断了**（引擎报 `feed-tap-failed`，`feedTapFailures` 记着），重新选一次送入即恢复；
