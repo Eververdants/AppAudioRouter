@@ -78,6 +78,11 @@ test('a feed is refused at the plug, rule and all', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText(
     "feeding a program's input needs process loopback",
   );
+  // And the rollback is real, not only a sentence: the rule this plug would
+  // have recorded is gone from the memory, so nothing is left to resurrect on
+  // the next boot and the same machine asked again is refused the same way.
+  const feeds = await page.evaluate(() => window.__AAR__?.state.feeds ?? []);
+  expect(feeds).toHaveLength(0);
 });
 
 /** The rack's feed group, addressed by the target program's exe. */

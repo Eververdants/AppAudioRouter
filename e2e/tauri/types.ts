@@ -203,6 +203,8 @@ export interface BridgeConstants {
   /** `config::PRIMARY_VOLUME_MIN_PERCENT` / `config::SOURCE_VOLUME_NEUTRAL`. */
   PRIMARY_VOLUME_MIN_PERCENT: number;
   SOURCE_VOLUME_NEUTRAL: number;
+  /** `config::SOURCE_VOLUME_MAX`: the ceiling a program's own level may reach. */
+  SOURCE_VOLUME_MAX: number;
 }
 
 /** The shared page-side context: the one thing the command domain modules touch,

@@ -76,7 +76,11 @@ export function registerFeedCommands(): void {
     if (targetExe.trim().length === 0) {
       throw new Error('the receiving program of a feed needs the program it applies to');
     }
-    if (!state.feeds.some(([s, t]: [string, string]) => s === sourceExe && t === targetExe)) {
+    const rulePreExisted = state.feeds.some(
+      ([s, t]: [string, string]) =>
+        s.toLowerCase() === sourceExe.toLowerCase() && t.toLowerCase() === targetExe.toLowerCase(),
+    );
+    if (!rulePreExisted) {
       state.feeds = [...state.feeds, [sourceExe, targetExe]];
     }
     const configured = state.feedCarrier.render !== null && state.feedCarrier.capture !== null;
@@ -86,6 +90,18 @@ export function registerFeedCommands(): void {
     // a machine without process loopback the real command refuses here — its
     // rollback takes the rule and the capture pin back off, so nothing stands.
     if (!state.osSupport.loopback) {
+      // `feeds.rs`'s rollback: a rule this call created goes back off, so a
+      // refused landing leaves nothing standing; a pre-existing rule survives
+      // like it survives the target's own restart.
+      if (!rulePreExisted) {
+        state.feeds = state.feeds.filter(
+          ([s, t]: [string, string]) =>
+            !(
+              s.toLowerCase() === sourceExe.toLowerCase() &&
+              t.toLowerCase() === targetExe.toLowerCase()
+            ),
+        );
+      }
       throw new Error(
         `feeding a program's input needs process loopback (Windows 11, build 20348 or ` +
           `newer); this machine reports ${state.osSupport.build ?? 'an unreadable build'}`,
@@ -104,8 +120,15 @@ export function registerFeedCommands(): void {
     if (sourcePid === 0 || targetPid === 0) {
       throw new Error('a feed needs two real processes');
     }
-    const sourceExe = state.sessions.find((s: BridgeSession) => s.pid === sourcePid)?.exe_name;
-    const targetExe = state.sessions.find((s: BridgeSession) => s.pid === targetPid)?.exe_name;
+    // The real command names the rule from the pins first, then the live
+    // process (`feeds.rs`); the fake has no endpoint books, so the live pool
+    // is sessions ∪ window apps — a feed into a silent windowed program has no
+    // session, and resolving from sessions alone could add it but never remove it.
+    const nameOf = (pid: number): string | undefined =>
+      state.sessions.find((s: BridgeSession) => s.pid === pid)?.exe_name ??
+      state.windowApps.find((s: BridgeSession) => s.pid === pid)?.exe_name;
+    const sourceExe = nameOf(sourcePid);
+    const targetExe = nameOf(targetPid);
     if (sourceExe === undefined || targetExe === undefined) {
       // The real command refuses when neither the pins nor the process can
       // name the rule — answering `Ok` would report a removal that did not

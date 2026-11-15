@@ -13,18 +13,45 @@
 export function registerTuningCommands(): void {
   const { state, handlers } = window.__AAR_BRIDGE__;
 
-  /** `config::DELAY_MAX_MS`: a magnitude beyond it is refused, not clamped. */
-  const { DELAY_MAX_MS, PRIMARY_VOLUME_MIN_PERCENT, SOURCE_VOLUME_NEUTRAL } =
-    window.__AAR_CONSTANTS__;
+  const {
+    DELAY_MAX_MS,
+    PRIMARY_VOLUME_MIN_PERCENT,
+    SOURCE_VOLUME_NEUTRAL,
+    SOURCE_VOLUME_MAX,
+    MAX_DEVICE_ID_LEN,
+  } = window.__AAR_CONSTANTS__;
+
+  /** `audio::routing::validate_device_id` (`routing/endpoints.rs`): the key is
+   *  checked even though a delay never reaches a COM call — a blank or absurd id
+   *  is an entry no enumeration can name, list back or clear. */
+  const validateDeviceId = (deviceId: string): void => {
+    if (deviceId.length === 0) throw new Error('empty device id');
+    if (deviceId.length > MAX_DEVICE_ID_LEN) throw new Error('device id too long');
+  };
+
+  /** `DelayMap::default_of`: the device's own delay, 0 when unset. The route
+   *  layer's delete-on-equal rule reads this, so the fake keeps the device layer
+   *  it already stores rather than pretending it cannot see it. */
+  const deviceDelayOf = (deviceId: string): number =>
+    state.delays.find(([id]: [string, number]) => id === deviceId)?.[1] ?? 0;
+
+  /** `VolumeMap::default_of`: the device's own share, 100 (the neutral) when
+   *  unset. */
+  const deviceShareOf = (deviceId: string): number =>
+    state.volumes.find(([id]: [string, number]) => id === deviceId)?.[1] ?? 100;
 
   handlers.set('get_device_delays', () => state.delays);
   handlers.set('set_device_delay', (payload) => {
     const deviceId = String(payload.deviceId);
     const delayMs = Number(payload.delayMs);
-    // `DelayConfig::set`: 0 removes the entry, a magnitude past the hard
-    // bound is refused rather than clamped, and anything else is persisted
-    // so a later boot reads the same number back.
-    if (!Number.isFinite(delayMs)) return null;
+    // `delay_ms: i32` never deserializes a non-finite value, and the command
+    // validates the key before `DelayConfig::set` refuses a magnitude past the
+    // rail. 0 removes the entry; anything else is persisted so a later boot
+    // reads the same number back.
+    if (!Number.isFinite(delayMs)) {
+      throw new Error(`delay ${payload.delayMs} is not a whole number of milliseconds`);
+    }
+    validateDeviceId(deviceId);
     if (Math.abs(delayMs) > DELAY_MAX_MS) {
       throw new Error(`delay ${delayMs} ms is outside the supported ±${DELAY_MAX_MS} ms bound`);
     }
@@ -36,11 +63,13 @@ export function registerTuningCommands(): void {
   handlers.set('set_device_volume', (payload) => {
     const deviceId = String(payload.deviceId);
     const percent = Number(payload.percent);
-    // `set_device_volume`: a share outside 0-100 is refused rather than
-    // clamped, and the neutral 100 clears the entry — the same rule
-    // `set_primary_volume` follows, so a later boot reads back exactly what
-    // the sliders left behind.
-    if (percent > 100) throw new Error('volume out of range 0-100');
+    // `percent: u32` never deserializes a negative, and the command body refuses
+    // anything above 100 before it validates the key. `VolumeConfig::set` then
+    // clears the entry at the neutral 100 — the same rule the route layer keeps.
+    if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
+      throw new Error('volume out of range 0-100');
+    }
+    validateDeviceId(deviceId);
     const rest = state.volumes.filter(([id]: [string, number]) => id !== deviceId);
     state.volumes = percent === 100 ? rest : [...rest, [deviceId, percent]];
     return null;
@@ -50,24 +79,27 @@ export function registerTuningCommands(): void {
     const exeName = String(payload.exeName);
     const deviceId = String(payload.deviceId);
     const delayMs = Number(payload.delayMs);
-    // `set_route_delay`'s rules, in its own words: the bound is the same rail
-    // the device layer keeps, and writing the device's own value — or 0 over
-    // an unset device — removes the override, because inheriting is the
-    // absence. A blank program name is a key nothing can read back.
+    // `set_route_delay`: the key is required, then validated, then
+    // `DelayMap::store_override` refuses a magnitude past the rail and removes
+    // the override when it repeats the device's own value — inheriting is the
+    // absence, and a second copy of the same number is a drift waiting to happen.
+    if (!Number.isFinite(delayMs)) {
+      throw new Error(`delay ${payload.delayMs} is not a whole number of milliseconds`);
+    }
     if (exeName.trim().length === 0) {
       throw new Error('a route delay needs the program it applies to');
     }
+    validateDeviceId(deviceId);
     if (Math.abs(delayMs) > DELAY_MAX_MS) {
       throw new Error(`delay ${delayMs} ms is outside the supported ±${DELAY_MAX_MS} ms bound`);
     }
     const rest = state.routeDelays.filter(
       ([e, d]) => !(e.toLowerCase() === exeName.toLowerCase() && d === deviceId),
     );
-    // The fake cannot compare against the device's own value (it does not
-    // model the two layers collapsing), so the drop-at-inherited rule it can
-    // keep honestly is the 0-over-nothing one; any other value is stored.
     state.routeDelays =
-      delayMs === 0 ? rest : [...rest, [exeName, deviceId, delayMs] as [string, string, number]];
+      delayMs === deviceDelayOf(deviceId)
+        ? rest
+        : [...rest, [exeName, deviceId, delayMs] as [string, string, number]];
     return null;
   });
   handlers.set('get_route_volumes', () => state.routeVolumes);
@@ -75,23 +107,25 @@ export function registerTuningCommands(): void {
     const exeName = String(payload.exeName);
     const deviceId = String(payload.deviceId);
     const percent = Number(payload.percent);
-    if (percent > 100) throw new Error('volume out of range 0-100');
+    // `set_route_volume`: u32 first, then the key, then the 0-100 rail, then the
+    // device id. `VolumeMap::store_override` removes the override at the neutral
+    // 100 *or* at the device's own share — the same delete-on-equal the delays
+    // keep, so writing the inherited number back returns the copy to its device.
+    if (!Number.isFinite(percent) || percent < 0) {
+      throw new Error('volume out of range 0-100');
+    }
     if (exeName.trim().length === 0) {
       throw new Error('a route share needs the program it applies to');
     }
-    // The neutral 100 removes the override, the same rule the device layer
-    // keeps; the fake cannot know the device's own value to compare against,
-    // so the drop-at-neutral rule is what it replicates.
-    if (percent < 100) {
-      const rest = state.routeVolumes.filter(
-        ([e, d]) => !(e.toLowerCase() === exeName.toLowerCase() && d === deviceId),
-      );
-      state.routeVolumes = [...rest, [exeName, deviceId, percent]];
-    } else {
-      state.routeVolumes = state.routeVolumes.filter(
-        ([e, d]) => !(e.toLowerCase() === exeName.toLowerCase() && d === deviceId),
-      );
-    }
+    if (percent > 100) throw new Error('volume out of range 0-100');
+    validateDeviceId(deviceId);
+    const rest = state.routeVolumes.filter(
+      ([e, d]) => !(e.toLowerCase() === exeName.toLowerCase() && d === deviceId),
+    );
+    state.routeVolumes =
+      percent >= 100 || percent === deviceShareOf(deviceId)
+        ? rest
+        : [...rest, [exeName, deviceId, percent]];
     return null;
   });
   handlers.set('get_primary_volumes', () => state.primaryVolumes);
@@ -101,16 +135,23 @@ export function registerTuningCommands(): void {
     // `PrimaryVolumeMap::store`: the span is the floor through the neutral
     // value — a stored 0 would make the captured stream true silence — and a
     // blank program name is a key nothing can read back. 100 (the neutral) is
-    // stored as "no entry", the same rule the real backend follows.
+    // stored as "no entry", and one exe holds one entry whatever case it was
+    // written under, the same rule every exe-keyed map keeps.
     if (exeName.trim().length === 0) {
       throw new Error('a program volume needs the program it applies to');
     }
-    if (percent < PRIMARY_VOLUME_MIN_PERCENT || percent > SOURCE_VOLUME_NEUTRAL) {
+    if (
+      !Number.isFinite(percent) ||
+      percent < PRIMARY_VOLUME_MIN_PERCENT ||
+      percent > SOURCE_VOLUME_NEUTRAL
+    ) {
       throw new Error(
         `primary volume ${percent} is out of range (${PRIMARY_VOLUME_MIN_PERCENT}–${SOURCE_VOLUME_NEUTRAL})`,
       );
     }
-    const rest = state.primaryVolumes.filter(([name]) => name !== exeName);
+    const rest = state.primaryVolumes.filter(
+      ([name]) => name.toLowerCase() !== exeName.toLowerCase(),
+    );
     state.primaryVolumes = percent === SOURCE_VOLUME_NEUTRAL ? rest : [...rest, [exeName, percent]];
     return null;
   });
@@ -118,10 +159,22 @@ export function registerTuningCommands(): void {
   handlers.set('set_source_volume', (payload) => {
     const exeName = String(payload.exeName);
     const percent = Number(payload.percent);
-    // 100 is the neutral level and is stored as "no entry", the same rule
-    // the real backend follows.
-    const rest = state.sourceVolumes.filter(([name]) => name !== exeName);
-    state.sourceVolumes = percent === 100 ? rest : [...rest, [exeName, percent]];
+    // `set_source_volume`: the key is required, then `SourceVolumeMap::store`
+    // refuses a level past the ceiling rather than clamping. 100 is the neutral
+    // and is stored as "no entry"; one exe holds one entry whatever its case.
+    if (!Number.isFinite(percent) || percent < 0) {
+      throw new Error(`source volume ${percent} is out of range (0–${SOURCE_VOLUME_MAX})`);
+    }
+    if (exeName.trim().length === 0) {
+      throw new Error('a program level needs the program it applies to');
+    }
+    if (percent > SOURCE_VOLUME_MAX) {
+      throw new Error(`source volume ${percent} is out of range (0–${SOURCE_VOLUME_MAX})`);
+    }
+    const rest = state.sourceVolumes.filter(
+      ([name]) => name.toLowerCase() !== exeName.toLowerCase(),
+    );
+    state.sourceVolumes = percent === SOURCE_VOLUME_NEUTRAL ? rest : [...rest, [exeName, percent]];
     return null;
   });
   handlers.set('align_source_levels', () => {

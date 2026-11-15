@@ -1,6 +1,8 @@
 import type { BridgeState } from './types';
 
-/** The default graph the specs start from: three devices, two apps playing. */
+/** The default graph the specs start from: three devices, two apps holding
+ *  sessions. Neither is marked `playing` — absent reads as "not sounding", and
+ *  a spec about the actual path sets it explicitly. */
 export const DEFAULT_STATE: BridgeState = {
   devices: [
     { id: 'speakers', name: 'Speakers' },

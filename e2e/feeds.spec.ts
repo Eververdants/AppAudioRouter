@@ -113,8 +113,13 @@ test('a device route and a feed are two verbs, and neither takes the other down'
   expect(await callsFor(page, 'set_feed_target')).toHaveLength(1);
 
   // And stopping the route leaves the wire alone: the backend puts the tap back
-  // on an engine of its own, so the rack has nothing to change.
+  // on an engine of its own, so the rack has nothing to change. The header's
+  // stop is confirm-once — the first press only arms it, so without the second
+  // the route is never stopped and the assertion below would be vacuous.
   await stopAllRail(page).click();
+  expect(await callsFor(page, 'stop_route')).toHaveLength(0);
+  await stopAllRail(page).click();
+  expect(await callsFor(page, 'stop_route')).toHaveLength(1);
   await expect(
     feedTargetRow(page, 'game.exe').locator('[data-feed-wire="music.exe"]'),
   ).toContainText('Feeding');

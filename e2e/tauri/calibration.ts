@@ -88,11 +88,6 @@ export function registerCalibrationCommands(): void {
     const device = typeof payload.deviceId === 'string' ? payload.deviceId : '';
     if (device.length === 0) return Promise.reject(new Error('empty device id'));
     if (device.length > MAX_DEVICE_ID_LEN) return Promise.reject(new Error('device id too long'));
-    // The next thing the real command does is `GetDevice`, which fails for an
-    // endpoint the machine does not have.
-    if (!state.devices.some((d: BridgeDevice) => d.id === device)) {
-      return Promise.reject(new Error('GetDevice failed: element not found (injected)'));
-    }
     const token = runTokenOf(payload.run);
     const refusal = beginCalibrationRun(token);
     if (refusal !== null) {
@@ -100,6 +95,15 @@ export function registerCalibrationCommands(): void {
       // start never took the slot, so it leaves no run and no marker behind.
       books.refusals.push({ token, message: refusal, at: performance.now() });
       return Promise.reject(new Error(refusal));
+    }
+    // `GetDevice` runs inside the worker AFTER `begin` admits the run, so a bad
+    // endpoint is found with the busy flag already taken — and the guard hands
+    // it back on the failure, exactly as the real command's does. Checking it
+    // before `begin` would leave a cancel mark unconsumed and refuse the next
+    // start for a stop nobody asked for.
+    if (!state.devices.some((d: BridgeDevice) => d.id === device)) {
+      books.busy = false;
+      return Promise.reject(new Error('GetDevice failed: element not found (injected)'));
     }
 
     const reps = clampInt(payload.reps, TONE_REPS_DEFAULT, 1, TONE_REPS_MAX);

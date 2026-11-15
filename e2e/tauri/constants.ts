@@ -71,6 +71,9 @@ export function bridgeConstants(): void {
    *  could undo. 100 (the neutral) is stored by removal. */
   const PRIMARY_VOLUME_MIN_PERCENT = 5;
   const SOURCE_VOLUME_NEUTRAL = 100;
+  /** `config::SOURCE_VOLUME_MAX`: a program's own level may amplify up to this,
+   *  and `SourceVolumeMap::store` refuses anything past it rather than clamping. */
+  const SOURCE_VOLUME_MAX = 400;
 
   window.__AAR_CONSTANTS__ = {
     TONE_BURST_MS,
@@ -92,5 +95,6 @@ export function bridgeConstants(): void {
     DELAY_MAX_MS,
     PRIMARY_VOLUME_MIN_PERCENT,
     SOURCE_VOLUME_NEUTRAL,
+    SOURCE_VOLUME_MAX,
   };
 }

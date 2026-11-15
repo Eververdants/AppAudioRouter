@@ -11,8 +11,9 @@ export function registerMemoryCommands(): void {
 
   handlers.set('get_remembered_routes', () => state.remembered);
   handlers.set('clear_route', (payload) => {
+    const exe = String(payload.exeName).toLowerCase();
     state.remembered = state.remembered.filter(
-      ([name]: [string, string[]]) => name !== payload.exeName,
+      ([name]: [string, string[]]) => name.toLowerCase() !== exe,
     );
     return null;
   });
@@ -21,10 +22,14 @@ export function registerMemoryCommands(): void {
     // per-app endpoint assignments belong to the release reset (it reaches
     // what the user set by hand), the primary volumes are the program's own
     // session volume, and close-to-tray with the startup entry are habits.
+    // `DelayConfig::clear` / `VolumeConfig::clear` wipe both layers — the device
+    // value and the route override — so the override tables go too.
     state.remembered = [];
     state.feeds = [];
     state.delays = [];
     state.volumes = [];
+    state.routeDelays = [];
+    state.routeVolumes = [];
     state.sourceVolumes = [];
     return null;
   });
