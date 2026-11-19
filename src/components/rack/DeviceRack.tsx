@@ -151,6 +151,7 @@ export function DeviceRack() {
                       program={program}
                       devices={rackDevices}
                       connectedIds={connectedIds}
+                      showHeader={programs.length > 1}
                     />
                   ))}
                 </div>

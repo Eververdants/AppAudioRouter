@@ -157,7 +157,7 @@ export function FeedTargets() {
         </div>
 
         {/* Bounded, so the card can never grow past the window. */}
-        <div className="flex max-h-[240px] flex-col overflow-y-auto px-4 pb-2 pt-2">
+        <div className="flex max-h-[160px] flex-col overflow-y-auto px-4 pb-2 pt-2">
           {candidates.length === 0 && (
             <p className="py-2 text-xs text-text-muted">
               {q !== '' ? t('rack.feedNoMatch') : t('rack.feedEmpty')}

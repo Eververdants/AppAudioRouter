@@ -124,10 +124,6 @@ export function AboutSection({
           {profileNote}
         </p>
       )}
-      <div className="flex items-center justify-between gap-4 py-3">
-        <span className="text-sm font-medium text-text-primary">App Audio Router</span>
-        <span className="font-mono text-xs tabular-nums text-text-muted">v{__APP_VERSION__}</span>
-      </div>
     </>
   );
 }

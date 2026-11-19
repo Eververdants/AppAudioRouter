@@ -25,7 +25,7 @@
   --bg-tertiary: #efeff1;
   --text-primary: #151619;
   --text-secondary: #565a61;
-  --text-muted: #83878e;
+  --text-muted: #6b6f76;
   /* The one accent. #2f5bd7 clears 5.7:1 as text on white and takes white
      text on top of it. */
   --accent: #2f5bd7;
@@ -33,6 +33,12 @@
   --accent-muted: rgba(47, 91, 215, 0.1);
   --accent-ink: #ffffff;
   --error: #b42318;
+
+  /* The primary action: the page's ink, inverted. Blue is a state colour, not
+     a call to action. */
+  --primary-fill: #151619;
+  --primary-fill-hover: #2b2d31;
+  --primary-ink: #ffffff;
 
   --surface: #ffffff;
   --surface-sunken: #f0f0f2;
@@ -50,7 +56,7 @@
   --accent-rgb: 47 91 215;
   --error-rgb: 180 35 24;
   --bg-tertiary-rgb: 239 239 241;
-  --text-muted-rgb: 131 135 142;
+  --text-muted-rgb: 107 111 118;
   --hairline-rgb: 226 226 229;
   --surface-rgb: 255 255 255;
 }
@@ -60,12 +66,16 @@
   --bg-tertiary: #121316;
   --text-primary: #f2f3f4;
   --text-secondary: #a4a8af;
-  --text-muted: #75797f;
+  --text-muted: #8b9099;
   --accent: #8aa4ff;
   --accent-hover: #a6b9ff;
   --accent-muted: rgba(138, 164, 255, 0.13);
   --accent-ink: #0a1024;
   --error: #f2776a;
+
+  --primary-fill: #f2f3f4;
+  --primary-fill-hover: #dcdde0;
+  --primary-ink: #0d0e10;
 
   --surface: #161719;
   --surface-sunken: #090a0b;
@@ -79,7 +89,7 @@
   --accent-rgb: 138 164 255;
   --error-rgb: 242 119 106;
   --bg-tertiary-rgb: 18 19 22;
-  --text-muted-rgb: 117 121 127;
+  --text-muted-rgb: 139 144 153;
   --hairline-rgb: 42 44 49;
   --surface-rgb: 22 23 25;
 }
@@ -108,7 +118,7 @@
     inset: -4px;
   }
 
-  /* One press micro-interaction for every plain (non-Motion) button. */
+  /* The one press micro-interaction for every plain (non-Motion) button. */
   .pressable {
     transition:
       transform 0.15s ease,
@@ -118,6 +128,16 @@
   }
   .pressable:active:not(:disabled) {
     transform: scale(0.96);
+  }
+
+  /* The main verb of a surface. Contrast, not colour: ink in light, paper in
+     dark. One per surface. */
+  .btn-primary {
+    background: var(--primary-fill);
+    color: var(--primary-ink);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--primary-fill-hover);
   }
 
   @media (prefers-reduced-motion: reduce) {

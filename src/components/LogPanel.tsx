@@ -27,7 +27,7 @@ const LogRow = memo(function LogRow({ log }: { log: LogEntry }) {
       animate={{ opacity: 1 }}
       transition={FADE}
       transformTemplate={MAIN_THREAD_TRANSFORM}
-      className={`flex items-baseline gap-3 py-2 [overflow-wrap:anywhere] ${
+      className={`flex items-baseline gap-3 border-b border-line py-2 [overflow-wrap:anywhere] last:border-b-0 ${
         log.level === 'error' ? 'text-error' : 'text-text-secondary'
       }`}
     >
@@ -109,7 +109,7 @@ export function LogPanel() {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex h-full min-h-0 flex-1 flex-col">
       <header className="flex h-12 flex-none items-center gap-4 px-4">
         <h1 className="min-w-0 truncate text-base font-semibold tracking-tight text-text-primary">
           {t('shell.nav.activity')}
@@ -173,7 +173,7 @@ export function LogPanel() {
         // second voice talking over the interface.
         <div
           tabIndex={0}
-          className="well min-h-0 flex-1 overflow-y-auto px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+          className="min-h-0 flex-1 overflow-y-auto px-4 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
         >
           {shown.map((log) => (
             <LogRow key={log.id} log={log} />

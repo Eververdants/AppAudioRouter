@@ -367,10 +367,6 @@ export function DiagnosticsSheet() {
             ))}
           </ol>
         )}
-
-        <p className="mt-auto max-w-[720px] pt-6 text-xs leading-relaxed text-text-muted">
-          {t('diag.note')}
-        </p>
       </motion.div>
     </div>
   );

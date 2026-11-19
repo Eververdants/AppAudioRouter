@@ -48,24 +48,24 @@ export function StartupWizard() {
   const toggleCloseToTray = useRouterStore((s) => s.toggleCloseToTray);
   const resetPinnedEndpoints = useRouterStore((s) => s.resetPinnedEndpoints);
   /** The inherit question's answer: keeping is the default, and the words
-   *  under the choice change with it so neither answer is a blind press. */
+   * under the choice change with it so neither answer is a blind press. */
   const [keepSettings, setKeepSettings] = useState(true);
   const [cleaning, setCleaning] = useState(false);
   /** Why the inherit step could not be carried out, in the backend's own words.
-   *  It holds the step: the tour will not be offered to this machine twice, so
-   *  advancing past a wipe that failed would report a clean slate that is not. */
+   * It holds the step: the tour will not be offered to this machine twice, so
+   * advancing past a wipe that failed would report a clean slate that is not. */
   const [cleanError, setCleanError] = useState<string | null>(null);
   /** Guards the wipe against a second door reaching it while the first is still
-   *  running: Skip and Escape are not buttons the `cleaning` flag can disable. */
+   * running: Skip and Escape are not buttons the `cleaning` flag can disable. */
   const settling = useRef(false);
   /** The wipe already succeeded once. Back can return to the inherit screen,
-   *  and a second pass through it must not run the wipe again — nor report a
-   *  failure for a wipe that landed. */
+   * and a second pass through it must not run the wipe again — nor report a
+   * failure for a wipe that landed. */
   const wiped = useRef(false);
   /** The legacy-endpoints reset's flight and outcome live here, not in the
-   *  step: a step unmounts when the footer moves on, and state kept inside it
-   *  would let a second press race the first reset for the same processes —
-   *  the reason the settings page lifts its own copy of this action. */
+   * step: a step unmounts when the footer moves on, and state kept inside it
+   * would let a second press race the first reset for the same processes —
+   * the reason the settings page lifts its own copy of this action. */
   const [resetBusy, setResetBusy] = useState(false);
   const [resetOutcome, setResetOutcome] = useState<ResetOutcome | null>(null);
 
@@ -110,9 +110,9 @@ export function StartupWizard() {
   const last = step === steps.length - 1;
 
   /** Act on the inherit answer; true when the tour may move on.
-   *  Both doors go through here. Choosing 「重新开始」 and then leaving by any
-   *  of them is still choosing it — and the answer is worth more than the walk
-   *  behind it, so a refusal holds the step instead of advancing over it. */
+   * Both doors go through here. Choosing 「重新开始」 and then leaving by any
+   * of them is still choosing it — and the answer is worth more than the walk
+   * behind it, so a refusal holds the step instead of advancing over it. */
   async function settleInherit(): Promise<boolean> {
     if (current !== 'inherit' || keepSettings) return true;
     // The wipe already landed once: a second pass through this screen — Back
@@ -158,7 +158,7 @@ export function StartupWizard() {
     <div className="flex h-full min-h-0 flex-col items-center justify-center px-10">
       <div className="flex w-full max-w-xl flex-col">
         {/* Fixed body height so the footer does not jump between steps; the
-            shorter steps centre themselves inside it. */}
+ shorter steps centre themselves inside it. */}
         <div className="flex min-h-[364px] flex-col justify-center">
           <motion.div
             key={step}
@@ -221,8 +221,8 @@ export function StartupWizard() {
         </div>
 
         {/* Step marks are the app's own concentric rings, at indicator size:
-            the outer ring is the stop, the lit core is where the tour stands.
-            The tone switch is already animated inside `.con-ring`. */}
+ the outer ring is the stop, the lit core is where the tour stands.
+ The tone switch is already animated inside `.con-ring`. */}
         <div className="mt-8 flex items-center justify-between">
           <div className="flex items-center gap-2" role="group" aria-label={t('wizard.stepsLabel')}>
             {steps.map((id, i) => (
@@ -253,7 +253,7 @@ export function StartupWizard() {
               autoFocus
               disabled={cleaning || resetBusy}
               onClick={() => (last ? void leave() : void advance())}
-              className="pressable rounded-ctl bg-accent px-4 py-2 text-xs font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+              className="pressable btn-primary rounded-ctl px-4 py-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
             >
               {last ? t('wizard.start') : t('wizard.next')}
             </button>
@@ -311,8 +311,8 @@ function InheritStep({
   keep: boolean;
   onKeep: (keep: boolean) => void;
   /** The wipe this answer asked for is running: the choice it describes cannot
-   *  be taken back, so the control that makes it is inert until the wipe has
-   *  answered — and the doors that leave the tour are greyed beside it. */
+   * be taken back, so the control that makes it is inert until the wipe has
+   * answered — and the doors that leave the tour are greyed beside it. */
   cleaning: boolean;
   error: string | null;
   previousVersion: string | null;
@@ -373,8 +373,8 @@ function LegacyEndpointsStep({
 }: {
   previousVersion: string | null;
   /** The reset's flight and its outcome are the wizard's, not this step's: a
-   *  step unmounts when the footer moves on, and state kept inside it would
-   *  let a second press race the first reset for the same processes. */
+   * step unmounts when the footer moves on, and state kept inside it would
+   * let a second press race the first reset for the same processes. */
   busy: boolean;
   outcome: ResetOutcome | null;
   onReset: () => void;
@@ -408,7 +408,7 @@ function LegacyEndpointsStep({
           type="button"
           onClick={onReset}
           disabled={busy}
-          className="pressable mt-4 flex items-center gap-2 rounded-ctl bg-accent px-3 py-2 text-xs font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+          className="pressable btn-primary mt-4 flex items-center gap-2 rounded-ctl px-3 py-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
         >
           {busy && <Spinner size={11} />}
           {busy ? t('startup.resetting') : t('startup.resetAction')}
@@ -423,7 +423,7 @@ function WelcomeStep() {
   return (
     <div>
       {/* The mark the whole interface is made of, at brand size: the outer
-          ring says what the app is, the core says sound is its business. */}
+ ring says what the app is, the core says sound is its business. */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -537,7 +537,7 @@ function CarrierStep({
                 <button
                   type="button"
                   onClick={onPair}
-                  className="pressable shrink-0 rounded-ctl bg-accent px-3 py-2 text-xs font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60"
+                  className="pressable btn-primary shrink-0 rounded-ctl px-3 py-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                 >
                   {t('settings.feedCarrierApply')}
                 </button>

@@ -98,7 +98,6 @@ export function ResultScreen({
           {t('calibration.applyFailed')}
         </p>
       )}
-      <p className="mt-2 text-xs leading-relaxed text-text-muted">{t('calibration.finetune')}</p>
       <div className="mt-4 flex items-center justify-end gap-2">
         <button
           type="button"
@@ -112,7 +111,7 @@ export function ResultScreen({
           type="button"
           disabled={applying}
           onClick={() => void apply()}
-          className="pressable flex items-center gap-2 rounded-ctl bg-accent px-3 py-2 text-xs font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+          className="pressable btn-primary flex items-center gap-2 rounded-ctl px-3 py-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
         >
           {applying && <Spinner size={11} />}
           {applying ? t('calibration.applying') : t('calibration.apply')}

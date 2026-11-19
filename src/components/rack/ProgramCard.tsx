@@ -51,6 +51,7 @@ export function ProgramCard({
   program,
   devices,
   connectedIds,
+  showHeader = true,
 }: {
   program: RoutedProgram;
   /** The rack's plug targets, carrier's playback half already filtered out. */
@@ -58,6 +59,8 @@ export function ProgramCard({
   /** Devices every selected programme already follows — the picker's
    *  "already plugged" rows. */
   connectedIds: Set<string>;
+  /** One card carries no header: the strip above already names it. */
+  showHeader?: boolean;
 }) {
   const { t } = useTranslation();
   const devicesById = useMemo(
@@ -103,24 +106,24 @@ export function ProgramCard({
       {/* The programme's own line: who this card is the story of. A gone
           holder keeps its card — the route is live, the pid is the only name
           left, and the figures below become readings. */}
-      <div className="groove-b flex h-10 items-center gap-2 pl-4 pr-2">
-        <ProcessIcon exeName={program.exe} name={program.name} size={16} />
-        <span className="min-w-0 truncate text-sm font-medium text-text-primary">
-          {program.name}
-        </span>
-        {program.gone && (
-          <span className="flex-none font-mono text-micro tabular-nums text-text-muted">
-            PID {program.pid}
+      {showHeader && (
+        <div className="groove-b flex h-10 items-center gap-2 pl-4 pr-2">
+          <ProcessIcon exeName={program.exe} name={program.name} size={16} />
+          <span className="min-w-0 truncate text-sm font-medium text-text-primary">
+            {program.name}
           </span>
-        )}
-        {feedCount > 0 && (
-          // The count, not the wires: a feed's wire lives in the inputs group
-          // it lands on — one relationship, one place on the rack.
-          <span className="ml-auto flex-none text-xs text-text-muted">
-            {t('rail.feedsCount', { n: feedCount })}
-          </span>
-        )}
-      </div>
+          {program.gone && (
+            <span className="flex-none font-mono text-micro tabular-nums text-text-muted">
+              PID {program.pid}
+            </span>
+          )}
+          {feedCount > 0 && (
+            <span className="ml-auto flex-none text-xs text-text-muted">
+              {t('rail.feedsCount', { n: feedCount })}
+            </span>
+          )}
+        </div>
+      )}
 
       {program.deviceIds.map((deviceId, index) => {
         // The row names the device the figures act on; a device that has left
@@ -146,7 +149,7 @@ export function ProgramCard({
           <div
             key={deviceId}
             data-pair={`${deviceId}:${program.exe}`}
-            className="relative border-t border-line"
+            className="relative border-t border-line first:border-t-0"
           >
             <div className={`${ROUTE_GRID} h-12`}>
               {/* The role socket: lit for the output Windows plays directly,
@@ -308,9 +311,9 @@ export function ProgramCard({
                       process: program.name,
                       device: deviceName,
                     })}
-                    className="pressable rounded-ctl px-2 py-1 text-xs text-text-muted outline-none hover:bg-surface-hover hover:text-error focus-visible:ring-2 focus-visible:ring-accent/60"
+                    className="pressable grid h-6 w-6 place-items-center rounded-ctl text-text-muted outline-none hover:bg-surface-hover hover:text-error focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
-                    {t('rack.unplug')}
+                    <Icon name="close" size={11} />
                   </button>
                 </span>
               ) : (

@@ -66,7 +66,7 @@ export function SelectDevices({
           type="button"
           disabled={selectedIds.length < 2}
           onClick={beginMeasure}
-          className="pressable flex items-center gap-2 rounded-ctl bg-accent px-3 py-2 text-xs font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+          className="pressable btn-primary flex items-center gap-2 rounded-ctl px-3 py-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
         >
           {t('calibration.start')}
         </button>

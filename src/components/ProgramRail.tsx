@@ -128,18 +128,9 @@ export function ProgramRail() {
     <div className="flex h-full flex-col overflow-hidden">
       {/* The rail's own header: what this column is, and the one verb that
           refreshes it. */}
-      <div className="flex h-10 flex-none items-center justify-between gap-2 px-4">
+      <div className="flex h-10 flex-none items-center justify-between gap-2 px-2">
         <h2 className="min-w-0 truncate text-xs font-medium text-text-muted">{t('rail.title')}</h2>
         <div className="flex flex-none items-center gap-2">
-          {/* The way out of every route at once, where the list's own work is
-              managed. It asks once before it takes anything. */}
-          {routedCount > 0 && (
-            <ConfirmButton
-              label={t('rail.stopAll')}
-              confirmLabel={t('rail.stopAllConfirm')}
-              onConfirm={() => void stopAllRoutes()}
-            />
-          )}
           <motion.button
             // Called through a lambda on purpose: `refreshSessions` takes an
             // optional "this came from a notification" flag, and the click event
@@ -299,6 +290,18 @@ export function ProgramRail() {
           })}
         </AnimatePresence>
       </motion.div>
+
+      {/* The way out of every route at once, at the foot of the list it
+          governs. It asks once before it takes anything. */}
+      {routedCount > 0 && (
+        <div className="flex h-12 flex-none items-center border-t border-line px-2">
+          <ConfirmButton
+            label={t('rail.stopAll')}
+            confirmLabel={t('rail.stopAllConfirm')}
+            onConfirm={() => void stopAllRoutes()}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -550,10 +553,10 @@ const RailRow = memo(function RailRow({
           title={t('rail.selectHint')}
           aria-label={t('rail.selectHint')}
           onClick={() => toggleProcessSelection(session.pid)}
-          className={`hit pressable order-first flex h-5 w-5 flex-none items-center justify-center rounded-ctl outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          className={`hit pressable order-first flex h-5 w-5 flex-none items-center justify-center rounded-ctl border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
             isSelected
-              ? 'border border-accent bg-accent text-accent-ink'
-              : 'well text-text-muted hover:text-accent'
+              ? 'border-accent bg-accent text-accent-ink'
+              : 'border-line-strong text-text-muted hover:border-text-muted hover:text-accent'
           }`}
         >
           {/* The tick only exists on a checked box: drawn grey in the rest

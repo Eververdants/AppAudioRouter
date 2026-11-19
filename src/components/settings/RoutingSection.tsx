@@ -116,9 +116,9 @@ export function RoutingSection({
       )}
       <Row title={t('settings.resetEndpoints')}>
         {/* Every per-app assignment on the machine, both data flows,
-                        in one press — and it reaches programs that are not on the
-                        board. The same action asks first in the process list's
-                        header for the same reason, so it asks here too. */}
+ in one press — and it reaches programs that are not on the
+ board. The same action asks first in the process list's
+ header for the same reason, so it asks here too. */}
         <div className="flex flex-col items-end gap-2">
           <ConfirmButton
             label={t('settings.resetEndpointsAction')}
@@ -160,12 +160,12 @@ export function RoutingSection({
         />
       </Row>
       {/* Source levels, as one row of the routing section instead of a section
-          of their own: the values themselves live on the board, so all the
-          page keeps is the one click that evens them out. */}
+ of their own: the values themselves live on the board, so all the
+ page keeps is the one click that evens them out. */}
       <Row title={t('settings.sourceLevelsAlign')}>
         {/* One click and no confirmation: evening the levels out is the
-            feature, and what it covered is reported in the log rather than in
-            a question asked before it runs. */}
+ feature, and what it covered is reported in the log rather than in
+ a question asked before it runs. */}
         <button
           type="button"
           onClick={() => void alignSourceLevels()}
@@ -176,7 +176,7 @@ export function RoutingSection({
         </button>
       </Row>
       {/* Sending one program's audio into another's input runs through a
-          loopback pair. The app ships no driver, so the pair is picked here. */}
+ loopback pair. The app ships no driver, so the pair is picked here. */}
       <Block title={t('settings.feedCarrier')}>
         {osLoopback === false && (
           <p className="mb-2 text-xs leading-snug text-text-secondary">
@@ -220,10 +220,10 @@ export function RoutingSection({
           </label>
         </div>
         {/* The known loopback drivers announce themselves: pairing is
-                        one click when one is here, and the free one is one click
-                        away when none is. The button below hands a driver key to
-                        the backend — the URL itself never crosses from the
-                        frontend. */}
+ one click when one is here, and the free one is one click
+ away when none is. The button below hands a driver key to
+ the backend — the URL itself never crosses from the
+ frontend. */}
         {carrierMatch && !matchesCarrier(carrierMatch, feedCarrier) && (
           <div className="mt-3 flex items-center justify-between gap-3">
             <span className="text-xs text-text-secondary">
@@ -234,7 +234,7 @@ export function RoutingSection({
             <button
               type="button"
               onClick={() => void setFeedCarrier(carrierMatch.renderId, carrierMatch.captureId)}
-              className="pressable shrink-0 rounded-ctl bg-accent px-3 py-1 text-xs font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60"
+              className="pressable btn-primary shrink-0 rounded-ctl px-3 py-1 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t('settings.feedCarrierApply')}
             </button>
@@ -246,13 +246,13 @@ export function RoutingSection({
           </div>
         )}
         {/* The offer belongs to "no known driver here and nothing
-                      usable picked", not to "nothing picked at all": a pair with
-                      one side still empty carries nothing (the restore skips
-                      it), so it needs the driver as much as an empty one does.
-                      Keying it on both sides being blank left a half-picked pair
-                      with no branch at all — no note, no way to the download —
-                      and since the half-state is persisted, a reload did not
-                      bring it back. */}
+ usable picked", not to "nothing picked at all": a pair with
+ one side still empty carries nothing (the restore skips
+ it), so it needs the driver as much as an empty one does.
+ Keying it on both sides being blank left a half-picked pair
+ with no branch at all — no note, no way to the download —
+ and since the half-state is persisted, a reload did not
+ bring it back. */}
         {!carrierMatch && (feedCarrier.render === null || feedCarrier.capture === null) && (
           <div className="mt-3 flex items-center justify-between gap-3">
             <span className="max-w-[52ch] text-xs leading-relaxed text-text-muted">
