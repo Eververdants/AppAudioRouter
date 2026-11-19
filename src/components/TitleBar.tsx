@@ -136,45 +136,46 @@ export function TitleBar({
         <span className="text-xs font-medium tracking-tight text-text-secondary">Audio Router</span>
       </div>
 
-      <nav className="ml-2 flex items-center">
-        <div className="well flex items-center rounded-ctl p-1">
-          {ITEMS.map((item) => {
-            const active = view === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-view={item.id}
-                onClick={() => onChange(item.id)}
-                aria-current={active ? 'page' : undefined}
-                className={`relative flex h-7 items-center rounded-ctl px-3 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
-                  active ? 'text-text-primary' : 'text-text-muted hover:text-text-secondary'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="titlebar-nav-key"
-                    transition={SPRING_GLIDE}
-                    aria-hidden="true"
-                    className="plate pointer-events-none absolute inset-0 rounded-ctl"
-                  />
-                )}
-                <span className="relative flex items-center gap-2">
-                  <Icon name={item.icon} size={14} />
-                  {t(item.labelKey)}
-                </span>
-                {item.id === 'activity' && unreadErrors > 0 && (
-                  <>
-                    <span aria-hidden="true" className="led led-error relative ml-2" />
-                    <span className="sr-only">
-                      {unreadErrors} {t('logPanel.errorsOnly')}
-                    </span>
-                  </>
-                )}
-              </button>
-            );
-          })}
-        </div>
+      {/* The three places, on the bar itself. There is no recessed track
+          around them: a well inside a bar is a panel inside a panel, and the
+          active place already says which one it is with its own plate. */}
+      <nav className="ml-2 flex items-center gap-1">
+        {ITEMS.map((item) => {
+          const active = view === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              data-view={item.id}
+              onClick={() => onChange(item.id)}
+              aria-current={active ? 'page' : undefined}
+              className={`relative flex h-7 items-center rounded-ctl px-3 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                active ? 'text-text-primary' : 'text-text-muted hover:text-text-secondary'
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId="titlebar-nav-key"
+                  transition={SPRING_GLIDE}
+                  aria-hidden="true"
+                  className="plate pointer-events-none absolute inset-0 rounded-ctl"
+                />
+              )}
+              <span className="relative flex items-center gap-2">
+                <Icon name={item.icon} size={14} />
+                {t(item.labelKey)}
+              </span>
+              {item.id === 'activity' && unreadErrors > 0 && (
+                <>
+                  <span aria-hidden="true" className="led led-error relative ml-2" />
+                  <span className="sr-only">
+                    {unreadErrors} {t('logPanel.errorsOnly')}
+                  </span>
+                </>
+              )}
+            </button>
+          );
+        })}
       </nav>
 
       <div className="ml-auto flex items-center">

@@ -128,38 +128,36 @@ export function ProgramCard({
           <i
             aria-hidden="true"
             data-sounding-lamp
-            className={`led ${sounding ? 'led-accent' : ''}`}
+            className={`led flex-none ${sounding ? 'led-accent' : ''}`}
           />
         )}
-        <div className="ml-auto flex flex-none items-center gap-3">
-          {feedCount > 0 && (
-            <span className="text-xs text-text-muted">
-              {t('rail.feedsCount', { n: feedCount })}
+        {isSubjectLive && (
+          <span className="ml-2 flex flex-none items-center gap-1.5">
+            <span className="text-xs text-text-muted" title={t('rack.sourceGainHint')}>
+              {t('rack.sourceGain')}
             </span>
-          )}
-          {isSubjectLive && (
-            <span className="flex items-center gap-1.5">
-              <span className="text-xs text-text-muted" title={t('rack.sourceGainHint')}>
-                {t('rack.sourceGain')}
-              </span>
-              <ScrubReadout
-                value={gain}
-                min={0}
-                max={SOURCE_LEVEL_MAX}
-                step={5}
-                format={(v) => String(v)}
-                unit="%"
-                label={t('sourceLevel.valueLabel', { process: program.name })}
-                hint={t('sourceLevel.hint', { step: '5%' })}
-                neutral={gain === PRIMARY_VOLUME_MAX}
-                onCommit={(next) => {
-                  if (program.gone) return;
-                  void setSourceVolume(program.exe, next);
-                }}
-              />
-            </span>
-          )}
-        </div>
+            <ScrubReadout
+              value={gain}
+              min={0}
+              max={SOURCE_LEVEL_MAX}
+              step={5}
+              format={(v) => String(v)}
+              unit="%"
+              label={t('sourceLevel.valueLabel', { process: program.name })}
+              hint={t('sourceLevel.hint', { step: '5%' })}
+              neutral={gain === PRIMARY_VOLUME_MAX}
+              onCommit={(next) => {
+                if (program.gone) return;
+                void setSourceVolume(program.exe, next);
+              }}
+            />
+          </span>
+        )}
+        {feedCount > 0 && (
+          <span className="ml-auto flex-none text-xs text-text-muted">
+            {t('rail.feedsCount', { n: feedCount })}
+          </span>
+        )}
       </div>
 
       {program.deviceIds.map((deviceId, index) => {

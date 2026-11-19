@@ -89,12 +89,35 @@ export function DeviceRack() {
       .map((d) => d.id),
   );
 
+  // The plug shelf: the invitation, folded to one control per reachable
+  // device — the socket and the name are the whole of it. Its title follows
+  // the hand, like its contents.
+  const shelf =
+    idleDevices.length > 0 ? (
+      <div className="pb-1 pt-6">
+        <div className="pb-2 text-xs font-medium text-text-muted">
+          {selectedPids.length === 0 ? t('rack.outputs') : t('rack.outputsSelected')}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {idleDevices.map((device) => (
+            <section
+              key={device.id}
+              data-device-card={device.id}
+              className="cc plate flex h-8 items-center gap-2 rounded-ctl pl-3 pr-1 transition-colors hover:border-line-strong"
+            >
+              <span className="text-xs text-text-secondary">{device.name}</span>
+              <PlugJack deviceId={device.id} />
+            </section>
+          ))}
+        </div>
+      </div>
+    ) : null;
+
   return (
     <div data-rack className="relative flex min-h-0 flex-1 flex-col">
       <SelectionStrip />
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        {' '}
         {/* The work column holds a reading measure: on a wide window an
             uncapped column stretches each row's name field across the whole
             width and parks its figures at the far edge — a form, not a rack.
@@ -138,57 +161,45 @@ export function DeviceRack() {
           {/* Judged from the whole list, not the rack's half of it: a machine whose
               only output is the carrier's pipe still has a device, and telling it
               Windows reports none would be a lie about the machine. */}
-          {devices.length === 0 ? (
+          {devices.length === 0 && (
             <p className="py-4 text-center text-xs text-text-muted">{t('rack.noDevices')}</p>
-          ) : (
-            <>
-              {programs.length > 0 && (
-                <div className="flex flex-col gap-3">
-                  {programs.map((program) => (
-                    <ProgramCard
-                      key={program.pid}
-                      program={program}
-                      devices={rackDevices}
-                      connectedIds={connectedIds}
-                    />
-                  ))}
-                </div>
-              )}
-
-              {programs.length === 0 && (
-                <p className="pt-4 text-xs text-text-muted">{t('rack.pickProgram')}</p>
-              )}
-            </>
           )}
 
-          {/* The inputs group leads the shelf: feeding is this product's
-              headline verb, so the programs a feed can arrive at stand between
-              the work (the cards) and the waiting hardware — not below it. */}
-          <FeedTargets />
-
-          {idleDevices.length > 0 && (
-            <div className="pb-1 pt-6">
-              <div className="pb-2 text-xs font-medium text-text-muted">
-                {/* The shelf's title follows the hand, like its contents. */}
-                {selectedPids.length === 0
-                  ? t('rack.otherOutputs')
-                  : t('rack.otherOutputsSelected')}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {idleDevices.map((device) => (
-                  // The invitation, folded to one control per reachable device:
-                  // the socket and the name are the whole of it.
-                  <section
-                    key={device.id}
-                    data-device-card={device.id}
-                    className="cc plate flex h-8 items-center gap-2 rounded-ctl pl-3 pr-1 transition-colors hover:border-line-strong"
-                  >
-                    <span className="text-xs text-text-secondary">{device.name}</span>
-                    <PlugJack deviceId={device.id} />
-                  </section>
-                ))}
-              </div>
+          {programs.length > 0 && (
+            <div className="flex flex-col gap-3">
+              {programs.map((program) => (
+                <ProgramCard
+                  key={program.pid}
+                  program={program}
+                  devices={rackDevices}
+                  connectedIds={connectedIds}
+                />
+              ))}
             </div>
+          )}
+
+          {/* With nothing routed there is no work to show, but a sentence
+              telling the reader to pick a programme contradicts a selection
+              that already stands — it appears only when there is nothing to
+              name at all. */}
+          {programs.length === 0 && devices.length > 0 && selectedPids.length === 0 && (
+            <p className="pt-4 text-xs text-text-muted">{t('rack.pickProgram')}</p>
+          )}
+
+          {/* The order is the work's, not a rule's: with nothing routed the
+              shelf is the page's only action, so it follows the strip; once
+              cards stand they lead, the feed group follows them, and the shelf
+              waits beneath both. */}
+          {programs.length === 0 ? (
+            <>
+              {shelf}
+              <FeedTargets />
+            </>
+          ) : (
+            <>
+              <FeedTargets />
+              {shelf}
+            </>
           )}
         </div>
       </div>
