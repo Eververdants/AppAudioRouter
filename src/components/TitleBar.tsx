@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import type { WorkView } from '@/lib/types';
 import { SPRING_GLIDE } from '@/lib/motion';
 import {
@@ -19,88 +20,24 @@ let activeResizeToken: unknown = null;
  *  a sheet the error card and the record open over wherever the user stands. */
 type NavKey = 'shell.nav.routing' | 'shell.nav.activity' | 'shell.nav.settings';
 
-const ITEMS: {
-  id: WorkView;
-  labelKey: NavKey;
-  /** The view's glyph, drawn in the key beside the label: a nav that reads at
-   *  a glance even before its word does. */
-  icon: ReactNode;
-}[] = [
-  {
-    id: 'router',
-    labelKey: 'shell.nav.routing',
-    icon: (
-      <svg
-        width="13"
-        height="13"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        aria-hidden="true"
-      >
-        <circle cx="4.5" cy="12" r="2" />
-        <circle cx="19.5" cy="7" r="2" />
-        <circle cx="19.5" cy="17" r="2" />
-        <path d="M6.5 12c4.5 0 5.5-5 11-5" />
-        <path d="M6.5 12c4.5 0 5.5 5 11 5" />
-      </svg>
-    ),
-  },
-  {
-    id: 'activity',
-    labelKey: 'shell.nav.activity',
-    icon: (
-      <svg
-        width="13"
-        height="13"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        aria-hidden="true"
-      >
-        <path d="M8 6h12M8 12h12M8 18h7" />
-        <path d="M4 6h.01M4 12h.01M4 18h.01" strokeWidth="2.4" />
-      </svg>
-    ),
-  },
-  {
-    id: 'settings',
-    labelKey: 'shell.nav.settings',
-    icon: (
-      <svg
-        width="13"
-        height="13"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-        <circle cx="12" cy="12" r="3" />
-      </svg>
-    ),
-  },
+const ITEMS: { id: WorkView; labelKey: NavKey; icon: IconName }[] = [
+  { id: 'router', labelKey: 'shell.nav.routing', icon: 'route' },
+  { id: 'activity', labelKey: 'shell.nav.activity', icon: 'activity' },
+  { id: 'settings', labelKey: 'shell.nav.settings', icon: 'settings' },
 ];
 
-/** Window control button, drawn at the size of a Windows 11 caption button and
- *  quiet enough not to compete with the work area under it. */
+/** Window control button, the size of a Windows 11 caption button and quiet
+ *  enough not to compete with the work area under it. */
 function WindowControl({
   label,
   onClick,
   danger = false,
-  children,
+  icon,
 }: {
   label: string;
   onClick: () => void;
   danger?: boolean;
-  children: ReactNode;
+  icon: IconName;
 }) {
   return (
     <button
@@ -108,24 +45,11 @@ function WindowControl({
       onClick={onClick}
       aria-label={label}
       title={label}
-      // Caption buttons read the theme's own muted ink; the close button says
-      // danger in the theme's own error colour instead of a hardcoded red that
-      // one theme would swallow.
-      className={`grid h-7 w-[34px] place-items-center rounded-seg text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary ${
+      className={`grid h-8 w-8 place-items-center rounded-ctl text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary ${
         danger ? 'hover:!text-error' : ''
       }`}
     >
-      <svg
-        width="10"
-        height="10"
-        viewBox="0 0 10 10"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1"
-        aria-hidden="true"
-      >
-        {children}
-      </svg>
+      <Icon name={icon} size={12} strokeWidth={1.5} />
     </button>
   );
 }
@@ -180,9 +104,9 @@ export function TitleBar({
       role="toolbar"
       aria-label={t('productName')}
       data-tauri-drag-region
-      className="relative z-20 flex h-[42px] flex-none select-none items-center gap-3 pl-[18px] pr-2"
+      className="relative z-20 flex h-10 flex-none select-none items-center gap-2 pl-4 pr-2"
     >
-      <div className="flex items-center gap-[9px]">
+      <div className="flex items-center gap-2">
         <svg
           width="16"
           height="16"
@@ -196,9 +120,9 @@ export function TitleBar({
             y="1.2"
             width="23.6"
             height="23.6"
-            rx="4"
+            rx="6"
             stroke="currentColor"
-            strokeOpacity="0.45"
+            strokeOpacity="0.35"
             strokeWidth="1.4"
           />
           <path
@@ -212,17 +136,8 @@ export function TitleBar({
         <span className="text-xs font-medium tracking-tight text-text-secondary">Audio Router</span>
       </div>
 
-      {/* The places are keys in one recessed track, printed at the window's
-          leading edge where a reader's eye lands first — not parked beside the
-          caption buttons, where "Settings" and "close" sit one accidental
-          click apart. The chosen key is raised a step above the track; the
-          keycap itself is the mark, its label stays the plain primary ink,
-          because the accent is spent on signals, not on "you are here". (The
-          key slides between stops rather than lighting a second time, which is
-          what makes the row read as one selector instead of three buttons that
-          take turns glowing.) */}
-      <nav className="ml-3 flex items-center">
-        <div className="well flex items-center gap-[3px] rounded-ctl p-[3px]">
+      <nav className="ml-2 flex items-center">
+        <div className="well flex items-center rounded-ctl p-1">
           {ITEMS.map((item) => {
             const active = view === item.id;
             return (
@@ -232,7 +147,7 @@ export function TitleBar({
                 data-view={item.id}
                 onClick={() => onChange(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`relative flex h-7 items-center rounded-seg px-3 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                className={`relative flex h-7 items-center rounded-ctl px-3 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
                   active ? 'text-text-primary' : 'text-text-muted hover:text-text-secondary'
                 }`}
               >
@@ -241,18 +156,16 @@ export function TitleBar({
                     layoutId="titlebar-nav-key"
                     transition={SPRING_GLIDE}
                     aria-hidden="true"
-                    className="plate pointer-events-none absolute inset-0 rounded-seg"
+                    className="plate pointer-events-none absolute inset-0 rounded-ctl"
                   />
                 )}
-                <span className="relative flex items-center gap-1.5">
-                  {item.icon}
+                <span className="relative flex items-center gap-2">
+                  <Icon name={item.icon} size={14} />
                   {t(item.labelKey)}
                 </span>
                 {item.id === 'activity' && unreadErrors > 0 && (
                   <>
-                    <span aria-hidden="true" className="led led-error relative ml-1.5" />
-                    {/* The dot is a lamp, not a word: the count beside it is what
-                        a screen reader reads, so the mark is not silent. */}
+                    <span aria-hidden="true" className="led led-error relative ml-2" />
                     <span className="sr-only">
                       {unreadErrors} {t('logPanel.errorsOnly')}
                     </span>
@@ -264,29 +177,25 @@ export function TitleBar({
         </div>
       </nav>
 
-      <div className="ml-auto flex items-center gap-1">
-        <WindowControl label={t('titleBar.minimize')} onClick={() => void minimizeWindow()}>
-          <line x1="0" y1="5" x2="10" y2="5" />
-        </WindowControl>
+      <div className="ml-auto flex items-center">
+        <WindowControl
+          label={t('titleBar.minimize')}
+          onClick={() => void minimizeWindow()}
+          icon="window-minimize"
+        />
 
         <WindowControl
           label={maximized ? t('titleBar.restore') : t('titleBar.maximize')}
           onClick={() => void toggleMaximizeWindow()}
-        >
-          {maximized ? (
-            <>
-              <rect x="0.5" y="2.5" width="7" height="7" />
-              <path d="M2.5 2.5V0.5h7v7h-2" />
-            </>
-          ) : (
-            <rect x="0.5" y="0.5" width="9" height="9" />
-          )}
-        </WindowControl>
+          icon={maximized ? 'window-restore' : 'window-maximize'}
+        />
 
-        <WindowControl label={t('titleBar.close')} onClick={() => void closeWindow()} danger>
-          <line x1="0.5" y1="0.5" x2="9.5" y2="9.5" />
-          <line x1="9.5" y1="0.5" x2="0.5" y2="9.5" />
-        </WindowControl>
+        <WindowControl
+          label={t('titleBar.close')}
+          onClick={() => void closeWindow()}
+          icon="close"
+          danger
+        />
       </div>
     </header>
   );

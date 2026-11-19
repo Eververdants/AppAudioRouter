@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Icon } from '@/components/ui/Icon';
 import { useRouterStore } from '@/stores/routerStore';
 
 /**
@@ -45,7 +46,7 @@ export function PlugJack({ deviceId }: { deviceId: string }) {
           : 'text-text-muted hover:border-accent/70 hover:text-accent'
       } disabled:hover:border-[rgb(var(--text-muted-rgb)/0.35)] disabled:hover:text-text-muted`}
     >
-      +
+      <Icon name="plus" size={12} />
     </button>
   );
 }

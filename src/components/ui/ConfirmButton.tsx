@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
+import { Icon } from '@/components/ui/Icon';
 import { MAIN_THREAD_TRANSFORM, SPRING_TAP } from '@/lib/motion';
 
 /**
@@ -13,29 +14,14 @@ const CONFIRM_TIMEOUT_MS = 5000;
 
 /** The settings-row / table-header shape: a word that asks once before it acts. */
 const PILL_CLASS =
-  'plate shrink-0 rounded-ctl px-2.5 py-1 text-xs font-medium outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 disabled:cursor-default disabled:opacity-45 disabled:hover:text-text-muted disabled:hover:bg-transparent';
-/** The process-list header shape: here the idle look is an icon, so the armed
- * state has to read as "this one is asking something" on its own. Icon buttons
- * are true circles — the same concentric mark every indicator wears. */
+  'plate shrink-0 rounded-ctl px-2 py-1 text-xs font-medium outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 disabled:cursor-default disabled:opacity-45 disabled:hover:text-text-muted disabled:hover:bg-transparent';
+/** The process-list header shape: the idle look is an icon, so the armed state
+ *  has to read as "this one is asking something" on its own. */
 const ICON_CLASS =
-  'mr-0.5 flex h-6 w-6 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/50 disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-text-muted';
+  'flex h-6 w-6 items-center justify-center rounded-ctl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/50 disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-text-muted';
 
 /** Drawn in place of an icon button's glyph once it is armed. */
-const CONFIRM_GLYPH = (
-  <svg
-    width="12"
-    height="12"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <polyline points="4 12.5 9.5 18 20 6" />
-  </svg>
-);
+const CONFIRM_GLYPH = <Icon name="check" size={12} strokeWidth={2.25} />;
 
 /**
  * A button that asks once before it acts.

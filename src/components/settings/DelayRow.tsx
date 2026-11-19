@@ -22,7 +22,7 @@ export function DelayRow({ deviceId, name }: { deviceId: string; name: string })
     [routeDelays, deviceId],
   );
   return (
-    <div className="groove-b flex items-center gap-3 py-2.5 last:border-b-0">
+    <div className="groove-b flex items-center gap-3 py-3 last:border-b-0">
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <DeviceGlyph name={name} className="text-text-muted" />
@@ -31,7 +31,7 @@ export function DelayRow({ deviceId, name }: { deviceId: string; name: string })
           </span>
         </span>
         {overrideCount > 0 && (
-          <span className="mt-0.5 block font-mono text-micro text-text-muted">
+          <span className="mt-1 block font-mono text-micro text-text-muted">
             {t('settings.delayOverridden', { n: overrideCount })}
           </span>
         )}

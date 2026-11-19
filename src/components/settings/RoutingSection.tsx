@@ -91,7 +91,7 @@ export function RoutingSection({
 
   return (
     <>
-      <Row title={t('settings.autoRemember')} desc={t('settings.autoRememberDesc')}>
+      <Row title={t('settings.autoRemember')}>
         <Switch
           checked={autoRemember}
           onChange={toggleAutoRemember}
@@ -100,7 +100,7 @@ export function RoutingSection({
       </Row>
       {rememberedRoutes.length > 0 && (
         <Block title={t('settings.rememberedRoutes')}>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             <AnimatePresence initial={false}>
               {rememberedRoutes.map((entry) => (
                 <RememberedChip
@@ -114,12 +114,12 @@ export function RoutingSection({
           </div>
         </Block>
       )}
-      <Row title={t('settings.resetEndpoints')} desc={t('settings.resetEndpointsDesc')}>
+      <Row title={t('settings.resetEndpoints')}>
         {/* Every per-app assignment on the machine, both data flows,
                         in one press — and it reaches programs that are not on the
                         board. The same action asks first in the process list's
                         header for the same reason, so it asks here too. */}
-        <div className="flex flex-col items-end gap-1.5">
+        <div className="flex flex-col items-end gap-2">
           <ConfirmButton
             label={t('settings.resetEndpointsAction')}
             confirmLabel={t('settings.resetEndpointsConfirm')}
@@ -151,7 +151,7 @@ export function RoutingSection({
           )}
         </div>
       </Row>
-      <Row title={t('settings.stopAllRoutes')} desc={t('settings.stopAllRoutesDesc')}>
+      <Row title={t('settings.stopAllRoutes')}>
         <ConfirmButton
           label={t('settings.stopAllRoutesAction')}
           confirmLabel={t('settings.stopAllRoutesConfirm')}
@@ -162,7 +162,7 @@ export function RoutingSection({
       {/* Source levels, as one row of the routing section instead of a section
           of their own: the values themselves live on the board, so all the
           page keeps is the one click that evens them out. */}
-      <Row title={t('settings.sourceLevelsAlign')} desc={t('settings.sourceLevelsAlignDesc')}>
+      <Row title={t('settings.sourceLevelsAlign')}>
         {/* One click and no confirmation: evening the levels out is the
             feature, and what it covered is reported in the log rather than in
             a question asked before it runs. */}
@@ -175,17 +175,9 @@ export function RoutingSection({
           {t('settings.sourceLevelsAlignAction')}
         </button>
       </Row>
-      <p className="py-3 text-xs leading-relaxed text-text-muted">
-        {t('settings.sourceLevelsNote')}
-      </p>
-      {/* Sending one program's audio into another's input runs through
-                      a loopback pair: the source's engine writes the audio into
-                      the pair's playback side — the source keeps playing on its
-                      own devices — and the target records from the recording
-                      side. The app ships no driver, so the pair is picked
-                      here; without one, feeds are remembered and shown on the
-                      board, but silent. */}
-      <Block title={t('settings.feedCarrier')} desc={t('settings.feedCarrierDesc')}>
+      {/* Sending one program's audio into another's input runs through a
+          loopback pair. The app ships no driver, so the pair is picked here. */}
+      <Block title={t('settings.feedCarrier')}>
         {osLoopback === false && (
           <p className="mb-2 text-xs leading-snug text-text-secondary">
             {t('settings.loopbackNotice')}
@@ -242,7 +234,7 @@ export function RoutingSection({
             <button
               type="button"
               onClick={() => void setFeedCarrier(carrierMatch.renderId, carrierMatch.captureId)}
-              className="pressable shrink-0 rounded-ctl bg-accent px-2.5 py-1 text-xs font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60"
+              className="pressable shrink-0 rounded-ctl bg-accent px-3 py-1 text-xs font-medium text-accent-ink outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t('settings.feedCarrierApply')}
             </button>

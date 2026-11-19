@@ -274,7 +274,7 @@ describe('PlugJack', () => {
     const jack = container?.querySelector<HTMLButtonElement>('[data-plug="speakers"]');
     expect(jack?.hasAttribute('disabled')).toBe(true);
     expect(jack?.getAttribute('aria-label')).toBe(i18next.t('rack.plugIdle'));
-    expect(jack?.textContent).toBe('+');
+    expect(jack?.querySelector('svg')).not.toBeNull();
   });
 
   it('a tray socket under a selection still offers the plug', () => {
@@ -285,7 +285,7 @@ describe('PlugJack', () => {
     expect(jack?.getAttribute('aria-label')).toBe(
       i18next.t('rack.plugOne', { process: 'music.exe' }),
     );
-    expect(jack?.textContent).toBe('+');
+    expect(jack?.querySelector('svg')).not.toBeNull();
   });
 });
 

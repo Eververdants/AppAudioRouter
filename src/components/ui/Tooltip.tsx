@@ -28,7 +28,7 @@ export function Tooltip({ label, children }: { label: string; children: ReactNod
         // bubble is taken out of the tree as well as out of the sight line.
         <span
           aria-hidden="true"
-          className="plate float pointer-events-none absolute bottom-full left-0 z-40 mb-2 w-max max-w-[250px] translate-y-1 rounded-full px-2.5 py-1.5 text-xs leading-relaxed text-text-secondary opacity-0 transition duration-150 group-focus-within/tip:translate-y-0 group-focus-within/tip:opacity-100 group-focus-within/tip:delay-300 group-hover/tip:translate-y-0 group-hover/tip:opacity-100 group-hover/tip:delay-300"
+          className="plate float pointer-events-none absolute bottom-full left-0 z-40 mb-2 w-max max-w-[250px] translate-y-1 rounded-ctl px-3 py-2 text-xs leading-relaxed text-text-secondary opacity-0 transition duration-150 group-focus-within/tip:translate-y-0 group-focus-within/tip:opacity-100 group-focus-within/tip:delay-300 group-hover/tip:translate-y-0 group-hover/tip:opacity-100 group-hover/tip:delay-300"
         >
           {label}
         </span>

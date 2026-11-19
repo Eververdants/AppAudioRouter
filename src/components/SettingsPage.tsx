@@ -137,7 +137,7 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
             {/* The heading rides the same arrival as its rows: a title that
                 snaps while the content beneath it eases in reads as two
                 half-animations, not as one page change. */}
-            <h1 className="mb-1 text-lg font-semibold tracking-tight text-text-primary">
+            <h1 className="mb-4 text-base font-semibold tracking-tight text-text-primary">
               {sectionLabel(section)}
             </h1>
             {section === 'appearance' && (

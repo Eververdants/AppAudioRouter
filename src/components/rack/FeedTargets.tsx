@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Icon } from '@/components/ui/Icon';
 import { ProcessIcon } from '@/components/ui/ProcessIcon';
 import { feedLiveness } from '@/stores/router/liveness';
 import { feedTargetPool, findInPool } from '@/stores/router/pure/processes';
@@ -109,7 +110,7 @@ export function FeedTargets() {
   };
 
   return (
-    <div data-feed-targets className="pt-5">
+    <div data-feed-targets className="pt-6">
       <section className="cc plate overflow-hidden rounded-card">
         <div className="groove-b flex h-10 items-center px-4">
           <span className="text-xs font-medium text-text-muted">{t('rack.feedTitle')}</span>
@@ -120,7 +121,7 @@ export function FeedTargets() {
             thing that would change that lives in Settings — so the card says
             so and carries the jump, instead of leaving the reason on a lamp. */}
         {(feedCarrier.render === null || feedCarrier.capture === null) && (
-          <div className="groove-b flex items-center gap-2 px-3 py-2">
+          <div className="groove-b flex items-center gap-2 px-4 py-2">
             <i aria-hidden="true" className="led flex-none" />
             <span className="min-w-0 flex-1 text-xs leading-snug text-text-secondary">
               {t('rack.feedNoCarrierNotice')}
@@ -128,14 +129,14 @@ export function FeedTargets() {
             <button
               type="button"
               onClick={() => setView('settings')}
-              className="pressable flex-none rounded-seg px-1.5 py-0.5 text-xs font-semibold text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
+              className="pressable flex-none rounded-ctl px-2 py-1 text-xs font-medium text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t('rack.feedNoCarrierAction')}
             </button>
           </div>
         )}
 
-        <div className="px-3 pt-3">
+        <div className="px-4 pt-4">
           <input
             type="text"
             value={query}
@@ -151,16 +152,14 @@ export function FeedTargets() {
             placeholder={t('rack.feedSearch')}
             aria-label={t('rack.feedSearch')}
             title={t('rack.feedHint')}
-            className="well w-full rounded-ctl px-2.5 py-1.5 text-xs text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="well h-8 w-full rounded-ctl px-3 text-xs text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
           />
         </div>
 
-        {/* Bounded, so the card can never grow past the window: the rack's
-            floor stays where the fold is, and a long candidate list scrolls
-            inside its own card instead of pushing the work below it. */}
-        <div className="flex max-h-[224px] flex-col overflow-y-auto px-3 pb-2 pt-1">
+        {/* Bounded, so the card can never grow past the window. */}
+        <div className="flex max-h-[240px] flex-col overflow-y-auto px-4 pb-2 pt-2">
           {candidates.length === 0 && (
-            <p className="px-1 py-2 text-xs text-text-muted">
+            <p className="py-2 text-xs text-text-muted">
               {q !== '' ? t('rack.feedNoMatch') : t('rack.feedEmpty')}
             </p>
           )}
@@ -176,13 +175,11 @@ export function FeedTargets() {
               >
                 <div className="flex items-center gap-2">
                   <ProcessIcon exeName={session.exe_name} name={name} size={16} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm text-text-primary">{name}</span>
-                    {name !== session.exe_name && (
-                      <span className="block truncate font-mono text-micro text-text-muted">
-                        {session.exe_name}
-                      </span>
-                    )}
+                  <span
+                    className="min-w-0 flex-1 truncate text-sm text-text-primary"
+                    title={session.exe_name}
+                  >
+                    {name}
                   </span>
                   <button
                     type="button"
@@ -202,25 +199,11 @@ export function FeedTargets() {
                     {/* The plug verbs share the socket shape but not the glyph:
                         this one points *into* a programme — it is the only verb
                         aimed at an input — where the device sockets say "+". */}
-                    <svg
-                      width="11"
-                      height="11"
-                      viewBox="0 0 12 12"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.4"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M1.5 6h7" />
-                      <path d="m5.5 3 3 3-3 3" />
-                      <path d="M10.5 2v8" />
-                    </svg>
+                    <Icon name="feed" size={12} />
                   </button>
                 </div>
                 {wires.length > 0 && (
-                  <div className="mt-1.5 flex flex-wrap gap-1.5 pl-6">
+                  <div className="mt-2 flex flex-wrap gap-2 pl-6">
                     {wires.map((wire) => {
                       const live = feedLiveness(wire.sourceExe, feedCarrier, feedTapFailures);
                       // No session left to tap means nothing is arriving, whatever
@@ -256,9 +239,9 @@ export function FeedTargets() {
                               process: name,
                             })}
                             title={t('rack.feedCutAria', { source: sourceName, process: name })}
-                            className="hit pressable grid h-4 w-4 place-items-center rounded-full text-text-muted/60 outline-none hover:bg-surface-hover hover:text-error focus-visible:ring-2 focus-visible:ring-accent/60"
+                            className="hit pressable grid h-4 w-4 place-items-center rounded-ctl text-text-muted/60 outline-none hover:bg-surface-hover hover:text-error focus-visible:ring-2 focus-visible:ring-accent/60"
                           >
-                            ✕
+                            <Icon name="close" size={9} strokeWidth={2} />
                           </button>
                         </span>
                       );

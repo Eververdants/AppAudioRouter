@@ -39,11 +39,9 @@ const config: Config = {
          of padding holds a 6px control. A 16px surface holds 10px cards.
          Circles (`rounded-full`) are indicators, never controls. */
       borderRadius: {
-        window: '16px',
         panel: '16px',
         card: '10px',
         ctl: '6px',
-        seg: '6px',
       },
       /* Shadow only under what floats. */
       boxShadow: {

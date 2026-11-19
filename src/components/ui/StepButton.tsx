@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Icon, type IconName } from '@/components/ui/Icon';
 
 /**
  * The ± button of the delay stepper: a hairline square.
@@ -10,12 +10,12 @@ export function StepButton({
   label,
   disabled,
   onClick,
-  children,
+  icon,
 }: {
   label: string;
   disabled: boolean;
   onClick: () => void;
-  children: ReactNode;
+  icon: IconName;
 }) {
   return (
     <button
@@ -24,20 +24,9 @@ export function StepButton({
       disabled={disabled}
       title={label}
       aria-label={label}
-      className="pressable plate flex h-6 w-6 flex-none items-center justify-center rounded-full text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-default disabled:opacity-40 disabled:hover:text-text-secondary"
+      className="pressable plate flex h-6 w-6 flex-none items-center justify-center rounded-ctl text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-default disabled:opacity-40 disabled:hover:text-text-secondary"
     >
-      <svg
-        width="9"
-        height="9"
-        viewBox="0 0 10 10"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        aria-hidden="true"
-      >
-        {children}
-      </svg>
+      <Icon name={icon} size={10} strokeWidth={1.75} />
     </button>
   );
 }

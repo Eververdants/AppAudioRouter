@@ -59,12 +59,12 @@ export function AboutSection({
                       its own, and there is no other explanation inside the window
                       — so both ways back to "what did that screen say" live here,
                       beside the version number a bug report would quote. */}
-      <Row title={t('settings.replayTour')} desc={t('settings.replayTourDesc')}>
+      <Row title={t('settings.replayTour')}>
         <button type="button" onClick={replayWizard} className={ROW_BUTTON_CLASS}>
           {t('settings.replayTourAction')}
         </button>
       </Row>
-      <Row title={t('settings.help')} desc={t('settings.helpDesc')}>
+      <Row title={t('settings.help')}>
         <button
           type="button"
           onClick={() =>
@@ -77,7 +77,7 @@ export function AboutSection({
           {t('settings.helpAction')}
         </button>
       </Row>
-      <Row title={t('settings.profile')} desc={t('settings.profileDesc')}>
+      <Row title={t('settings.profile')}>
         <span className="flex items-center gap-2">
           <button
             type="button"
@@ -124,16 +124,9 @@ export function AboutSection({
           {profileNote}
         </p>
       )}
-      <div className="py-3">
-        <div className="mb-1 flex items-center justify-between gap-4">
-          <span className="text-sm font-medium text-text-primary">App Audio Router</span>
-          {/* The version is a fact, not an achievement: set in the same
-                        monospaced muted type as every other number in the app. */}
-          <span className="font-mono text-xs tabular-nums text-text-muted">v{__APP_VERSION__}</span>
-        </div>
-        <p className="max-w-[52ch] text-xs leading-relaxed text-text-muted">
-          {t('settings.aboutDesc')}
-        </p>
+      <div className="flex items-center justify-between gap-4 py-3">
+        <span className="text-sm font-medium text-text-primary">App Audio Router</span>
+        <span className="font-mono text-xs tabular-nums text-text-muted">v{__APP_VERSION__}</span>
       </div>
     </>
   );

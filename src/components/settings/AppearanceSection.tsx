@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Row } from '@/components/settings/Row';
-import { MoonIcon, SunIcon } from '@/components/settings/icons';
+import { Icon } from '@/components/ui/Icon';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 
 /** Each theme, in its own colours. They are literals on purpose: a preview
@@ -44,9 +44,9 @@ export function AppearanceSection({
   const { t } = useTranslation();
   return (
     <>
-      <div className="groove-b py-3.5">
+      <div className="groove-b py-4">
         <div className="text-sm text-text-primary">{t('settings.theme')}</div>
-        <div className="mt-3 grid grid-cols-2 gap-3">
+        <div className="mt-4 grid grid-cols-2 gap-4">
           {(['dark', 'light'] as const).map((value) => {
             const palette = THEME_PREVIEW[value];
             const selected = theme === value;
@@ -57,22 +57,22 @@ export function AppearanceSection({
                 onClick={() => setTheme(value)}
                 aria-pressed={selected}
                 aria-label={value === 'dark' ? t('settings.themeDark') : t('settings.themeLight')}
-                className={`pressable cc rounded-card p-1.5 outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                className={`pressable cc rounded-card p-1 outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-accent/60 ${
                   selected ? 'ring-2 ring-accent' : 'ring-1 ring-line hover:ring-line-strong'
                 }`}
               >
-                {/* The miniature: the ink plane, one card on it with the
-                    theme's own signal colour, and the reader's two lines. */}
+                {/* The miniature: the plane, one card on it with the theme's own
+                    ink, and the reader's two lines. */}
                 <span
                   aria-hidden="true"
-                  className="block rounded-seg p-2"
+                  className="block rounded-ctl p-2"
                   style={{ background: palette.bg }}
                 >
                   <span
-                    className="block rounded-seg p-2"
+                    className="block rounded-ctl p-2"
                     style={{ background: palette.card, border: `1px solid ${palette.edge}` }}
                   >
-                    <span className="flex items-center gap-1.5">
+                    <span className="flex items-center gap-2">
                       <span
                         className="block h-1.5 w-1.5 rounded-full"
                         style={{ background: palette.accent }}
@@ -83,21 +83,21 @@ export function AppearanceSection({
                       />
                     </span>
                     <span
-                      className="mt-1.5 block h-1 w-20 rounded-full"
+                      className="mt-2 block h-1 w-20 rounded-full"
                       style={{ background: palette.line }}
                     />
                     <span
-                      className="mt-1 block h-1 w-10 rounded-full"
+                      className="mt-2 block h-1 w-10 rounded-full"
                       style={{ background: palette.line }}
                     />
                   </span>
                 </span>
                 <span
-                  className={`mt-1.5 flex items-center justify-center gap-1 text-xs ${
-                    selected ? 'font-medium text-accent' : 'text-text-muted'
+                  className={`mt-2 flex items-center justify-center gap-2 text-xs ${
+                    selected ? 'font-medium text-text-primary' : 'text-text-muted'
                   }`}
                 >
-                  {value === 'dark' ? MoonIcon : SunIcon}
+                  <Icon name={value === 'dark' ? 'moon' : 'sun'} size={12} />
                   {value === 'dark' ? t('settings.themeDark') : t('settings.themeLight')}
                 </span>
               </button>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
+import { Icon } from '@/components/ui/Icon';
 import { FADE, MAIN_THREAD_TRANSFORM, SPRING_GLIDE } from '@/lib/motion';
 import { isEditableTarget } from '@/lib/productionGuards';
 import { useRouterStore } from '@/stores/routerStore';
@@ -157,12 +158,12 @@ export function Toast() {
                 setHeld((current) => (current === 'error' ? null : current));
               }
             }}
-            className="plate float pointer-events-auto flex max-w-[440px] items-start gap-2.5 rounded-card border-error/50 py-2 pl-4 pr-1.5"
+            className="plate float pointer-events-auto flex max-w-[440px] items-start gap-2 rounded-card border-error/40 py-2 pl-4 pr-2"
           >
             {/* A lamp in the failure's own colour leads the sentence: the undo
                 card asks a question, this one reports, and the difference has to
                 read before the words are parsed. */}
-            <span aria-hidden="true" className="led led-error mt-1.5 flex-none" />
+            <span aria-hidden="true" className="led led-error mt-2 flex-none" />
             <span className="min-w-0 flex-1">
               <span className="block text-xs leading-relaxed text-text-secondary">
                 {errorNotice.message}
@@ -171,7 +172,7 @@ export function Toast() {
                   report, small and second — never the first thing to read, and
                   never the only place the reason exists. */}
               {errorNotice.detail !== undefined && errorNotice.detail !== '' && (
-                <span className="mt-0.5 block text-xs leading-relaxed text-text-muted [overflow-wrap:anywhere]">
+                <span className="mt-1 block text-xs leading-relaxed text-text-muted [overflow-wrap:anywhere]">
                   {errorNotice.detail}
                 </span>
               )}
@@ -179,10 +180,9 @@ export function Toast() {
             {/* The way out, on the card rather than in a key nobody presses:
                 an error nobody asked for still has to be dismissable by hand,
                 and a sticky one has nothing else to take it away. */}
-            <div className="flex flex-none items-center gap-0.5">
+            <div className="flex flex-none items-center gap-1">
               {/* The "why" door: the diagnostics page walks the path this
-                  failure happened on and answers in sentences. The record
-                  below keeps the whole story; this one reads the present. */}
+                  failure happened on and answers in sentences. */}
               <button
                 type="button"
                 onClick={() => {
@@ -190,14 +190,11 @@ export function Toast() {
                   dismissError();
                 }}
                 title={t('toast.whyTitle')}
-                className="pressable h-5 rounded-full px-2 text-xs font-semibold text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
+                className="pressable h-6 rounded-ctl px-2 text-xs font-medium text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
               >
                 {t('toast.why')}
               </button>
-              {/* The record keeps the whole story — every line this failure
-                  wrote, and everything that came before it — so the card says
-                  where it is rather than being the only place the reason
-                  exists. */}
+              {/* The record keeps the whole story. */}
               <button
                 type="button"
                 onClick={() => {
@@ -205,7 +202,7 @@ export function Toast() {
                   dismissError();
                   focusHost();
                 }}
-                className="pressable h-5 rounded-full px-2 text-xs font-semibold text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
+                className="pressable h-6 rounded-ctl px-2 text-xs font-medium text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
               >
                 {t('toast.openLog')}
               </button>
@@ -215,11 +212,11 @@ export function Toast() {
                   dismissError();
                   focusHost();
                 }}
-                className="pressable mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full text-xs text-text-muted outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:bg-surface-hover focus-visible:text-text-primary"
+                className="pressable flex h-6 w-6 flex-none items-center justify-center rounded-ctl text-text-muted outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:bg-surface-hover focus-visible:text-text-primary"
                 title={t('toast.dismiss')}
                 aria-label={t('toast.dismiss')}
               >
-                ✕
+                <Icon name="close" size={12} />
               </button>
             </div>
           </motion.div>
@@ -256,7 +253,7 @@ export function Toast() {
                 setHeld((current) => (current === 'route' ? null : current));
               }
             }}
-            className="plate float pointer-events-auto flex items-center gap-3 rounded-full py-2 pl-4 pr-2"
+            className="plate float pointer-events-auto flex items-center gap-3 rounded-card py-2 pl-4 pr-2"
           >
             <span className="text-xs text-text-secondary">
               {/* The offer names what just happened — plugged, unplugged, fed,
@@ -305,7 +302,7 @@ export function Toast() {
             <button
               type="button"
               onClick={() => void undoLastRoute()}
-              className="pressable shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
+              className="pressable h-6 shrink-0 rounded-ctl px-2 text-xs font-medium text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t('toast.undo')}
             </button>

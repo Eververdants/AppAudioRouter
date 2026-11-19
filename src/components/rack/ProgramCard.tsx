@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { AddOutput } from './AddOutput';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
+import { Icon } from '@/components/ui/Icon';
 import { ProcessIcon } from '@/components/ui/ProcessIcon';
 import { ScrubReadout } from '@/components/ui/ScrubReadout';
 import { DELAY_MAX_MS, clampDelay, formatStep } from '@/lib/delay';
@@ -40,19 +41,10 @@ export interface RoutedProgram {
   isSubject: boolean;
 }
 
-/** The route-override mark: an asterisk after the figure, present only when
- *  the row's value is this route's own rather than the device's. Hue alone
- *  used to carry that distinction — the mark adds a shape a scan can find,
- *  and the figure's accessible name and tooltip carry the sentence. */
+/** The route-override mark: a dot after the figure, present only when the
+ *  row's value is this route's own rather than the device's. */
 function OverrideMark() {
-  return (
-    <span
-      aria-hidden="true"
-      className="flex-none self-start pl-0.5 font-mono text-micro leading-none text-accent"
-    >
-      *
-    </span>
-  );
+  return <span aria-hidden="true" className="mt-2 h-1 w-1 flex-none rounded-full bg-accent" />;
 }
 
 export function ProgramCard({
@@ -111,7 +103,7 @@ export function ProgramCard({
       {/* The programme's own line: who this card is the story of. A gone
           holder keeps its card — the route is live, the pid is the only name
           left, and the figures below become readings. */}
-      <div className="groove-b flex h-11 items-center gap-2 pl-4 pr-2">
+      <div className="groove-b flex h-10 items-center gap-2 pl-4 pr-2">
         <ProcessIcon exeName={program.exe} name={program.name} size={16} />
         <span className="min-w-0 truncate text-sm font-medium text-text-primary">
           {program.name}
@@ -180,22 +172,7 @@ export function ProgramCard({
                     })}
                     className="hit jack pressable border-line-strong text-text-secondary outline-none hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
-                    <svg
-                      width="11"
-                      height="11"
-                      viewBox="0 0 12 12"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.4"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M2.5 4.5h6.5" />
-                      <path d="m7 2.5 2 2-2 2" />
-                      <path d="M9.5 7.5H3" />
-                      <path d="m5 5.5-2 2 2 2" />
-                    </svg>
+                    <Icon name="swap" size={12} strokeWidth={1.6} />
                   </button>
                 )}
               </span>
@@ -207,15 +184,6 @@ export function ProgramCard({
                     deep — the exe rides along invisibly so the row names both
                     ends of the pair it acts on. */}
                 <span className="sr-only">{program.exe}</span>
-                {routeLength > 1 && isMain && (
-                  // One word for the seat, printed once per card where a scan
-                  // can find it: the lit socket says the same thing to the
-                  // eye that has already learned it; the word says it to
-                  // everybody else.
-                  <span className="flex-none rounded-full border border-[rgb(var(--accent-rgb)/0.35)] bg-[rgb(var(--accent-rgb)/0.08)] px-1.5 py-px font-mono text-micro uppercase tracking-[0.14em] text-accent">
-                    {t('rack.mainBadge')}
-                  </span>
-                )}
               </span>
 
               {isMain ? (
@@ -340,7 +308,7 @@ export function ProgramCard({
                       process: program.name,
                       device: deviceName,
                     })}
-                    className="pressable rounded-seg px-1 py-0.5 text-xs text-text-muted outline-none hover:bg-surface-hover hover:text-error focus-visible:ring-2 focus-visible:ring-accent/60"
+                    className="pressable rounded-ctl px-2 py-1 text-xs text-text-muted outline-none hover:bg-surface-hover hover:text-error focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
                     {t('rack.unplug')}
                   </button>
@@ -356,20 +324,7 @@ export function ProgramCard({
                     label={t('rail.stopRoute')}
                     confirmLabel={t('rail.stopRouteConfirm')}
                     onConfirm={() => void unplugDevice(program.pid, deviceId)}
-                    icon={
-                      <svg
-                        width="10"
-                        height="10"
-                        viewBox="0 0 10 10"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        aria-hidden="true"
-                      >
-                        <line x1="1" y1="1" x2="9" y2="9" />
-                        <line x1="9" y1="1" x2="1" y2="9" />
-                      </svg>
-                    }
+                    icon={<Icon name="close" size={10} strokeWidth={2} />}
                   />
                 </span>
               )}

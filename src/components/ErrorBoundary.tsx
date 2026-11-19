@@ -54,7 +54,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     const { error } = this.state;
     if (error === null) return this.props.children;
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-5 bg-bg-primary px-8 text-center text-text-primary">
+      <div className="flex h-screen flex-col items-center justify-center gap-6 bg-bg-primary px-8 text-center text-text-primary">
         <div className="font-mono text-micro uppercase tracking-[0.14em] text-text-muted">
           App Audio Router
         </div>
@@ -72,7 +72,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="pressable plate h-8 rounded-seg px-3.5 text-sm text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="pressable plate h-8 rounded-ctl px-4 text-sm text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           重新加载 · Reload
         </button>

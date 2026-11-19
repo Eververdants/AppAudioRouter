@@ -140,7 +140,7 @@ export function DelayCalibration({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={SPRING_GLIDE}
         transformTemplate={MAIN_THREAD_TRANSFORM}
-        className="plate float w-full max-w-md rounded-panel p-5"
+        className="plate float w-full max-w-md rounded-panel p-6"
       >
         <h2
           id="delay-calibration-title"

@@ -38,9 +38,8 @@ export function DelayStepper({ deviceId, name }: { deviceId: string; name: strin
         label={t('deviceDelay.stepDown', { step: stepLabel })}
         disabled={atMin}
         onClick={() => nudge(-1)}
-      >
-        <line x1="1" y1="5" x2="9" y2="5" />
-      </StepButton>
+        icon="minus"
+      />
       <div className="flex h-6 items-center border-b border-line pr-1 transition-colors focus-within:border-accent/60">
         <input
           type="number"
@@ -77,16 +76,14 @@ export function DelayStepper({ deviceId, name }: { deviceId: string; name: strin
           aria-label={t('deviceDelay.valueLabel', { device: name })}
           className="h-full w-[54px] bg-transparent text-right font-mono text-xs tabular-nums text-text-primary outline-none"
         />
-        <span className="ml-0.5 font-mono text-xs leading-none text-text-muted">ms</span>
+        <span className="ml-1 font-mono text-xs leading-none text-text-muted">ms</span>
       </div>
       <StepButton
         label={t('deviceDelay.stepUp', { step: stepLabel })}
         disabled={atMax}
         onClick={() => nudge(1)}
-      >
-        <line x1="1" y1="5" x2="9" y2="5" />
-        <line x1="5" y1="1" x2="5" y2="9" />
-      </StepButton>
+        icon="plus"
+      />
     </div>
   );
 }

@@ -226,19 +226,7 @@ export function DiagnosticsSheet() {
             return rank.indexOf(s.state) > rank.indexOf(acc) ? s.state : acc;
           }, 'ok');
 
-  // The right-edge fade is a scroll hint: it only earns its place when the row
-  // actually overflows, so a chain that fits is not dissolved at the edge for
-  // nothing. Re-measured when the stages change and when the window resizes.
   const listRef = useRef<HTMLOListElement>(null);
-  const [overflowing, setOverflowing] = useState(false);
-  useEffect(() => {
-    const el = listRef.current;
-    if (el === null) return;
-    const measure = () => setOverflowing(el.scrollWidth > el.clientWidth);
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [stages]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6">
@@ -252,7 +240,7 @@ export function DiagnosticsSheet() {
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={SPRING_GLIDE}
         transformTemplate={MAIN_THREAD_TRANSFORM}
-        className="plate float flex max-h-full w-full max-w-3xl flex-col rounded-panel p-5 outline-none"
+        className="plate float flex max-h-full w-full max-w-3xl flex-col rounded-panel p-6 outline-none"
       >
         <div className="flex items-start justify-between gap-6">
           <div className="min-w-0">
@@ -262,7 +250,7 @@ export function DiagnosticsSheet() {
             >
               {t('diag.title')}
             </h2>
-            <p className="mt-1.5 text-xs text-text-muted">
+            <p className="mt-2 text-xs text-text-muted">
               {stages === null
                 ? t('diag.reading')
                 : t('diag.subject', {
@@ -276,7 +264,7 @@ export function DiagnosticsSheet() {
           </div>
           <div className="flex flex-none items-center gap-2">
             {worst !== undefined && (
-              <span className="plate flex h-8 items-center gap-2 rounded-full px-3 text-xs text-text-secondary">
+              <span className="plate flex h-8 items-center gap-2 rounded-ctl px-3 text-xs text-text-secondary">
                 <span
                   aria-hidden="true"
                   className={`h-1.5 w-1.5 rounded-full ${STATE_DOT[worst]}`}
@@ -288,7 +276,7 @@ export function DiagnosticsSheet() {
               type="button"
               onClick={() => void copyReport()}
               disabled={stages === null}
-              className="pressable plate h-8 rounded-seg px-3 text-xs text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
+              className="pressable plate h-8 rounded-ctl px-3 text-xs text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
             >
               {copied === 'done'
                 ? t('diag.copied')
@@ -300,7 +288,7 @@ export function DiagnosticsSheet() {
               type="button"
               onClick={() => void saveReport()}
               disabled={stages === null}
-              className="pressable plate h-8 rounded-seg px-3 text-xs text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
+              className="pressable plate h-8 rounded-ctl px-3 text-xs text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
             >
               {t('diag.save')}
             </button>
@@ -308,7 +296,7 @@ export function DiagnosticsSheet() {
               type="button"
               onClick={() => void run()}
               disabled={busy}
-              className="pressable plate h-8 rounded-seg px-3 text-xs text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
+              className="pressable plate h-8 rounded-ctl px-3 text-xs text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
             >
               {t('diag.recheck')}
             </button>
@@ -317,7 +305,7 @@ export function DiagnosticsSheet() {
               onClick={closeDiagnostics}
               aria-label={t('diag.close')}
               title={t('diag.close')}
-              className="pressable flex h-8 w-8 flex-none items-center justify-center rounded-seg text-xs text-text-muted outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:bg-surface-hover focus-visible:text-text-primary"
+              className="pressable flex h-8 w-8 flex-none items-center justify-center rounded-ctl text-xs text-text-muted outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:bg-surface-hover focus-visible:text-text-primary"
             >
               ✕
             </button>
@@ -325,7 +313,7 @@ export function DiagnosticsSheet() {
         </div>
 
         {error !== null && (
-          <div className="well mt-5 rounded-ctl p-4">
+          <div className="well mt-6 rounded-ctl p-4">
             <p className="text-sm text-text-primary">{t('diag.failed')}</p>
             <p className="mt-1 font-mono text-xs text-text-muted">{error}</p>
           </div>
@@ -335,7 +323,7 @@ export function DiagnosticsSheet() {
           <ol
             ref={listRef}
             tabIndex={0}
-            className={`${overflowing ? '' : ''}mt-4 grid auto-cols-max grid-flow-col grid-rows-1 gap-0 overflow-x-auto pb-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40`}
+            className="mt-4 grid auto-cols-max grid-flow-col grid-rows-1 gap-0 overflow-x-auto pb-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
           >
             {stages.map((stage, i) => (
               <li
@@ -362,14 +350,14 @@ export function DiagnosticsSheet() {
                 <div className="font-mono text-micro uppercase tracking-[0.14em] text-text-muted">
                   {String(i + 1).padStart(2, '0')} · {t(`diag.stage.${stage.id}`)}
                 </div>
-                <div className="mt-2.5 flex items-center gap-2 text-sm text-text-primary">
+                <div className="mt-3 flex items-center gap-2 text-sm text-text-primary">
                   <span
                     aria-hidden="true"
                     className={`h-[5px] w-[5px] rounded-full ${STATE_DOT[stage.state]}`}
                   />
                   <span className="truncate">{stage.title}</span>
                 </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-text-muted">{stage.detail}</p>
+                <p className="mt-2 text-xs leading-relaxed text-text-muted">{stage.detail}</p>
                 {stage.meta !== undefined && (
                   <p className="mt-1 font-mono text-xs tabular-nums text-text-secondary">
                     {stage.meta}
@@ -380,7 +368,7 @@ export function DiagnosticsSheet() {
           </ol>
         )}
 
-        <p className="mt-auto max-w-[720px] pt-5 text-xs leading-relaxed text-text-muted">
+        <p className="mt-auto max-w-[720px] pt-6 text-xs leading-relaxed text-text-muted">
           {t('diag.note')}
         </p>
       </motion.div>

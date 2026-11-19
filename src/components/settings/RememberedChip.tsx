@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
+import { Icon } from '@/components/ui/Icon';
 import { FADE, MAIN_THREAD_TRANSFORM } from '@/lib/motion';
 import type { AudioDevice, RememberedRouteEntry } from '@/lib/types';
 
@@ -36,7 +37,7 @@ export function RememberedChip({
       transition={FADE}
       transformTemplate={MAIN_THREAD_TRANSFORM}
       title={`${entry.exeName} → ${target}`}
-      className="plate flex max-w-full items-center gap-1 rounded-seg py-0.5 pl-1.5 pr-0.5 font-mono text-xs text-text-secondary"
+      className="plate flex max-w-full items-center gap-2 rounded-ctl py-1 pl-2 pr-1 font-mono text-xs text-text-secondary"
     >
       <span className="truncate">{entry.exeName}</span>
       <button
@@ -44,20 +45,9 @@ export function RememberedChip({
         onClick={() => onForget(entry.exeName)}
         aria-label={label}
         title={label}
-        className="hit pressable flex h-4 w-4 flex-none items-center justify-center rounded-full text-text-muted outline-none hover:bg-error/10 hover:text-error focus-visible:ring-2 focus-visible:ring-error/50"
+        className="hit pressable flex h-4 w-4 flex-none items-center justify-center rounded-ctl text-text-muted outline-none hover:bg-error/10 hover:text-error focus-visible:ring-2 focus-visible:ring-error/50"
       >
-        <svg
-          width="8"
-          height="8"
-          viewBox="0 0 10 10"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          aria-hidden="true"
-        >
-          <line x1="1" y1="1" x2="9" y2="9" />
-          <line x1="9" y1="1" x2="1" y2="9" />
-        </svg>
+        <Icon name="close" size={8} strokeWidth={2} />
       </button>
     </motion.span>
   );

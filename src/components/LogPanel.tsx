@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { PageHeader } from '@/components/PageHeader';
+import { Icon } from '@/components/ui/Icon';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { FADE, MAIN_THREAD_TRANSFORM } from '@/lib/motion';
 import type { LogEntry } from '@/lib/types';
@@ -27,13 +27,13 @@ const LogRow = memo(function LogRow({ log }: { log: LogEntry }) {
       animate={{ opacity: 1 }}
       transition={FADE}
       transformTemplate={MAIN_THREAD_TRANSFORM}
-      className={`flex items-baseline gap-3 py-1.5 [overflow-wrap:anywhere] ${
+      className={`flex items-baseline gap-3 py-2 [overflow-wrap:anywhere] ${
         log.level === 'error' ? 'text-error' : 'text-text-secondary'
       }`}
     >
       <i
         aria-hidden="true"
-        className={`led mt-1.5 flex-none ${log.level === 'error' ? 'led-error' : log.level === 'success' ? 'led-accent' : ''}`}
+        className={`led mt-2 flex-none ${log.level === 'error' ? 'led-error' : log.level === 'success' ? 'led-accent' : ''}`}
       />
       {/* The when, in its own right-aligned column: a ledger reads on two axes,
           and a timestamp that wanders with the sentence buries both. */}
@@ -110,71 +110,56 @@ export function LogPanel() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader
-        title={t('shell.nav.activity')}
-        actions={
-          <>
-            <SegmentedControl
-              layoutId="log-filter"
-              ariaLabel={t('logPanel.filter')}
-              value={errorsOnly ? 'failures' : 'all'}
-              onChange={(next) => setErrorsOnly(next === 'failures')}
-              options={[
-                { value: 'all', label: t('logPanel.all') },
-                {
-                  value: 'failures',
-                  label: (
-                    <span className="flex items-center gap-1">
-                      {t('logPanel.errorsOnly')}
-                      {errorCount > 0 && (
-                        <span className="font-mono tabular-nums opacity-70">{errorCount}</span>
-                      )}
-                    </span>
-                  ),
-                },
-              ]}
-            />
-            {/* The sheet the error card's "why" opens can also be called from
-                here: reading the record is exactly when a path question forms. */}
-            <button
-              type="button"
-              onClick={() => openDiagnostics()}
-              className="pressable rounded-seg px-2 py-1 text-xs text-text-muted outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60"
-            >
-              {t('logPanel.diagnose')}
-            </button>
-            <button
-              type="button"
-              onClick={() => void copyAll()}
-              disabled={shown.length === 0}
-              className="pressable rounded-seg px-2 py-1 text-xs text-text-muted outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-40 disabled:hover:text-text-muted"
-            >
-              {copied === 'done'
-                ? t('logPanel.copied')
-                : copied === 'failed'
-                  ? t('logPanel.copyFailed')
-                  : t('logPanel.copy')}
-            </button>
-          </>
-        }
-      />
+      <header className="flex h-12 flex-none items-center gap-4 px-4">
+        <h1 className="min-w-0 truncate text-base font-semibold tracking-tight text-text-primary">
+          {t('shell.nav.activity')}
+        </h1>
+        <div className="ml-auto flex flex-none items-center gap-2">
+          <SegmentedControl
+            layoutId="log-filter"
+            ariaLabel={t('logPanel.filter')}
+            value={errorsOnly ? 'failures' : 'all'}
+            onChange={(next) => setErrorsOnly(next === 'failures')}
+            options={[
+              { value: 'all', label: t('logPanel.all') },
+              {
+                value: 'failures',
+                label: (
+                  <span className="flex items-center gap-1">
+                    {t('logPanel.errorsOnly')}
+                    {errorCount > 0 && (
+                      <span className="font-mono tabular-nums opacity-70">{errorCount}</span>
+                    )}
+                  </span>
+                ),
+              },
+            ]}
+          />
+          <button
+            type="button"
+            onClick={() => openDiagnostics()}
+            className="pressable h-6 rounded-ctl px-2 text-xs text-text-muted outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60"
+          >
+            {t('logPanel.diagnose')}
+          </button>
+          <button
+            type="button"
+            onClick={() => void copyAll()}
+            disabled={shown.length === 0}
+            className="pressable h-6 rounded-ctl px-2 text-xs text-text-muted outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-40 disabled:hover:text-text-muted"
+          >
+            {copied === 'done'
+              ? t('logPanel.copied')
+              : copied === 'failed'
+                ? t('logPanel.copyFailed')
+                : t('logPanel.copy')}
+          </button>
+        </div>
+      </header>
 
       {shown.length === 0 ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            aria-hidden="true"
-            className="text-text-muted/60"
-          >
-            <path d="M8 6h12M8 12h12M8 18h7" />
-            <path d="M4 6h.01M4 12h.01M4 18h.01" strokeWidth="2.4" />
-          </svg>
+          <Icon name="activity" size={20} className="text-text-muted/60" />
           <p className="text-sm text-text-muted">
             {errorsOnly ? t('logPanel.emptyErrors') : t('logPanel.empty')}
           </p>
@@ -188,7 +173,7 @@ export function LogPanel() {
         // second voice talking over the interface.
         <div
           tabIndex={0}
-          className="well min-h-0 flex-1 overflow-y-auto px-5 py-3 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+          className="well min-h-0 flex-1 overflow-y-auto px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
         >
           {shown.map((log) => (
             <LogRow key={log.id} log={log} />

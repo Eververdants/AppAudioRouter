@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { Icon } from '@/components/ui/Icon';
 import { MAIN_THREAD_TRANSFORM, SPRING_GLIDE, SPRING_TAP } from '@/lib/motion';
 
 /** One row of a `Select`. `value` is what `onChange` is handed. */
@@ -199,7 +200,7 @@ export function Select({
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={onTriggerKeyDown}
-        className={`well flex h-8 w-full min-w-0 items-center gap-2 rounded-ctl px-2.5 text-left text-xs outline-none transition-[color,transform] duration-150 focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.99] ${
+        className={`well flex h-8 w-full min-w-0 items-center gap-2 rounded-ctl px-3 text-left text-xs outline-none transition-[color,transform] duration-150 focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.99] ${
           open ? 'ring-2 ring-accent/40' : ''
         } ${disabled ? 'cursor-not-allowed opacity-45' : ''}`}
       >
@@ -223,18 +224,7 @@ export function Select({
           transformTemplate={MAIN_THREAD_TRANSFORM}
           className="flex-none text-text-muted"
         >
-          <svg
-            width="9"
-            height="9"
-            viewBox="0 0 10 10"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polyline points="2 3.5 5 6.5 8 3.5" />
-          </svg>
+          <Icon name="chevron-down" size={12} />
         </motion.span>
       </button>
 
@@ -254,7 +244,7 @@ export function Select({
             className="cc plate float absolute left-0 right-0 top-full z-30 mt-1 max-h-[220px] overflow-y-auto rounded-card p-1"
           >
             {options.length === 0 && (
-              <div className="px-2.5 py-1.5 text-xs text-text-muted">{placeholder ?? ''}</div>
+              <div className="px-3 py-2 text-xs text-text-muted">{placeholder ?? ''}</div>
             )}
             {options.map((option, index) => {
               const picked = option.value === value;
@@ -270,33 +260,24 @@ export function Select({
                   tabIndex={-1}
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => choose(index)}
-                  className={`flex w-full items-center gap-2 rounded-seg px-2 py-1.5 text-left text-xs transition-colors ${
+                  className={`flex w-full items-center gap-2 rounded-ctl px-2 py-2 text-left text-xs transition-colors ${
                     active ? 'bg-surface-hover text-text-primary' : 'text-text-secondary'
                   }`}
                 >
                   <span className="flex h-3 w-3 flex-none items-center justify-center">
                     <AnimatePresence initial={false}>
                       {picked && (
-                        <motion.svg
+                        <motion.span
                           key="check"
                           initial={{ scale: 0.4, opacity: 0 }}
                           animate={{ scale: 1, opacity: 1 }}
                           exit={{ scale: 0.4, opacity: 0 }}
                           transition={SPRING_TAP}
                           transformTemplate={MAIN_THREAD_TRANSFORM}
-                          width="10"
-                          height="10"
-                          viewBox="0 0 10 10"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.6"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
                           className="text-accent"
-                          aria-hidden="true"
                         >
-                          <polyline points="1.5 5.5 4 8 8.5 2.5" />
-                        </motion.svg>
+                          <Icon name="check" size={10} strokeWidth={2.25} />
+                        </motion.span>
                       )}
                     </AnimatePresence>
                   </span>

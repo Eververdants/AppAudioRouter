@@ -37,8 +37,8 @@ export function DelaySection({
 
   return (
     <>
-      <Row title={t('settings.delayCalibrate')} desc={t('settings.delayCalibrateDesc')}>
-        <div className="flex flex-col items-end gap-1.5">
+      <Row title={t('settings.delayCalibrate')}>
+        <div className="flex flex-col items-end gap-2">
           <button
             type="button"
             ref={calibrateButtonRef}
@@ -58,7 +58,7 @@ export function DelaySection({
           )}
         </div>
       </Row>
-      <Row title={t('settings.delayStep')} desc={t('settings.delayStepDesc')}>
+      <Row title={t('settings.delayStep')}>
         <SegmentedControl
           layoutId="settings-delay-step"
           ariaLabel={t('settings.delayStep')}
@@ -70,12 +70,6 @@ export function DelaySection({
           }))}
         />
       </Row>
-      <p className="groove-b py-3 text-xs leading-relaxed text-text-muted">
-        {t('settings.delayNote')}
-      </p>
-      <p className="groove-b py-3 text-xs leading-relaxed text-text-muted">
-        {t('settings.calibrationNote')}
-      </p>
       {devices.length === 0 ? (
         devicesError === null ? (
           <p className="py-6 text-center text-xs text-text-muted">{t('settings.noDevices')}</p>

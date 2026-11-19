@@ -95,6 +95,7 @@ export function DeviceRack() {
       <SelectionStrip />
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        {' '}
         {/* The work column holds a reading measure: on a wide window an
             uncapped column stretches each row's name field across the whole
             width and parks its figures at the far edge — a form, not a rack.
@@ -102,12 +103,12 @@ export function DeviceRack() {
             surface does. */}
         <div className="mx-auto w-full max-w-[960px]">
           {osLoopback === false && (
-            <p className="groove-b px-1 py-2 text-xs leading-snug text-text-secondary">
+            <p className="groove-b py-2 text-xs leading-snug text-text-secondary">
               {t('rack.loopbackNotice')}
             </p>
           )}
           {osRouting === false && (
-            <p className="groove-b px-1 py-2 text-xs leading-snug text-text-secondary">
+            <p className="groove-b py-2 text-xs leading-snug text-text-secondary">
               {t('rack.routingNotice')}
             </p>
           )}
@@ -121,7 +122,7 @@ export function DeviceRack() {
               something broken — the guide card stands in instead. */}
           {programs.length > 0 && (
             <div
-              className={`${ROUTE_GRID} groove-b bg-primary sticky top-0 z-10 h-8 px-px pb-1 pt-2 text-xs font-medium text-text-muted`}
+              className={`${ROUTE_GRID} groove-b bg-primary sticky top-0 z-10 h-8 text-xs font-medium text-text-muted`}
             >
               <span />
               <span className="pl-3">{t('rack.colProgram')}</span>
@@ -139,7 +140,7 @@ export function DeviceRack() {
               only output is the carrier's pipe still has a device, and telling it
               Windows reports none would be a lie about the machine. */}
           {devices.length === 0 ? (
-            <p className="px-1 py-4 text-center text-xs text-text-muted">{t('rack.noDevices')}</p>
+            <p className="py-4 text-center text-xs text-text-muted">{t('rack.noDevices')}</p>
           ) : (
             <>
               {programs.length > 0 && (
@@ -156,23 +157,7 @@ export function DeviceRack() {
               )}
 
               {programs.length === 0 && (
-                // The empty rack's one card: the whole interaction in three printed
-                // steps. It is a signpost, not a lecture — the sockets stay where
-                // they are, and the moment something lands this card gives the rack
-                // back to the work.
-                <section className="cc plate mt-2 rounded-card px-5 py-4">
-                  <p className="text-sm font-medium text-text-primary">{t('rack.guideTitle')}</p>
-                  <ol className="mt-3 flex flex-col gap-2.5">
-                    {([1, 2, 3] as const).map((step) => (
-                      <li key={step} className="flex items-baseline gap-3">
-                        <span className="engrave flex-none">{`0${step}`}</span>
-                        <span className="text-sm leading-relaxed text-text-secondary">
-                          {t(`rack.guideStep${step}`)}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                </section>
+                <p className="pt-4 text-xs text-text-muted">{t('rack.pickProgram')}</p>
               )}
             </>
           )}
@@ -183,27 +168,21 @@ export function DeviceRack() {
           <FeedTargets />
 
           {idleDevices.length > 0 && (
-            <div className="pb-1 pt-5">
-              <div className="px-1 pb-2 text-xs font-medium text-text-muted">
-                {/* The shelf's title follows the hand, like its contents: with
-                    nothing selected it is the hardware nobody is using; with a
-                    selection standing it is every output that selection could
-                    still reach — including one another programme holds. */}
+            <div className="pb-1 pt-6">
+              <div className="pb-2 text-xs font-medium text-text-muted">
+                {/* The shelf's title follows the hand, like its contents. */}
                 {selectedPids.length === 0
                   ? t('rack.otherOutputs')
                   : t('rack.otherOutputsSelected')}
               </div>
               <div className="flex flex-wrap gap-2">
                 {idleDevices.map((device) => (
-                  // The invitation, folded to one capsule per reachable device:
-                  // the socket and the name are the whole of it. Plugging here
-                  // is the same gesture as plugging from a card's picker — and
-                  // the capsule is what a device "graduates" out of the moment
-                  // it is chosen.
+                  // The invitation, folded to one control per reachable device:
+                  // the socket and the name are the whole of it.
                   <section
                     key={device.id}
                     data-device-card={device.id}
-                    className="cc plate flex h-9 items-center gap-2 rounded-full pl-3 pr-1.5"
+                    className="cc plate flex h-8 items-center gap-2 rounded-ctl pl-3 pr-1 transition-colors hover:border-line-strong"
                   >
                     <DeviceGlyph name={device.name} className="text-text-muted" />
                     <span className="text-xs text-text-secondary">{device.name}</span>

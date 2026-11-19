@@ -15,14 +15,14 @@ export function BackgroundSection() {
 
   return (
     <>
-      <Row title={t('settings.closeToTray')} desc={t('settings.closeToTrayDesc')}>
+      <Row title={t('settings.closeToTray')}>
         <Switch
           checked={closeToTray}
           onChange={() => void toggleCloseToTray()}
           label={t('settings.closeToTray')}
         />
       </Row>
-      <Row title={t('settings.autostart')} desc={t('settings.autostartDesc')}>
+      <Row title={t('settings.autostart')}>
         <Switch
           checked={autostart}
           onChange={() => void toggleAutostart()}

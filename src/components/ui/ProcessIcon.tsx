@@ -59,7 +59,7 @@ export function ProcessIcon({
         }}
         transition={enter}
         transformTemplate={MAIN_THREAD_TRANSFORM}
-        className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-seg bg-surface-hover text-text-muted"
+        className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-ctl bg-surface-hover text-text-muted"
       >
         {icon ? (
           <img
@@ -86,7 +86,7 @@ export function ProcessIcon({
           }}
           transition={exit}
           transformTemplate={MAIN_THREAD_TRANSFORM}
-          className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-seg bg-surface-hover text-text-muted"
+          className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-ctl bg-surface-hover text-text-muted"
         >
           {prevIcon ? (
             <img

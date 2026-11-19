@@ -76,7 +76,7 @@ export function SegmentedControl<T extends string>({
             ?.focus();
         }
       }}
-      className="well flex flex-none items-center gap-0.5 rounded-ctl p-0.5"
+      className="well flex flex-none items-center gap-1 rounded-ctl p-1"
     >
       {options.map((option, index) => {
         const active = option.value === value;
@@ -97,7 +97,7 @@ export function SegmentedControl<T extends string>({
             // promised. The first segment takes the key in that case.
             tabIndex={index === seat ? 0 : -1}
             onClick={() => onChange(option.value)}
-            className="relative flex-none rounded-seg outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60"
+            className="relative flex-none rounded-ctl outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60"
           >
             {/* The chosen stop wears the raised key, exactly as the title bar's
                 view keys do: the recessed track is the room, the key is the
@@ -108,11 +108,11 @@ export function SegmentedControl<T extends string>({
                 // The same curve every travelling mark uses: a key that
                 // migrates between stops is "visible travel", not a press.
                 transition={SPRING_GLIDE}
-                className="absolute inset-0 rounded-seg border border-line-strong bg-surface-raised"
+                className="absolute inset-0 rounded-ctl border border-line-strong bg-surface-raised"
               />
             )}
             <span
-              className={`relative flex items-center px-2.5 py-1 text-xs transition-colors duration-100 ${
+              className={`relative flex items-center px-3 py-1 text-xs transition-colors duration-100 ${
                 active
                   ? 'font-medium text-text-primary'
                   : 'text-text-muted hover:text-text-secondary'

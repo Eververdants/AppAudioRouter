@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Icon } from '@/components/ui/Icon';
 import { DeviceGlyph } from '@/lib/deviceIcon';
 import { useRouterStore } from '@/stores/routerStore';
 import type { AudioDevice } from '@/lib/types';
@@ -71,9 +72,11 @@ export function AddOutput({
         aria-expanded={open}
         aria-haspopup="menu"
         title={t('rack.plugTitle')}
-        className="pressable flex w-full items-center gap-2 px-3 py-2 text-xs text-text-muted outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60"
+        className="pressable flex h-10 w-full items-center gap-2 border-t border-line px-4 text-xs text-text-muted outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60"
       >
-        <span className="hit jack pressable text-sm">+</span>
+        <span className="jack">
+          <Icon name="plus" size={12} />
+        </span>
         {t('rack.addOutput')}
       </button>
       {open && (
@@ -81,7 +84,7 @@ export function AddOutput({
           ref={menuRef}
           role="menu"
           aria-label={t('rack.addOutputMenu')}
-          className="plate float absolute inset-x-3 bottom-full z-20 mb-1 flex flex-col rounded-ctl p-1"
+          className="plate float absolute inset-x-4 bottom-full z-20 mb-2 flex flex-col rounded-card p-1"
         >
           {devices.map((device) => {
             const connected = connectedIds.has(device.id);
@@ -96,7 +99,7 @@ export function AddOutput({
                   setOpen(false);
                 }}
                 title={connected ? t('rack.plugConnected') : undefined}
-                className="flex items-center gap-2 rounded-seg px-2 py-1.5 text-xs text-text-secondary outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
+                className="flex items-center gap-2 rounded-ctl px-2 py-2 text-xs text-text-secondary outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
               >
                 <DeviceGlyph name={device.name} className="text-text-muted" />
                 <span className="min-w-0 truncate">{device.name}</span>

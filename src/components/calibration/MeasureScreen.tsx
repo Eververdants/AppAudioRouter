@@ -92,7 +92,7 @@ export function MeasureScreen({
           )}
         </>
       ) : (
-        <div className="well mt-4 rounded-ctl px-3 py-2.5">
+        <div className="well mt-4 rounded-ctl px-3 py-3">
           <p className="text-xs leading-relaxed text-text-secondary">
             {failure.message !== null
               ? t('calibration.failed', { error: failure.message })
@@ -101,21 +101,21 @@ export function MeasureScreen({
           <button
             type="button"
             onClick={failure.message !== null ? beginMeasure : retryNoPresses}
-            className="pressable plate mt-2 flex items-center gap-1.5 rounded-ctl px-2.5 py-1 text-xs font-medium text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+            className="pressable plate mt-2 flex items-center gap-2 rounded-ctl px-3 py-1 text-xs font-medium text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {t('calibration.retry')}
           </button>
         </div>
       )}
 
-      <div className="mt-5 flex items-center justify-end">
+      <div className="mt-6 flex items-center justify-end">
         <button
           type="button"
           onClick={() => {
             cancelRun();
             setStep('select');
           }}
-          className="pressable plate rounded-ctl px-3 py-1.5 text-xs font-medium text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+          className="pressable plate rounded-ctl px-3 py-2 text-xs font-medium text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {t('calibration.cancel')}
         </button>

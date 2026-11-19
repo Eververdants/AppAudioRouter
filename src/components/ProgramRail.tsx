@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import type { AudioSession } from '@/lib/types';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
+import { Icon } from '@/components/ui/Icon';
 import { ProcessIcon } from '@/components/ui/ProcessIcon';
 import { Ring } from '@/components/ui/Ring';
 import { Spinner } from '@/components/ui/Spinner';
@@ -48,6 +49,8 @@ export function ProgramRail() {
   const liveness = useLiveness();
 
   const sessionsError = useRouterStore((s) => s.sessionsError);
+  const stopAllRoutes = useRouterStore((s) => s.stopAllRoutes);
+  const routedCount = Object.keys(useRouterStore((s) => s.routedPids)).length;
   const [query, setQuery] = useState('');
 
   /**
@@ -123,34 +126,40 @@ export function ProgramRail() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      {/* The strip on the rack's side is 48px; the two first hairlines of the
-          columns line up because this header answers with the same height. */}
-      <div className="flex h-12 flex-none items-center justify-between gap-1 px-3">
+      {/* The rail's own header: what this column is, and the one verb that
+          refreshes it. */}
+      <div className="flex h-10 flex-none items-center justify-between gap-2 px-4">
         <h2 className="min-w-0 truncate text-xs font-medium text-text-muted">{t('rail.title')}</h2>
-        <div className="flex flex-none items-center gap-0.5">
+        <div className="flex flex-none items-center gap-2">
+          {/* The way out of every route at once, where the list's own work is
+              managed. It asks once before it takes anything. */}
+          {routedCount > 0 && (
+            <ConfirmButton
+              label={t('rail.stopAll')}
+              confirmLabel={t('rail.stopAllConfirm')}
+              onConfirm={() => void stopAllRoutes()}
+            />
+          )}
           <motion.button
             // Called through a lambda on purpose: `refreshSessions` takes an
             // optional "this came from a notification" flag, and the click event
             // would arrive as a truthy one if the handler were passed directly.
             onClick={() => void refreshSessions()}
-            // A slow Core Audio walk used to look like a press that missed, and
-            // the second press only queued behind the first.
             disabled={refreshing}
             aria-busy={refreshing}
-            whileTap={refreshing ? undefined : { scale: 0.96 }}
+            aria-label={t('rail.refresh')}
+            title={t('rail.refresh')}
+            whileTap={refreshing ? undefined : { scale: 0.94 }}
             transformTemplate={MAIN_THREAD_TRANSFORM}
             transition={SPRING_TAP}
-            className="flex items-center gap-1 rounded-seg px-2 py-1 text-xs text-text-muted outline-none transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:text-text-muted"
+            className="pressable grid h-6 w-6 flex-none place-items-center rounded-ctl text-text-muted outline-none transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:text-text-muted"
           >
-            {refreshing && <Spinner size={10} />}
-            {t('rail.refresh')}
+            {refreshing ? <Spinner size={12} /> : <Icon name="refresh" size={14} />}
           </motion.button>
         </div>
       </div>
 
-      {/* The search box folds itself away when there is nothing to search:
-          height and opacity together, so the rows below slide up into the room
-          it gives back instead of the list jumping under a popped-in field. */}
+      {/* The search box folds itself away when there is nothing to search. */}
       <AnimatePresence initial={false}>
         {sessions.length > 0 && (
           <motion.div
@@ -162,21 +171,12 @@ export function ProgramRail() {
             transformTemplate={MAIN_THREAD_TRANSFORM}
             className="flex-none overflow-hidden"
           >
-            <div className="relative px-3 pb-2">
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                aria-hidden="true"
-                className="pointer-events-none absolute left-6 top-1/2 -translate-y-1/2 text-text-muted"
-              >
-                <circle cx="11" cy="11" r="7" />
-                <line x1="20" y1="20" x2="16.5" y2="16.5" />
-              </svg>
+            <div className="relative px-2 pb-2">
+              <Icon
+                name="search"
+                size={14}
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-text-muted"
+              />
               <input
                 type="text"
                 value={query}
@@ -191,7 +191,7 @@ export function ProgramRail() {
                 }}
                 placeholder={t('rail.search')}
                 aria-label={t('rail.search')}
-                className="well w-full rounded-ctl py-1.5 pl-8 pr-3 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
+                className="well h-8 w-full rounded-ctl pl-8 pr-3 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
               />
             </div>
           </motion.div>
@@ -236,61 +236,28 @@ export function ProgramRail() {
                 </>
               ) : readFailed ? (
                 <>
-                  <svg
-                    width="22"
-                    height="22"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    className="text-error/70"
-                  >
-                    <path d="M12 9v4" />
-                    <path d="M12 17h.01" />
-                    <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
-                  </svg>
+                  <Icon name="alert" size={20} className="text-error/80" />
                   <p className="text-xs leading-relaxed text-text-secondary">
                     {t('rail.readFailed')}
                   </p>
                   {/* The reason, in the backend's own words, and the one action
-                      that answers it. The raw sentence is small on purpose: it
-                      is evidence for a report, not something to read first. */}
+                      that answers it. */}
                   <p className="max-w-[30ch] text-xs leading-relaxed text-text-muted">
                     {sessionsError}
                   </p>
                   <button
                     type="button"
                     onClick={() => void refreshSessions()}
-                    className="pressable plate pointer-events-auto rounded-ctl px-2.5 py-1 text-xs font-medium text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+                    className="pressable plate pointer-events-auto rounded-ctl px-2 py-1 text-xs font-medium text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
                     {t('rail.retry')}
                   </button>
                 </>
               ) : (
                 <>
-                  {!searching && (
-                    <svg
-                      width="22"
-                      height="22"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      className="text-text-muted/60"
-                    >
-                      <path d="M11 5 6 9H2v6h4l5 4V5z" />
-                      <line x1="22" y1="9" x2="16" y2="15" />
-                      <line x1="16" y1="9" x2="22" y2="15" />
-                    </svg>
-                  )}
+                  {!searching && <Icon name="output" size={20} className="text-text-muted/60" />}
                   <p className="text-xs leading-relaxed text-text-muted">
                     {searching ? t('rail.noMatch') : t('rail.empty')}
-                    {!searching && (
-                      <>
-                        <br />
-                        <span>{t('rail.emptyHint')}</span>
-                      </>
-                    )}
                   </p>
                 </>
               )}
@@ -423,7 +390,7 @@ const RailRow = memo(function RailRow({
         // slide buried under the moving pane, which reads as the
         // icon flickering. Under them the pane slips beneath instead.
         isSubject ? 'z-0' : 'z-10'
-      } flex min-h-[52px] items-center rounded-ctl px-2.5 transition-colors ${
+      } flex min-h-[48px] items-center rounded-ctl px-2 transition-colors ${
         isSelected ? '' : 'hover:bg-surface-hover'
       }`}
     >
@@ -443,12 +410,12 @@ const RailRow = memo(function RailRow({
           aria-hidden="true"
           className="plate pointer-events-none absolute inset-0 rounded-ctl"
         >
-          <span className="absolute inset-y-0 left-0 w-[2px] bg-accent shadow-[0_0_10px_rgb(var(--accent-rgb)/0.4)]" />
+          <span className="absolute inset-y-0 left-0 w-[2px] bg-accent" />
         </motion.span>
       ) : joined ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-ctl bg-accent/[0.14]"
+          className="pointer-events-none absolute inset-0 rounded-ctl bg-surface-hover"
         />
       ) : null}
 
@@ -470,7 +437,7 @@ const RailRow = memo(function RailRow({
           // "the stage switched to this programme" a thing a screen reader
           // can hear instead of something only the eye saw slide.
           aria-current={isSubject ? 'true' : undefined}
-          className="pressable flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          className="pressable flex min-w-0 flex-1 items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {/* The executable's own icon, in a slot that is its size
             whether the pixels have arrived or not. */}
@@ -583,7 +550,7 @@ const RailRow = memo(function RailRow({
           title={t('rail.selectHint')}
           aria-label={t('rail.selectHint')}
           onClick={() => toggleProcessSelection(session.pid)}
-          className={`hit pressable order-first flex h-5 w-5 flex-none items-center justify-center rounded-seg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          className={`hit pressable order-first flex h-5 w-5 flex-none items-center justify-center rounded-ctl outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
             isSelected
               ? 'border border-accent bg-accent text-accent-ink'
               : 'well text-text-muted hover:text-accent'
@@ -593,19 +560,7 @@ const RailRow = memo(function RailRow({
               state it would read as "already picked" — an empty box is the
               standard rest shape, and the hover's accent already says the
               box is live. */}
-          {isSelected && (
-            <svg
-              width="9"
-              height="9"
-              viewBox="0 0 10 10"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              aria-hidden="true"
-            >
-              <polyline points="1.5 5.5 4 8 8.5 2.5" />
-            </svg>
-          )}
+          {isSelected && <Icon name="check" size={10} strokeWidth={2.25} />}
         </button>
 
         {/* The lamp, at the row's far end where status columns live: it
@@ -641,20 +596,7 @@ const RailRow = memo(function RailRow({
               onConfirm={() => {
                 void stopRoute(stopOwner);
               }}
-              icon={
-                <svg
-                  width="10"
-                  height="10"
-                  viewBox="0 0 10 10"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  aria-hidden="true"
-                >
-                  <line x1="1" y1="1" x2="9" y2="9" />
-                  <line x1="9" y1="1" x2="1" y2="9" />
-                </svg>
-              }
+              icon={<Icon name="close" size={10} strokeWidth={2} />}
             />
           </span>
         )}
