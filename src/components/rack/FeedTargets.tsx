@@ -112,8 +112,37 @@ export function FeedTargets() {
   return (
     <div data-feed-targets className="pt-6">
       <section className="cc plate overflow-hidden rounded-card">
-        <div className="groove-b flex h-10 items-center px-4">
-          <span className="text-xs font-medium text-text-muted">{t('rack.feedTitle')}</span>
+        {/* The group's name, and the one control it needs: a field for the
+            app that is not making sound. It sits in the header because a
+            search box of its own row made four programmes look like a form. */}
+        <div className="groove-b flex h-10 items-center gap-3 px-4">
+          <span className="flex-none text-xs font-medium text-text-muted">
+            {t('rack.feedTitle')}
+          </span>
+          <div className="relative ml-auto w-[220px] min-w-0">
+            <Icon
+              name="search"
+              size={12}
+              className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-text-muted"
+            />
+            <input
+              type="text"
+              value={query}
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                // Escape clears the query first — the toast layer's own Escape
+                // stands down for it the same way the old picker's did.
+                if (event.key === 'Escape' && query !== '') {
+                  setQuery('');
+                  event.stopPropagation();
+                }
+              }}
+              placeholder={t('rack.feedSearch')}
+              aria-label={t('rack.feedSearch')}
+              title={t('rack.feedHint')}
+              className="well h-7 w-full rounded-ctl pl-7 pr-2 text-xs text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
+            />
+          </div>
         </div>
 
         {/* The carrier, named where the wire would land: a rule recorded with
@@ -136,28 +165,10 @@ export function FeedTargets() {
           </div>
         )}
 
-        <div className="px-4 pt-4">
-          <input
-            type="text"
-            value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              // Escape clears the query first — the toast layer's own Escape
-              // stands down for it the same way the old picker's did.
-              if (event.key === 'Escape' && query !== '') {
-                setQuery('');
-                event.stopPropagation();
-              }
-            }}
-            placeholder={t('rack.feedSearch')}
-            aria-label={t('rack.feedSearch')}
-            title={t('rack.feedHint')}
-            className="well h-8 w-full rounded-ctl px-3 text-xs text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
-          />
-        </div>
-
-        {/* Bounded, so the card can never grow past the window. */}
-        <div className="flex max-h-[160px] flex-col overflow-y-auto px-4 pb-2 pt-2">
+        {/* Bounded to four whole rows — a row clipped at the card's edge
+            reads as a bug, not as a scroll — so it can never grow past the
+            window either. */}
+        <div className="flex max-h-[156px] flex-col overflow-y-auto px-4 py-1">
           {candidates.length === 0 && (
             <p className="py-2 text-xs text-text-muted">
               {q !== '' ? t('rack.feedNoMatch') : t('rack.feedEmpty')}
@@ -188,13 +199,11 @@ export function FeedTargets() {
                     onClick={() => sendTo(session.pid)}
                     aria-label={t('rack.feedPlugTitle', { process: name })}
                     title={t('rack.feedPlugTitle', { process: name })}
-                    className={`hit jack pressable text-sm outline-none hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-40 disabled:hover:border-[rgb(var(--text-muted-rgb)/0.35)] disabled:hover:text-text-muted ${
-                      selectedPids.length > 0 && !applying
-                        ? // A selection standing: this is the socket every picked
-                          // programme is waiting on, so it pre-lights.
-                          'border-accent/50 text-accent'
-                        : 'text-text-muted'
-                    }`}
+                    // One socket per row, muted until the hand arrives: with a
+                    // selection standing every row is a possible target, and a
+                    // column of accent glyphs would say the same thing four
+                    // times. The enabled state is the full ink and the title.
+                    className="hit jack pressable text-sm text-text-muted outline-none hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-40 disabled:hover:border-[rgb(var(--text-muted-rgb)/0.35)] disabled:hover:text-text-muted"
                   >
                     {/* The plug verbs share the socket shape but not the glyph:
                         this one points *into* a programme — it is the only verb
