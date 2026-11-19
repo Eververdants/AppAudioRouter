@@ -32,9 +32,9 @@ test('an empty selection leaves the rack ready but idle', async ({ page }) => {
   await openApp(page);
 
   await expect(rack(page)).toBeVisible();
-  // The strip says what is missing, and every plug socket says so too: a press
+  // The rack says what is missing, and every plug socket says so too: a press
   // with nothing selected has nothing to land on.
-  await expect(selectionStrip(page)).toContainText('Pick a programme');
+  await expect(rack(page)).toContainText('Pick a programme');
   await expect(deviceCard(page, 'TV').locator('[data-plug]')).toBeDisabled();
   expect(await callsFor(page, 'apply_route')).toHaveLength(0);
 });

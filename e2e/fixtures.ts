@@ -192,5 +192,5 @@ export function feedTargetRow(page: Page, exeName: string) {
 
 /** The feed search box of the rack's feed group. */
 export function feedSearch(page: Page) {
-  return page.getByRole('textbox', { name: 'Search other running apps…' });
+  return page.getByRole('textbox', { name: 'Find an app to feed' });
 }
