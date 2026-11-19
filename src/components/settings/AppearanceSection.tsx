@@ -12,18 +12,18 @@ const THEME_PREVIEW: Record<
   { bg: string; card: string; edge: string; line: string; accent: string }
 > = {
   dark: {
-    bg: '#101114',
-    card: '#181a20',
+    bg: '#0d0e10',
+    card: '#161719',
     edge: 'rgba(255, 255, 255, 0.10)',
     line: 'rgba(255, 255, 255, 0.16)',
-    accent: '#ff8a3d',
+    accent: '#8aa4ff',
   },
   light: {
-    bg: '#f5f6f7',
+    bg: '#f6f6f7',
     card: '#ffffff',
     edge: 'rgba(0, 0, 0, 0.10)',
     line: 'rgba(0, 0, 0, 0.18)',
-    accent: '#c2410c',
+    accent: '#2f5bd7',
   },
 };
 
@@ -69,7 +69,7 @@ export function AppearanceSection({
                   style={{ background: palette.bg }}
                 >
                   <span
-                    className="block rounded-[4px] p-2"
+                    className="block rounded-seg p-2"
                     style={{ background: palette.card, border: `1px solid ${palette.edge}` }}
                   >
                     <span className="flex items-center gap-1.5">

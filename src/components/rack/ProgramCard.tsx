@@ -111,7 +111,7 @@ export function ProgramCard({
       {/* The programme's own line: who this card is the story of. A gone
           holder keeps its card — the route is live, the pid is the only name
           left, and the figures below become readings. */}
-      <div className="head-wash groove-b flex h-11 items-center gap-2 pl-3 pr-2">
+      <div className="groove-b flex h-11 items-center gap-2 pl-4 pr-2">
         <ProcessIcon exeName={program.exe} name={program.name} size={16} />
         <span className="min-w-0 truncate text-sm font-medium text-text-primary">
           {program.name}
@@ -178,7 +178,7 @@ export function ProgramCard({
                       process: program.name,
                       device: deviceName,
                     })}
-                    className="hit jack pressable border-type-mirror/50 text-type-mirror outline-none hover:border-accent/80 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+                    className="hit jack pressable border-line-strong text-text-secondary outline-none hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
                     <svg
                       width="11"

@@ -28,7 +28,7 @@ export function Switch({ checked, onChange, label, disabled = false }: SwitchPro
       whileTap={disabled ? undefined : { scale: 0.94 }}
       transformTemplate={MAIN_THREAD_TRANSFORM}
       transition={SPRING_TAP}
-      className={`relative flex h-5 w-9 flex-none items-center rounded-full p-0.5 outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/60 ${
+      className={`relative flex h-5 w-9 flex-none items-center rounded-ctl p-1 outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/60 ${
         checked ? 'justify-end bg-accent' : 'well justify-start'
       } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
     >
@@ -36,7 +36,7 @@ export function Switch({ checked, onChange, label, disabled = false }: SwitchPro
         aria-hidden="true"
         layout
         transition={SPRING_TAP}
-        className="h-4 w-4 rounded-full border border-line-strong bg-surface-raised shadow-card"
+        className="h-3 w-3 rounded-full border border-line-strong bg-surface-raised"
       />
     </motion.button>
   );

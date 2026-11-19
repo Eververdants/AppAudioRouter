@@ -111,7 +111,7 @@ export function FeedTargets() {
   return (
     <div data-feed-targets className="pt-5">
       <section className="cc plate overflow-hidden rounded-card">
-        <div className="head-wash groove-b flex h-11 items-center px-3">
+        <div className="groove-b flex h-10 items-center px-4">
           <span className="text-xs font-medium text-text-muted">{t('rack.feedTitle')}</span>
         </div>
 
@@ -121,7 +121,7 @@ export function FeedTargets() {
             so and carries the jump, instead of leaving the reason on a lamp. */}
         {(feedCarrier.render === null || feedCarrier.capture === null) && (
           <div className="groove-b flex items-center gap-2 px-3 py-2">
-            <i aria-hidden="true" className="led led-warn flex-none" />
+            <i aria-hidden="true" className="led flex-none" />
             <span className="min-w-0 flex-1 text-xs leading-snug text-text-secondary">
               {t('rack.feedNoCarrierNotice')}
             </span>
@@ -191,13 +191,11 @@ export function FeedTargets() {
                     onClick={() => sendTo(session.pid)}
                     aria-label={t('rack.feedPlugTitle', { process: name })}
                     title={t('rack.feedPlugTitle', { process: name })}
-                    className={`hit jack pressable text-sm outline-none hover:border-type-feed/70 hover:text-type-feed focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-40 disabled:hover:border-[rgb(var(--text-muted-rgb)/0.35)] disabled:hover:text-text-muted ${
+                    className={`hit jack pressable text-sm outline-none hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-40 disabled:hover:border-[rgb(var(--text-muted-rgb)/0.35)] disabled:hover:text-text-muted ${
                       selectedPids.length > 0 && !applying
                         ? // A selection standing: this is the socket every picked
-                          // programme is waiting on, so it pre-lights in the feed
-                          // wire's own green — the same courtesy the tray's plug
-                          // sockets get from the accent.
-                          'border-type-feed/50 text-type-feed'
+                          // programme is waiting on, so it pre-lights.
+                          'border-accent/50 text-accent'
                         : 'text-text-muted'
                     }`}
                   >
@@ -235,19 +233,13 @@ export function FeedTargets() {
                         <span
                           key={`${wire.sourceExe}|${wire.sourcePid}`}
                           data-feed-wire={wire.sourceExe}
-                          className={`inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-sunken py-0.5 pl-2 pr-1 text-xs ${
-                            state === 'live' ? 'text-type-feed' : 'text-text-muted'
+                          className={`inline-flex items-center gap-2 rounded-ctl border border-line bg-surface-sunken py-1 pl-2 pr-1 text-xs ${
+                            state === 'live' ? 'text-accent' : 'text-text-muted'
                           }`}
                         >
                           <i
                             aria-hidden="true"
-                            className={`led ${
-                              state === 'live'
-                                ? 'led-feed'
-                                : state === 'suspended'
-                                  ? 'led-warn'
-                                  : ''
-                            }`}
+                            className={`led ${state === 'live' ? 'led-accent' : ''}`}
                           />
                           <span className="text-xs font-medium">
                             {t(`rack.feedState.${state}`)}

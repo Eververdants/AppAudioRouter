@@ -8,14 +8,13 @@ import { MAIN_THREAD_TRANSFORM, SPRING_GLIDE } from '@/lib/motion';
 import { programOwners } from '@/lib/routes';
 import { useRouterStore } from '@/stores/routerStore';
 
-/** How a stage's state paints: the dot, and nothing else — a stage is not
- *  awarded a colour of its own, the state word carries the meaning. Warn is
- *  the theme's own warning token, not the feed role's amber. */
+/** How a stage's state paints: the dot, and nothing else — the state word
+ *  carries the meaning. */
 const STATE_DOT: Record<PathStage['state'], string> = {
   ok: 'bg-accent',
-  warn: 'bg-warning',
+  warn: 'bg-text-muted',
   fail: 'bg-error',
-  unknown: 'bg-text-muted',
+  unknown: 'bg-text-muted/40',
 };
 
 /** The report one copy or one save writes out: the stages as the sheet shows
@@ -336,7 +335,7 @@ export function DiagnosticsSheet() {
           <ol
             ref={listRef}
             tabIndex={0}
-            className={`${overflowing ? 'aar-fade-x' : ''}mt-5 grid auto-cols-max grid-flow-col grid-rows-1 gap-0 overflow-x-auto pb-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40`}
+            className={`${overflowing ? '' : ''}mt-4 grid auto-cols-max grid-flow-col grid-rows-1 gap-0 overflow-x-auto pb-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40`}
           >
             {stages.map((stage, i) => (
               <li

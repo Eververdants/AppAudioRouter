@@ -241,7 +241,7 @@ export function TitleBar({
                     layoutId="titlebar-nav-key"
                     transition={SPRING_GLIDE}
                     aria-hidden="true"
-                    className="plate pointer-events-none absolute inset-0 rounded-seg shadow-card"
+                    className="plate pointer-events-none absolute inset-0 rounded-seg"
                   />
                 )}
                 <span className="relative flex items-center gap-1.5">

@@ -33,7 +33,7 @@ const LogRow = memo(function LogRow({ log }: { log: LogEntry }) {
     >
       <i
         aria-hidden="true"
-        className={`led mt-1.5 flex-none ${log.level === 'error' ? 'led-error' : log.level === 'success' ? 'led-feed' : ''}`}
+        className={`led mt-1.5 flex-none ${log.level === 'error' ? 'led-error' : log.level === 'success' ? 'led-accent' : ''}`}
       />
       {/* The when, in its own right-aligned column: a ledger reads on two axes,
           and a timestamp that wanders with the sentence buries both. */}

@@ -441,7 +441,7 @@ const RailRow = memo(function RailRow({
           layoutId="rail-selection"
           transition={SPRING_GLIDE}
           aria-hidden="true"
-          className="plate pointer-events-none absolute inset-0 rounded-ctl shadow-card"
+          className="plate pointer-events-none absolute inset-0 rounded-ctl"
         >
           <span className="absolute inset-y-0 left-0 w-[2px] bg-accent shadow-[0_0_10px_rgb(var(--accent-rgb)/0.4)]" />
         </motion.span>

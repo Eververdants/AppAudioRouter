@@ -485,8 +485,8 @@ function BoardSketch() {
       <div className="plate rounded-card px-3 py-2">
         <span className="text-xs font-medium text-text-muted">{t('wizard.sketchFeed')}</span>
         <div className="mt-1.5 flex items-center gap-1.5">
-          <span className="led led-feed" />
-          <span className="text-xs text-type-feed">{t('wizard.sketchProgram')}</span>
+          <span className="led led-accent" />
+          <span className="text-xs text-text-secondary">{t('wizard.sketchProgram')}</span>
         </div>
       </div>
     </div>

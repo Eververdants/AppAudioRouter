@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Bundled faces. The window is offline by definition, so the text face travels
+/* Bundled face. The window is offline by definition, so the text face travels
    with the binary instead of asking a CDN at first paint. Latin subset only;
    CJK still falls back to the system stack. */
 @font-face {
@@ -13,143 +13,83 @@
   src: url('../assets/fonts/inter-var.woff2') format('woff2');
 }
 
-/* ── Signal Ink — theme tokens ─────────────────────────────────────────────
-   The window is a dark instrument at night: an ink ground, cards floating a
-   step above it, and one amber signal colour that only lights where something
-   is actually happening. Hierarchy comes from luminance steps, not from more
-   lines; shadow exists only under things that truly float above the layout.
+/* ── Tokens ────────────────────────────────────────────────────────────────
+   Neutral by default. Colour is a signal, not a surface: one accent, one
+   error, and nothing else. Hierarchy comes from the value ramp and from
+   weight — not from tints, shadows or glows.
 
    NOTE: --bg-primary / --text-primary are also written inline in index.html
-   so the first paint already carries the right colours. Keep both copies in
-   sync when adjusting the palette. */
+   so the first paint already carries the right colours. Keep both in sync. */
 :root {
-  /* The window's own plane: cool paper. Cards are white, wells are pressed
-     into it, and everything separates by a step of value plus a hairline. The
-     hue is deliberately neutral — a tool's grey, not a café's cream — so the
-     one amber signal colour stays the only warmth on the page. */
-  --bg-primary: #f5f6f7;
-  --bg-tertiary: #eceef0;
-  --text-primary: #1a1c1e;
-  --text-secondary: #545a61;
-  /* Every figure a person reads sits on white, on the sunken wells or on the
-     paper itself. #666c73 clears all three at 12px (5.3 / 4.6 / 4.9 against
-     AA's 4.5). */
-  --text-muted: #666c73;
-  /* The readable accent — burnt orange, the one signal colour in the window.
-     #c2410c is 5.0:1 as text on white and takes white text on top of it, so
-     anything with words in it clears AA both ways. */
-  --accent: #c2410c;
-  --accent-hover: #9a3412;
-  --accent-muted: rgba(194, 65, 12, 0.12);
-  --success: #3e7d46;
-  --error: #bf3a2b;
-  /* A reading that is off but not a failure (a stage that degraded, a device
-     gone quiet). Its own token, not a role colour. */
-  --warning: #9a5c12;
+  --bg-primary: #f6f6f7;
+  --bg-tertiary: #efeff1;
+  --text-primary: #151619;
+  --text-secondary: #565a61;
+  --text-muted: #83878e;
+  /* The one accent. #2f5bd7 clears 5.7:1 as text on white and takes white
+     text on top of it. */
+  --accent: #2f5bd7;
+  --accent-hover: #2449b5;
+  --accent-muted: rgba(47, 91, 215, 0.1);
+  --accent-ink: #ffffff;
+  --error: #b42318;
 
   --surface: #ffffff;
-  --surface-sunken: #eceef0;
+  --surface-sunken: #f0f0f2;
   --surface-raised: #ffffff;
-  --surface-hover: rgba(15, 18, 22, 0.05);
-  --hairline-strong: #d7dade;
-  /* The soft line between rows inside a card — a quieter rule than the
-     strong edge a card shows the room. */
-  --hairline: rgba(0, 0, 0, 0.08);
-  /* Text on top of the accent fill. */
-  --accent-ink: #ffffff;
+  --surface-hover: rgba(0, 0, 0, 0.045);
+  --hairline: rgba(0, 0, 0, 0.07);
+  --hairline-strong: #e2e2e5;
 
-  /* The three roles a device can be in, painted on the rack. `primary` is the
-     accent, because it is the same fact accent already marks; `mirror` is a
-     steel blue, chosen to be unmistakable from both orange and green at a
-     glance (and from the accent even under reduced colour vision); `idle` is
-     the slate of hardware no route touches. */
-  --type-primary: #c2410c;
-  --type-mirror: #3e7ca6;
-  --type-idle: #85898f;
-  /* A program's input as a route target: green, so "sound flowing into another
-     program" reads as its own kind of wire at a glance. */
-  --type-feed: #3e7d46;
+  /* Shadow exists only under what floats above the layout — menus, toasts,
+     dialogs. The layout itself is flat; its edges are hairlines. */
+  --shadow-pop: 0 8px 24px rgba(20, 22, 26, 0.12), 0 1px 2px rgba(20, 22, 26, 0.06);
 
-  /* Shadow exists only under things that float above the layout — toasts,
-     menus, dialogs. The planes of the layout itself stay flat; their edges
-     are hairlines. */
-  --shadow-pop: 0 12px 32px rgba(15, 18, 24, 0.16), 0 2px 8px rgba(15, 18, 24, 0.1);
-  --shadow-card: 0 1px 2px rgba(15, 18, 24, 0.08);
-
-  /* RGB channel mirrors for the colours Tailwind combines with opacity
-     modifiers (`bg-accent/15`, `hover:bg-error/10`, …). Tailwind can't apply
-     alpha to a plain var() colour, so those tokens are declared as
-     `rgb(var(--x-rgb) / <alpha-value>)` in tailwind.config.ts. Keep the
-     channels in sync with the hex/rgba values above. */
-  --accent-rgb: 194 65 12;
-  --error-rgb: 191 58 43;
-  --warning-rgb: 154 92 18;
-  --bg-tertiary-rgb: 236 238 240;
-  --text-muted-rgb: 102 108 115;
-  --hairline-rgb: 215 218 222;
+  /* Channel mirrors for Tailwind's opacity modifiers (`bg-accent/10`). Keep
+     them in sync with the values above. */
+  --accent-rgb: 47 91 215;
+  --error-rgb: 180 35 24;
+  --bg-tertiary-rgb: 239 239 241;
+  --text-muted-rgb: 131 135 142;
+  --hairline-rgb: 226 226 229;
   --surface-rgb: 255 255 255;
-  --type-primary-rgb: 194 65 12;
-  --type-mirror-rgb: 62 124 166;
-  --type-idle-rgb: 133 137 143;
-  --type-feed-rgb: 62 125 70;
 }
 
 .dark {
-  /* Ink, not a void: the ground is a deep cool graphite and every card on it
-     is two steps lighter, separated by a hairline. On a neutral ground the
-     one amber hue means signal again — colour only appears where something
-     is happening. */
-  --bg-primary: #101114;
-  --bg-tertiary: #15161a;
-  --text-primary: #f0f1f4;
-  --text-secondary: #a6abb4;
-  --text-muted: #82878f;
-  --accent: #ff8a3d;
-  --accent-hover: #ffa05e;
-  --accent-muted: rgba(255, 138, 61, 0.13);
-  --success: #8cc98f;
-  --error: #ee6a55;
-  /* Off but not a failure; its own token, not the feed role's green. */
-  --warning: #ffb168;
+  --bg-primary: #0d0e10;
+  --bg-tertiary: #121316;
+  --text-primary: #f2f3f4;
+  --text-secondary: #a4a8af;
+  --text-muted: #75797f;
+  --accent: #8aa4ff;
+  --accent-hover: #a6b9ff;
+  --accent-muted: rgba(138, 164, 255, 0.13);
+  --accent-ink: #0a1024;
+  --error: #f2776a;
 
-  --surface: #181a20;
-  --surface-sunken: #0c0d10;
-  --surface-raised: #1f2228;
-  --surface-hover: rgba(255, 255, 255, 0.06);
-  --hairline-strong: #343a44;
+  --surface: #161719;
+  --surface-sunken: #090a0b;
+  --surface-raised: #1b1c20;
+  --surface-hover: rgba(255, 255, 255, 0.05);
   --hairline: rgba(255, 255, 255, 0.07);
-  --accent-ink: #201002;
+  --hairline-strong: #2a2c31;
 
-  --type-primary: #ff8a3d;
-  --type-mirror: #6fb3d8;
-  --type-idle: #5a5f66;
-  --type-feed: #8cc98f;
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.55), 0 1px 2px rgba(0, 0, 0, 0.4);
 
-  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.4);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
-
-  --accent-rgb: 255 138 61;
-  --error-rgb: 238 106 85;
-  --warning-rgb: 255 177 104;
-  --bg-tertiary-rgb: 21 22 26;
-  --text-muted-rgb: 130 135 143;
-  --hairline-rgb: 52 58 68;
-  --surface-rgb: 24 26 32;
-  --type-primary-rgb: 255 138 61;
-  --type-mirror-rgb: 111 179 216;
-  --type-idle-rgb: 90 95 102;
-  --type-feed-rgb: 140 201 143;
+  --accent-rgb: 138 164 255;
+  --error-rgb: 242 119 106;
+  --bg-tertiary-rgb: 18 19 22;
+  --text-muted-rgb: 117 121 127;
+  --hairline-rgb: 42 44 49;
+  --surface-rgb: 22 23 25;
 }
 
 * {
   box-sizing: border-box;
 }
 
-/* Continuous-curvature corners. The interface is built on generous radii;
-   where the renderer knows what a squircle is, every rectangular surface takes
-   the continuous-curvature form so highlights do not kink at the corner. Pure
-   progressive enhancement — where `corner-shape` is unknown the large radii
-   stand on their own. */
+/* Continuous-curvature corners where the renderer knows them. Pure
+   progressive enhancement — the radii stand on their own elsewhere. */
 @supports (corner-shape: supercircle(2)) {
   .cc {
     corner-shape: supercircle(2);
@@ -158,9 +98,7 @@
 
 @layer components {
   /* A control drawn smaller than the 24×24 a pointer needs (WCAG 2.5.8): the
-     target is the visible box plus a transparent margin, so nothing about the
-     drawing changes and the row around it does not move. `::after` is part of
-     the button, so a press that lands in the margin still lands on it. */
+     target is the visible box plus a transparent margin. */
   .hit {
     position: relative;
   }
@@ -170,13 +108,7 @@
     inset: -4px;
   }
 
-  /* The one press micro-interaction every plain (non-Motion) button shares:
-     the whole control shrinks a breath under the pointer and eases back on
-     release. Colour changes stay the hover's job; this is the touch, and one
-     curve everywhere is what makes it read as the interface pressing rather
-     than as each button doing its own thing. Motion buttons get the same
-     treatment from `whileTap` instead — the two must never sit on one element,
-     or the springs and the CSS transform fight over it. */
+  /* One press micro-interaction for every plain (non-Motion) button. */
   .pressable {
     transition:
       transform 0.15s ease,
@@ -221,8 +153,6 @@ body {
     color 0.3s ease;
 }
 
-/* Scrollbar. The thumb is a slice of the muted text colour rather than the
-   hairline, which in dark mode is all but the panel colour behind it. */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -238,15 +168,13 @@ body {
   background: rgb(var(--text-muted-rgb) / 0.5);
 }
 
-/* Selection */
 ::selection {
   background: var(--accent-muted);
   color: var(--text-primary);
 }
 
-/* Number input (the delay value field). The stepper's own ± buttons and the
-   arrow keys are the step controls; the native spinners would overlay the
-   value inside a 54 px field, so they stay hidden. */
+/* Number input (the delay value field). The native spinners would overlay the
+   value inside a small field, so they stay hidden. */
 input[type='number'] {
   -moz-appearance: textfield;
   appearance: textfield;
@@ -258,11 +186,8 @@ input[type='number']::-webkit-inner-spin-button {
 }
 
 @layer components {
-  /* The concentric indicator — the mark this interface is made of.
-     Two circles sharing a centre and nothing in the space between them: an
-     outer ring that says what the thing *is*, and a core that says whether it
-     is *happening*. Sizes come from the caller (width/height inline); nothing
-     here assumes one. */
+  /* The status mark: an outer ring that says what the thing is, and a core
+     that says whether it is happening. Sizes come from the caller. */
   .con-ring {
     position: relative;
     display: inline-block;
@@ -283,45 +208,36 @@ input[type='number']::-webkit-inner-spin-button {
     border-radius: 9999px;
     background: transparent;
     transform: translate(-50%, -50%);
-    transition:
-      background 0.2s ease,
-      box-shadow 0.2s ease;
+    transition: background 0.2s ease;
   }
 
-  /* The device the system plays directly — accent, and a lit core. */
   .con-ring-main {
-    border-color: var(--type-primary);
+    border-color: var(--accent);
   }
   .con-ring-main::after {
-    background: var(--type-primary);
-    box-shadow: 0 0 0 3px rgb(var(--type-primary-rgb) / 0.16);
+    background: var(--accent);
   }
 
-  /* A copy: the next hue over, never a second accent, because both of them are
-     the same fact seen twice. */
+  /* A copy is the same fact seen twice: the ring is filled a step quieter. */
   .con-ring-copy {
-    border-color: var(--type-mirror);
+    border-color: rgb(var(--text-muted-rgb) / 0.55);
   }
   .con-ring-copy::after {
-    background: var(--type-mirror);
-    box-shadow: 0 0 0 3px rgb(var(--type-mirror-rgb) / 0.16);
+    background: rgb(var(--text-muted-rgb) / 0.55);
   }
 
-  /* An empty ring: hardware nothing is sending sound to. Deliberately not
-     tinted — if every device wore a colour, the colour would say nothing. */
   .con-ring-idle::after {
     background: transparent;
   }
 
-  /* Sound is coming out of this one right now. One slow expanding ring, and
-     the only standing loop left in the app: it reports something true, and it
-     is gated on visibility, focus and the system's motion preference. */
+  /* Sound is coming out of this one right now: one expanding stroke, gated on
+     visibility and the system's motion preference. */
   .con-ring-live::before {
     content: '';
     position: absolute;
     inset: -5px;
     border-radius: 9999px;
-    border: 1.5px solid var(--type-primary);
+    border: 1.5px solid var(--accent);
     animation: ring-pulse 2.2s ease-out infinite;
     pointer-events: none;
   }
@@ -329,7 +245,7 @@ input[type='number']::-webkit-inner-spin-button {
 
 @keyframes ring-pulse {
   0% {
-    opacity: 0.55;
+    opacity: 0.5;
     transform: scale(0.82);
   }
   100% {
@@ -344,115 +260,48 @@ input[type='number']::-webkit-inner-spin-button {
   }
 }
 
-/* The scroll hint for a row wider than the window: whatever the row's last
-   card holds dissolves into the page instead of stopping at a hard clip —
-   written as a mask so it works over either theme's plane. */
-.aar-fade-x {
-  mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent);
-}
-
-/* ── The Signal Ink vocabulary ─────────────────────────────────────────────
-   Hierarchy is built from luminance steps, not from stacking lines. A `.well`
-   is pressed INTO the ground, a `.plate` is a card floating a step above it,
-   `.engrave` is the machine's print, `.jack` is where a route plugs in, and
-   `.led` is the state lamp. Only what truly floats above the layout — toasts,
-   menus, dialogs — earns `.float` and a shadow. */
+/* ── Surfaces ─────────────────────────────────────────────────────────────
+   A `.well` is pressed into the ground; a `.plate` is a card a step above it.
+   `.float` is the only elevation licence in the app. */
 
 @layer components {
-  /* A recess: a pressed-down field one step below its surroundings, edged by
-     the soft hairline so the edge reads as a seam, not as a shadow. Search
-     fields, tracks, the log ledger, meter troughs. */
   .well {
     background: var(--surface-sunken);
     box-shadow: inset 0 0 0 1px var(--hairline);
   }
 
-  /* A card sitting on the ground: one luminance step up, an edge to hold the
-     shape. Static cards carry no shadow — depth in the layout is a value
-     step, not a blur. */
   .plate {
     background: var(--surface);
     border: 1px solid var(--hairline-strong);
   }
 
-  /* The one elevation licence: a surface that floats above the whole layout
-     (toast, menu, dialog, tooltip). This is the only place shadow may appear. */
   .float {
     box-shadow: var(--shadow-pop);
   }
 
-  /* A whisper of shade for a card's own header zone — enough to group the
-     heading with what follows it, not enough to read as a second material. */
-  .head-wash {
-    background: rgba(0, 0, 0, 0.035);
-  }
-  .dark .head-wash {
-    background: rgba(255, 255, 255, 0.03);
-  }
-
-  /* The one state language: a small signal lamp. Off, it is a dimple in the
-     panel (the inset line, not a tint); on, it is its colour with one tight
-     halo — light as signal, the only glow the interface allows itself. Size
-     may be overridden with the width/height utilities; the lamp shape stays. */
+  /* The one state language: a small lamp. Off is a dimple; on is the colour,
+     flat — no halo. */
   .led {
     width: 6px;
     height: 6px;
     border-radius: 9999px;
-    background: rgb(var(--text-muted-rgb) / 0.32);
-    box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.35);
+    background: rgb(var(--text-muted-rgb) / 0.3);
   }
   .led-accent {
     background: var(--accent);
-    box-shadow: 0 0 6px rgb(var(--accent-rgb) / 0.5);
-  }
-  .led-feed {
-    background: var(--type-feed);
-    box-shadow: 0 0 6px rgb(var(--type-feed-rgb) / 0.5);
-  }
-  .led-warn {
-    background: var(--warning);
-    box-shadow: 0 0 6px rgb(var(--warning-rgb) / 0.5);
   }
   .led-error {
     background: var(--error);
-    box-shadow: 0 0 6px rgb(var(--error-rgb) / 0.5);
   }
 
-  /* The machine's printed labeling: mono, small, all caps, wide-tracked, in
-     the muted ink. Wherever the interface itself "speaks" — column heads,
-     group labels, state words — this is the voice, and it speaks sparingly:
-     one labelled row per group, never per row of data. The words come from
-     i18n; only the print is fixed here. */
+  /* The machine's print: mono, small, wide-tracked. Only for identifiers. */
   .engrave {
     @apply font-mono text-micro uppercase text-text-muted;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.12em;
   }
 
-  /* The level channel: segments in a row — unlit slices of muted ink, the
-     centre notch a touch stronger. Lit segments take their colour at the call
-     site; this class fixes only the geometry, so every meter in the window
-     reads as the same instrument. */
-  .meter {
-    display: flex;
-    height: 12px;
-    align-items: stretch;
-    gap: 2px;
-  }
-  .meter > i {
-    flex: 1 1 0;
-    border-radius: 1px;
-    background: rgb(var(--text-muted-rgb) / 0.15);
-  }
-  .meter > i.meter-lit {
-    background: rgb(var(--accent-rgb) / 0.9);
-  }
-  .meter > i.meter-notch {
-    background: rgb(var(--text-muted-rgb) / 0.3);
-  }
-
-  /* A jack socket: where a route plugs in. The order number sits in one, and
-     the seat's socket is the lit one. A nod to the patch bay — a table with
-     sockets, never a canvas. */
+  /* A jack socket: where a route plugs in. A 6px square, like every other
+     control — not a pill. */
   .jack {
     display: inline-flex;
     align-items: center;
@@ -460,22 +309,22 @@ input[type='number']::-webkit-inner-spin-button {
     flex: none;
     width: 20px;
     height: 20px;
-    border-radius: 9999px;
+    border-radius: 6px;
     border: 1px solid rgb(var(--text-muted-rgb) / 0.35);
     background: rgb(var(--text-muted-rgb) / 0.06);
     transition:
       border-color 0.15s ease,
-      background-color 0.15s ease;
+      background-color 0.15s ease,
+      color 0.15s ease;
   }
   .jack-lit {
-    border-color: rgb(var(--type-primary-rgb) / 0.8);
-    background: rgb(var(--type-primary-rgb) / 0.12);
+    border-color: rgb(var(--accent-rgb) / 0.8);
+    background: rgb(var(--accent-rgb) / 0.12);
   }
 }
 
-/* The seam between two rows, or between the one column and the rest: a plain
-   1px hairline. Depth is not drawn here — rows separate by a line and by
-   rhythm, cards separate by value. */
+/* The seam between two rows, or between the rail and the work area: a plain
+   1px hairline. */
 .groove-b {
   border-bottom: 1px solid var(--hairline);
 }

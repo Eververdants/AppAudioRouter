@@ -187,10 +187,14 @@ export function RoutingSection({
                       board, but silent. */}
       <Block title={t('settings.feedCarrier')} desc={t('settings.feedCarrierDesc')}>
         {osLoopback === false && (
-          <p className="mb-2 text-xs leading-snug text-type-feed">{t('settings.loopbackNotice')}</p>
+          <p className="mb-2 text-xs leading-snug text-text-secondary">
+            {t('settings.loopbackNotice')}
+          </p>
         )}
         {osRouting === false && (
-          <p className="mb-2 text-xs leading-snug text-type-feed">{t('settings.routingNotice')}</p>
+          <p className="mb-2 text-xs leading-snug text-text-secondary">
+            {t('settings.routingNotice')}
+          </p>
         )}
         <div className="flex flex-col gap-2">
           <label className="flex items-center gap-3">

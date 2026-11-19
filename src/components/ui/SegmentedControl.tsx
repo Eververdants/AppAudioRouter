@@ -108,7 +108,7 @@ export function SegmentedControl<T extends string>({
                 // The same curve every travelling mark uses: a key that
                 // migrates between stops is "visible travel", not a press.
                 transition={SPRING_GLIDE}
-                className="absolute inset-0 rounded-seg border border-line-strong bg-surface-raised shadow-card"
+                className="absolute inset-0 rounded-seg border border-line-strong bg-surface-raised"
               />
             )}
             <span

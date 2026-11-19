@@ -102,12 +102,12 @@ export function DeviceRack() {
             surface does. */}
         <div className="mx-auto w-full max-w-[960px]">
           {osLoopback === false && (
-            <p className="groove-b px-1 py-2 text-xs leading-snug text-type-feed">
+            <p className="groove-b px-1 py-2 text-xs leading-snug text-text-secondary">
               {t('rack.loopbackNotice')}
             </p>
           )}
           {osRouting === false && (
-            <p className="groove-b px-1 py-2 text-xs leading-snug text-type-feed">
+            <p className="groove-b px-1 py-2 text-xs leading-snug text-text-secondary">
               {t('rack.routingNotice')}
             </p>
           )}
