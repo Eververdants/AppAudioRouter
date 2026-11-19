@@ -32,16 +32,16 @@ Windows itself lets a program play to one output at a time. App Audio Router lif
 
 ## Screenshots
 
-![App Audio Router's node board: Music.exe's card wired to numbered destination rows in two dashed panels (main device above, copies below), with one copy's delay and share open in the tuning strip and the app list on the left](docs/images/app-audio-router-light.png)
+![App Audio Router's rack: one routed program's card holding its main output and a copy with its delay and share, a second program's card beneath it, the program-inputs list and the output chips on the right, and the app list on the left](docs/images/app-audio-router-light.png)
 
-![The same node board shown in the dark theme](docs/images/app-audio-router-dark.png)
+![The same rack in the dark theme](docs/images/app-audio-router-dark.png)
 
-The board is the whole app: the programme making sound in a sidebar on the left, its destinations as numbered rows on the right — 01 is the device Windows plays itself, the rest are copies this app duplicates to — and a wire that *is* the route. Clicking a row's number opens its delay and volume in the strip below.
+The rack is the whole app: the programs making sound in the list on the left, and one card per routed program on the right — the device Windows plays itself leads, the copies follow with their delay and share. The selected program's card carries its own source gain, and the chips at the foot are the outputs it can still reach.
 
 ## Features
 
 - **One app → many devices, applied immediately.** A running program is re-pointed to the selected devices without a restart; the first device is driven natively by Windows, every further one receives a real-time copy.
-- **One app → another app's input (2.3.0).** The same destination picker lists every program that can take sound in. It is one more destination, not a move — the program keeps playing where it did — and it runs through the loopback endpoint pair you pick in Settings; until then the rule is kept and the board says so.
+- **One app → another app's input (2.3.0).** The rack's **Program inputs** list every program that can take sound in; with a source selected, picking one connects on the spot. It is one more destination, not a move — the program keeps playing where it did — and it runs through the loopback endpoint pair you pick in Settings; until then the rule is kept, and the rack says why it is silent.
 - **Per-device delay compensation.** A signed millisecond value per device to align a Bluetooth headset with wired speakers. **Settings → Delay compensation → Calibrate** measures it for you: each device plays short tones in turn, you tap when you hear one, and the differences are written as the compensation.
 - **Per-device volume balance.** A 0–100 % value per copy, relative to the loudest one. The device Windows plays directly gets its own volume through the program's session volume, restored when the route stops.
 - **Per-program level alignment.** Every routed program carries a 0–400 % level of its own, and one click brings all playing programs to the loudest one's level.
@@ -74,10 +74,10 @@ The board is the whole app: the programme making sound in a sidebar on the left,
 ## Quick start
 
 1. **Play some sound in the program you want to route.** A program only appears in the list while it has an active audio session.
-2. **Pick it in the sidebar** — the circular button at the end of another row adds that program to the same change.
-3. **Add the devices it should play through.** The first one is Windows' own; every one after it receives a copy with its own delay and volume.
-4. **Click the program's card.** The route lands, and the wires to the destinations flow while the program sounds.
-5. **Tune a copy if you need to** — its number badge opens its delay and volume in the strip below. To feed another program's input instead, the same picker lists them; picking one connects on the spot, with undo in the toast.
+2. **Pick it in the list** — the checkbox at the start of another row adds that program to the same change.
+3. **Click an output** — a chip at the foot of the rack, or **Add an output** on the program's card. The first device is Windows' own; every one after it receives a copy with its own delay and volume.
+4. **Tune a copy if you need to** — its delay and share are the two figures on its row; drag, scroll or type them.
+5. **To feed another program's input instead**, pick it under **Program inputs** — the wire lands on the spot, with undo in the toast.
 
 ## Requirements
 
