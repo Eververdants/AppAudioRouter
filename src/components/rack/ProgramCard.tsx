@@ -187,6 +187,9 @@ export function ProgramCard({
                     deep — the exe rides along invisibly so the row names both
                     ends of the pair it acts on. */}
                 <span className="sr-only">{program.exe}</span>
+                {/* The seat is the first row and the lit socket; the word is
+                    read, not printed. */}
+                {routeLength > 1 && isMain && <span className="sr-only">{t('rack.mainRole')}</span>}
               </span>
 
               {isMain ? (

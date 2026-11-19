@@ -117,7 +117,8 @@
       "no-carrier": "Not connected"
     },
     "loopbackNotice": "This Windows cannot carry multi-device output or feeds (build 20348+).",
-    "routingNotice": "This Windows cannot route per app (build 17763+)."
+    "routingNotice": "This Windows cannot route per app (build 17763+).",
+    "mainRole": "Main output"
   },
   "settings": {
     "title": "Settings",

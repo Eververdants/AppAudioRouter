@@ -211,7 +211,7 @@ export function ProgramRail() {
               exit={{ opacity: 0 }}
               transition={FADE}
               transformTemplate={MAIN_THREAD_TRANSFORM}
-              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 py-10 text-center"
+              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 py-8 text-center"
             >
               {/* The enumeration is deferred past the first paint, so for the
                   first beat the list is empty because nobody has asked yet. A

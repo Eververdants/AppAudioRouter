@@ -117,7 +117,8 @@
       "no-carrier": "未接通"
     },
     "loopbackNotice": "这台 Windows 不支持多设备输出与送入（需要 20348+）。",
-    "routingNotice": "这台 Windows 不支持按程序路由（需要 17763+）。"
+    "routingNotice": "这台 Windows 不支持按程序路由（需要 17763+）。",
+    "mainRole": "主输出"
   },
   "settings": {
     "title": "设置",

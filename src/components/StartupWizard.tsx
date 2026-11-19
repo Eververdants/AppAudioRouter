@@ -155,7 +155,7 @@ export function StartupWizard() {
     // bordered or not, rounded or not — reads as a card, and cards are what
     // the owner refuses here. Rounding lives on the real shapes: the carrier
     // rows and the sketch cards, at the ladder's card step.
-    <div className="flex h-full min-h-0 flex-col items-center justify-center px-10">
+    <div className="flex h-full min-h-0 flex-col items-center justify-center px-8">
       <div className="flex w-full max-w-xl flex-col">
         {/* Fixed body height so the footer does not jump between steps; the
  shorter steps centre themselves inside it. */}

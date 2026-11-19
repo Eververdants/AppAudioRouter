@@ -331,7 +331,7 @@ export function DiagnosticsSheet() {
                 // position is what makes the key unique.
                 key={`${stage.id}-${i}`}
                 className={`well relative w-[212px] flex-none rounded-card p-4 ${
-                  i > 0 ? '-ml-[26px] pl-[42px]' : ''
+                  i > 0 ? '-ml-6 pl-8' : ''
                 }`}
                 data-stage={stage.id}
               >
