@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ui/Icon';
-import { DeviceGlyph } from '@/lib/deviceIcon';
 import { useRouterStore } from '@/stores/routerStore';
 import type { AudioDevice } from '@/lib/types';
 
@@ -101,7 +100,6 @@ export function AddOutput({
                 title={connected ? t('rack.plugConnected') : undefined}
                 className="flex items-center gap-2 rounded-ctl px-2 py-2 text-xs text-text-secondary outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
               >
-                <DeviceGlyph name={device.name} className="text-text-muted" />
                 <span className="min-w-0 truncate">{device.name}</span>
                 {connected && (
                   <span className="ml-auto flex-none text-xs text-text-muted">

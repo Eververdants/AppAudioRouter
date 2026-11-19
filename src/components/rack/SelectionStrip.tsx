@@ -2,21 +2,25 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ui/Icon';
 import { ProcessIcon } from '@/components/ui/ProcessIcon';
 import { ScrubReadout } from '@/components/ui/ScrubReadout';
+import { programEntryOf } from '@/lib/routes';
 import { PRIMARY_VOLUME_MAX, SOURCE_LEVEL_MAX } from '@/lib/types';
 import { useRouterStore } from '@/stores/routerStore';
 
 /**
  * What the plug buttons will act on, said in one line — and nothing at all when
- * nothing is selected. The rail already says who is here; an empty strip that
- * explains how to start is a sentence the layout should not need.
+ * nothing is selected, or when a card below already says it.
  *
- * One program: its identity and the one per-program value there is to turn, the
- * source gain. Several: the count, and the way to clear the batch.
+ * One programme with a route: the card's own header names it and carries the
+ * source gain, so a strip above repeating both would be the same sentence
+ * printed twice forty pixels apart. One programme without a route: no card
+ * exists to say it, and the strip is the only place the gain can be reached.
+ * Several: the count, and the way to clear the batch.
  */
 export function SelectionStrip() {
   const { t } = useTranslation();
   const selectedPids = useRouterStore((s) => s.selectedPids);
   const sessions = useRouterStore((s) => s.sessions);
+  const routedPids = useRouterStore((s) => s.routedPids);
   const soundingExes = useRouterStore((s) => s.soundingExes);
   const sourceVolumes = useRouterStore((s) => s.sourceVolumes);
   const setSourceVolume = useRouterStore((s) => s.setSourceVolume);
@@ -24,6 +28,14 @@ export function SelectionStrip() {
 
   const session = sessions.find((s) => s.pid === selectedPids[0]);
   const name = session?.display_name ?? session?.exe_name ?? '';
+  // The pid that holds this programme's route, if any: the card standing under
+  // this strip is the same programme, and its header is the better place for
+  // the name and the gain.
+  const routed =
+    selectedPids.length === 1 && session !== undefined
+      ? programEntryOf(sessions, routedPids, session.pid) !== undefined
+      : false;
+
   // The one sentence a screen reader hears when the selection changes: the
   // strip's visible content swaps wholesale between branches, but this span
   // (first child of the same root in every branch) is the node that persists
@@ -33,7 +45,7 @@ export function SelectionStrip() {
       ? t('rack.selectedMany', { n: selectedPids.length })
       : name;
 
-  if (selectedPids.length === 0) return null;
+  if (selectedPids.length === 0 || routed) return null;
 
   if (selectedPids.length > 1 || session === undefined) {
     return (
@@ -72,10 +84,9 @@ export function SelectionStrip() {
       <div className="mx-auto flex w-full max-w-[960px] items-center gap-2">
         <ProcessIcon exeName={exe} name={name} size={16} />
         <span className="min-w-0 truncate text-sm font-medium text-text-primary">{name}</span>
-        {/* The strip's own report: the program the plug buttons will act on is
-            the one making sound (or not). Static — the pulse lives on the
-            rail's rings. */}
-        <i aria-hidden="true" className={`led ${playing ? 'led-accent' : ''}`} />
+        {/* This programme is making sound (or not). Static — the pulse lives on
+            the rail's rings. */}
+        <i aria-hidden="true" data-sounding-lamp className={`led ${playing ? 'led-accent' : ''}`} />
         <span
           className="ml-auto flex-none text-xs text-text-muted"
           title={t('rack.sourceGainHint')}

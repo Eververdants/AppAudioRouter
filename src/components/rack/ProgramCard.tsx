@@ -7,8 +7,12 @@ import { Icon } from '@/components/ui/Icon';
 import { ProcessIcon } from '@/components/ui/ProcessIcon';
 import { ScrubReadout } from '@/components/ui/ScrubReadout';
 import { DELAY_MAX_MS, clampDelay, formatStep } from '@/lib/delay';
-import { DeviceGlyph } from '@/lib/deviceIcon';
-import { PRIMARY_VOLUME_MAX, PRIMARY_VOLUME_MIN, type AudioDevice } from '@/lib/types';
+import {
+  PRIMARY_VOLUME_MAX,
+  PRIMARY_VOLUME_MIN,
+  SOURCE_LEVEL_MAX,
+  type AudioDevice,
+} from '@/lib/types';
 import { FADE, MAIN_THREAD_TRANSFORM } from '@/lib/motion';
 import { ROUTE_GRID } from './grid';
 import { useRouterStore } from '@/stores/routerStore';
@@ -51,7 +55,6 @@ export function ProgramCard({
   program,
   devices,
   connectedIds,
-  showHeader = true,
 }: {
   program: RoutedProgram;
   /** The rack's plug targets, carrier's playback half already filtered out. */
@@ -59,8 +62,6 @@ export function ProgramCard({
   /** Devices every selected programme already follows — the picker's
    *  "already plugged" rows. */
   connectedIds: Set<string>;
-  /** One card carries no header: the strip above already names it. */
-  showHeader?: boolean;
 }) {
   const { t } = useTranslation();
   const devicesById = useMemo(
@@ -72,6 +73,9 @@ export function ProgramCard({
   const makeMain = useRouterStore((s) => s.makeMain);
   const primaryVolumes = useRouterStore((s) => s.primaryVolumes);
   const setPrimaryVolume = useRouterStore((s) => s.setPrimaryVolume);
+  const sourceVolumes = useRouterStore((s) => s.sourceVolumes);
+  const setSourceVolume = useRouterStore((s) => s.setSourceVolume);
+  const soundingExes = useRouterStore((s) => s.soundingExes);
   const setRouteDelay = useRouterStore((s) => s.setRouteDelayValue);
   const setRouteVolume = useRouterStore((s) => s.setRouteVolume);
   const routeDelays = useRouterStore((s) => s.routeDelays);
@@ -83,6 +87,13 @@ export function ProgramCard({
 
   const feedCount = feeds[program.pid]?.length ?? 0;
   const routeLength = program.deviceIds.length;
+  // The subject is the programme the plug buttons are aimed at. Its card is
+  // where the one per-programme value lives — the source gain — and where the
+  // sounding lamp stands; naming it here is what keeps the page from printing
+  // the same name twice.
+  const isSubjectLive = program.isSubject && !program.gone;
+  const sounding = soundingExes[program.exe.toLowerCase()] === true;
+  const gain = sourceVolumes[program.exe] ?? PRIMARY_VOLUME_MAX;
 
   // A row that was not here last render has just landed: each flashes once.
   // A plug acts on the whole selection, so one gesture can land rows on
@@ -105,25 +116,51 @@ export function ProgramCard({
     <section data-program-card={program.exe} className="cc plate overflow-hidden rounded-card">
       {/* The programme's own line: who this card is the story of. A gone
           holder keeps its card — the route is live, the pid is the only name
-          left, and the figures below become readings. */}
-      {showHeader && (
-        <div className="groove-b flex h-10 items-center gap-2 pl-4 pr-2">
-          <ProcessIcon exeName={program.exe} name={program.name} size={16} />
-          <span className="min-w-0 truncate text-sm font-medium text-text-primary">
-            {program.name}
-          </span>
-          {program.gone && (
-            <span className="flex-none font-mono text-micro tabular-nums text-text-muted">
-              PID {program.pid}
-            </span>
-          )}
+          left, and the figures below become readings. A card is never without
+          it: the list it stands in may hold one programme or several, and a
+          block of rows with no name is a block nobody can address. */}
+      <div className="groove-b flex h-10 items-center gap-2 pl-4 pr-2">
+        <ProcessIcon exeName={program.exe} name={program.name} size={16} />
+        <span className="min-w-0 truncate text-sm font-medium text-text-primary">
+          {program.name}
+        </span>
+        {isSubjectLive && (
+          <i
+            aria-hidden="true"
+            data-sounding-lamp
+            className={`led ${sounding ? 'led-accent' : ''}`}
+          />
+        )}
+        <div className="ml-auto flex flex-none items-center gap-3">
           {feedCount > 0 && (
-            <span className="ml-auto flex-none text-xs text-text-muted">
+            <span className="text-xs text-text-muted">
               {t('rail.feedsCount', { n: feedCount })}
             </span>
           )}
+          {isSubjectLive && (
+            <span className="flex items-center gap-1.5">
+              <span className="text-xs text-text-muted" title={t('rack.sourceGainHint')}>
+                {t('rack.sourceGain')}
+              </span>
+              <ScrubReadout
+                value={gain}
+                min={0}
+                max={SOURCE_LEVEL_MAX}
+                step={5}
+                format={(v) => String(v)}
+                unit="%"
+                label={t('sourceLevel.valueLabel', { process: program.name })}
+                hint={t('sourceLevel.hint', { step: '5%' })}
+                neutral={gain === PRIMARY_VOLUME_MAX}
+                onCommit={(next) => {
+                  if (program.gone) return;
+                  void setSourceVolume(program.exe, next);
+                }}
+              />
+            </span>
+          )}
         </div>
-      )}
+      </div>
 
       {program.deviceIds.map((deviceId, index) => {
         // The row names the device the figures act on; a device that has left
@@ -149,7 +186,7 @@ export function ProgramCard({
           <div
             key={deviceId}
             data-pair={`${deviceId}:${program.exe}`}
-            className="relative border-t border-line first:border-t-0"
+            className="relative border-t border-line transition-colors first:border-t-0 hover:bg-surface-hover"
           >
             <div className={`${ROUTE_GRID} h-12`}>
               {/* The role socket: lit for the output Windows plays directly,
@@ -180,7 +217,6 @@ export function ProgramCard({
                 )}
               </span>
               <span className="flex min-w-0 items-center gap-2 pl-3">
-                <DeviceGlyph name={deviceName} className="text-text-muted" />
                 <span className="min-w-0 truncate text-sm text-text-primary">{deviceName}</span>
                 {/* The row belongs to the programme whose card names it, but a
                     screen reader that has tabbed into the row is one level

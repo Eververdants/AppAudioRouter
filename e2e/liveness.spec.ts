@@ -1,14 +1,23 @@
 import { expect, test } from '@playwright/test';
-import { appRow, emit, landRoute, openApp, railRow, setWindowFocused } from './fixtures';
+import {
+  appRow,
+  emit,
+  landRoute,
+  openApp,
+  programCard,
+  railRow,
+  setWindowFocused,
+} from './fixtures';
 
 /**
  * The rings report one fact — this programme is rendering audio right now — and
  * a window nobody is looking at stops painting them.
  *
  * This is the loop that survived the board and the capsule both: the ring is
- * worn in two places now (the list and the rack's selection strip), and both
- * are gated on the same hook. Nothing here polls — every transition is an event
- * the fake emits the way the backend's notification thread would.
+ * worn in two places now (the list, and the card of the programme the plug
+ * buttons are aimed at), and both are gated on the same hook. Nothing here
+ * polls — every transition is an event the fake emits the way the backend's
+ * notification thread would.
  *
  * The audio backend behind them is the fake runtime in `e2e/tauri/bridge.ts`.
  */
@@ -16,7 +25,7 @@ import { appRow, emit, landRoute, openApp, railRow, setWindowFocused } from './f
 test('a resting window unmounts the pulsing ring rather than pausing it', async ({ page }) => {
   await openApp(page);
 
-  // A route first, so the programme is one the rack is naming — the strip's
+  // A route first, so the programme is one the rack is naming — the card's
   // lamp and the list's ring are the two places the fact is worn.
   await landRoute(page, 'music.exe', ['TV']);
 
@@ -25,7 +34,7 @@ test('a resting window unmounts the pulsing ring rather than pausing it', async 
   // reading the class is reading the loop — a paused one would leave it on.
   await emit(page, 'session-activity', { pid: 1001, active: true });
   const railRing = railRow(page, 1001).locator('.con-ring');
-  const stripLamp = page.locator('main [data-selection-strip] .led');
+  const cardLamp = programCard(page, 'music.exe').locator('[data-sounding-lamp]');
   await expect(railRing).toHaveClass(/con-ring-live/);
 
   // The window loses the OS focus, so nobody can see it. Counted across the
@@ -44,15 +53,17 @@ test('a resting window unmounts the pulsing ring rather than pausing it', async 
   await emit(page, 'session-activity', { pid: 1001, active: false });
   await expect(railRing).not.toHaveClass(/con-ring-live/);
 
-  // The strip's lamp reports the same fact without looping: it lights on the
+  // The card's lamp reports the same fact without looping: it lights on the
   // activity event and darkens when it ends, with no repaint of its own to gate.
   await emit(page, 'session-activity', { pid: 1001, active: true });
-  await expect(stripLamp).toHaveClass(/led-accent/);
+  await expect(cardLamp).toHaveClass(/led-accent/);
   await emit(page, 'session-activity', { pid: 1001, active: false });
-  await expect(stripLamp).not.toHaveClass(/led-accent/);
+  await expect(cardLamp).not.toHaveClass(/led-accent/);
 
-  // The selection is what the strip reads — appRow's click re-aims it, and the
-  // lamp follows the programme, not the route.
+  // The selection is what the lamp reads — a programme without a card wears it
+  // on the strip above the rack, and it follows the programme, not the route.
   await appRow(page, 'game.exe').click();
-  await expect(stripLamp).not.toHaveClass(/led-accent/);
+  await expect(page.locator('main [data-selection-strip] [data-sounding-lamp]')).not.toHaveClass(
+    /led-accent/,
+  );
 });

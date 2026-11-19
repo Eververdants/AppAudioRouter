@@ -4,7 +4,6 @@ import { PlugJack } from './PlugJack';
 import { ProgramCard, type RoutedProgram } from './ProgramCard';
 import { ROUTE_GRID } from './grid';
 import { SelectionStrip } from './SelectionStrip';
-import { DeviceGlyph } from '@/lib/deviceIcon';
 import { programEntryOf } from '@/lib/routes';
 import { useRouterStore } from '@/stores/routerStore';
 import type { AudioDevice } from '@/lib/types';
@@ -151,7 +150,6 @@ export function DeviceRack() {
                       program={program}
                       devices={rackDevices}
                       connectedIds={connectedIds}
-                      showHeader={programs.length > 1}
                     />
                   ))}
                 </div>
@@ -185,7 +183,6 @@ export function DeviceRack() {
                     data-device-card={device.id}
                     className="cc plate flex h-8 items-center gap-2 rounded-ctl pl-3 pr-1 transition-colors hover:border-line-strong"
                   >
-                    <DeviceGlyph name={device.name} className="text-text-muted" />
                     <span className="text-xs text-text-secondary">{device.name}</span>
                     <PlugJack deviceId={device.id} />
                   </section>
