@@ -467,7 +467,10 @@ const RailRow = memo(function RailRow({
           // "the stage switched to this programme" a thing a screen reader
           // can hear instead of something only the eye saw slide.
           aria-current={isSubject ? 'true' : undefined}
-          className="pressable flex min-w-0 flex-1 items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          // No press scale on the row's text: the pane sliding onto it is the
+          // feedback, and a block of words that shrinks 4% under the pointer
+          // reads as a twitch rather than as a press.
+          className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {/* The executable's own icon, in a slot that is its size
             whether the pixels have arrived or not. */}

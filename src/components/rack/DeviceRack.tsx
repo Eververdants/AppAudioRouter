@@ -103,7 +103,10 @@ export function DeviceRack() {
             <section
               key={device.id}
               data-device-card={device.id}
-              className="cc plate flex h-8 items-center gap-2 rounded-ctl pl-3 pr-1 transition-colors hover:border-line-strong"
+              // The chip itself is not a control — the socket is — so it takes
+              // no hover of its own: a bordered block that lights up and does
+              // nothing when pressed is a dead affordance.
+              className="cc plate flex h-8 items-center gap-2 rounded-ctl pl-3 pr-1"
             >
               <span className="text-xs text-text-secondary">{device.name}</span>
               <PlugJack deviceId={device.id} />
