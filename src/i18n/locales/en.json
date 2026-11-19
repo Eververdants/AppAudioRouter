@@ -94,7 +94,7 @@
     "addOutputMenu": "Plug the selected programmes into another output",
     "colProgram": "Device",
     "colDelay": "Delay",
-    "colDelayHint": "A copy's delay against the main output. The figure's colour says whose it is: orange is this route's own override, grey follows the device's setting.",
+    "colDelayHint": "A copy's delay against the main output. A figure in the accent colour is this route's own override; a muted one follows the device's setting.",
     "colShare": "Volume",
     "colShareHint": "The main row turns the programme's Windows session volume; a copy's row turns its share against the main one.",
     "otherOutputs": "Other outputs",

@@ -373,6 +373,33 @@ const RailRow = memo(function RailRow({
   // named, the count stands in below.
   const namedTargets = targetNames.filter((entry): entry is string => entry !== null);
 
+  /**
+   * The record line's facts, in order: where the sound goes, then what it
+   * feeds. A programme with no route says the one surprising thing it can — a
+   * device other than the default — and keeps its exe when the name hides it.
+   * One name, then a count: the rail is a column, not the rack, and two device
+   * names on a 300px row clip into "HDMI output · …". The main output leads
+   * and the rest fold into a +n; the rack below names every one of them.
+   */
+  const parts: { key: string; text: string; mono?: boolean }[] = [];
+  if (targets.length > 0) {
+    const [mainTarget, ...remaining] = namedTargets;
+    if (mainTarget !== undefined) {
+      parts.push({ key: 'device', text: mainTarget });
+      if (remaining.length > 0) {
+        parts.push({ key: 'more', text: `+${remaining.length}` });
+      }
+    } else {
+      parts.push({ key: 'count', text: t('rail.outputsCount', { n: targets.length }) });
+    }
+    if (feedCount > 0) {
+      parts.push({ key: 'feeds', text: t('rail.feedsCount', { n: feedCount }) });
+    }
+  } else {
+    if (direct !== null) parts.push({ key: 'direct', text: direct });
+    if (exeDiffers) parts.push({ key: 'exe', text: session.exe_name, mono: true });
+  }
+
   return (
     <motion.div
       layout
@@ -411,7 +438,7 @@ const RailRow = memo(function RailRow({
           layoutId="rail-selection"
           transition={SPRING_GLIDE}
           aria-hidden="true"
-          className="plate pointer-events-none absolute inset-0 rounded-ctl"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-ctl bg-surface"
         >
           <span className="absolute inset-y-0 left-0 w-[2px] bg-accent" />
         </motion.span>
@@ -459,78 +486,33 @@ const RailRow = memo(function RailRow({
               {/* The line is a flex row, not one truncating string: the PID is
                   the one thing that tells two windows of the same program
                   apart, so it never pays for the device names' width — it sits
-                  outside the truncating span, and the names clip first. */}
-              <span className="min-w-0 truncate">
-                {targets.length > 0 ? (
-                  <>
-                    {/* The names, not a count: "out ×1" is bookkeeping, "TV" is
-                        the answer to where this programme plays. The route's own
-                        order is kept — the main output leads — and two names are
-                        the line's budget; further ones fold into a +n. When not
-                        one of them can be named, the count stands in. */}
-                    {namedTargets.length > 0 ? (
-                      <>
-                        {/* Device names are sentences, not identifiers — the
-                            mono is reserved for the exe and the PID. */}
-                        {namedTargets.slice(0, 2).map((device, index) => (
-                          <Fragment key={`${index}-${device}`}>
-                            {index > 0 && (
-                              <span aria-hidden="true" className="opacity-50">
-                                {' · '}
-                              </span>
-                            )}
-                            {device}
-                          </Fragment>
-                        ))}
-                        {namedTargets.length > 2 && (
-                          <>
-                            <span aria-hidden="true" className="opacity-50">
-                              {' · '}
-                            </span>
-                            {`+${namedTargets.length - 2}`}
-                          </>
+                  outside the truncating span, and the names clip first. The
+                  separator before it is outside too, so a name that clips
+                  cannot eat the rule and leave "HDMI output · … PID". */}
+              {parts.length > 0 && (
+                <>
+                  <span className="min-w-0 truncate">
+                    {parts.map((part, index) => (
+                      <Fragment key={part.key}>
+                        {index > 0 && (
+                          <span aria-hidden="true" className="opacity-50">
+                            {' · '}
+                          </span>
                         )}
-                      </>
-                    ) : (
-                      t('rail.outputsCount', { n: targets.length })
-                    )}
-                    {feedCount > 0 && (
-                      <>
-                        <span aria-hidden="true" className="opacity-50">
-                          {' · '}
+                        <span className={part.mono ? 'font-mono tabular-nums' : undefined}>
+                          {part.text}
                         </span>
-                        {t('rail.feedsCount', { n: feedCount })}
-                      </>
-                    )}
-                    <span aria-hidden="true" className="opacity-50">
-                      {' · '}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    {/* An unrouted programme heard somewhere other than the
-                        default says where — the row's one surprising fact, and
-                        the one the volume mixer would agree with. */}
-                    {direct !== null && (
-                      <>
-                        {direct}
-                        <span aria-hidden="true" className="opacity-50">
-                          {' · '}
-                        </span>
-                      </>
-                    )}
-                    {exeDiffers && (
-                      <>
-                        <span className="font-mono tabular-nums">{session.exe_name}</span>
-                        <span aria-hidden="true" className="opacity-50">
-                          {' · '}
-                        </span>
-                      </>
-                    )}
-                  </>
-                )}
-              </span>
-              <span className="flex-none font-mono tabular-nums">
+                      </Fragment>
+                    ))}
+                  </span>
+                  <span aria-hidden="true" className="flex-none px-1 opacity-50">
+                    ·
+                  </span>
+                </>
+              )}
+              {/* The PID is print, not prose: micro mono, so it identifies the
+                  process without paying for the device name's width. */}
+              <span className="flex-none font-mono text-micro tabular-nums">
                 {t('rail.pid', { pid: session.pid })}
               </span>
             </span>
@@ -553,10 +535,10 @@ const RailRow = memo(function RailRow({
           title={t('rail.selectHint')}
           aria-label={t('rail.selectHint')}
           onClick={() => toggleProcessSelection(session.pid)}
-          className={`hit pressable order-first flex h-5 w-5 flex-none items-center justify-center rounded-ctl border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          className={`hit pressable order-first flex h-4 w-4 flex-none items-center justify-center rounded-ctl border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
             isSelected
               ? 'border-accent bg-accent text-accent-ink'
-              : 'border-line-strong text-text-muted hover:border-text-muted hover:text-accent'
+              : 'border-line text-text-muted hover:border-text-muted hover:text-accent'
           }`}
         >
           {/* The tick only exists on a checked box: drawn grey in the rest
@@ -572,26 +554,32 @@ const RailRow = memo(function RailRow({
             read as a radio selector — a lamp belongs beside the ✕, not
             beside the name. */}
         <Ring
-          size={14}
+          size={12}
           tone={targets.length > 0 ? 'main' : 'idle'}
           live={sounding}
           title={sounding ? t('rail.ringSounding') : t('rail.ringSilent')}
-          className="transition-transform group-hover/row:scale-110"
         />
 
-        {targets.length > 0 && (
-          <span
-            // Invisible is not the same as inert: a control that cannot be
-            // seen must not be able to be hit, or a pointer crossing the row
-            // on its way somewhere else stops a route. It comes back under the
-            // pointer, under the keyboard, and on any machine that has no
-            // hover at all — a touch screen gets the control the mouse gets,
-            // not an empty space where it should be.
-            className="pointer-events-none flex flex-none scale-75 items-center opacity-0 transition duration-200 group-focus-within/row:pointer-events-auto group-focus-within/row:scale-100 group-focus-within/row:opacity-100 group-hover/row:pointer-events-auto group-hover/row:scale-100 group-hover/row:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:scale-100 [@media(hover:none)]:opacity-100"
-          >
-            {/* Stopping sends the programme's sound back to the system
-              default — harmless, but baffling when it happens under an
-              accidental click, so it asks first. */}
+        {/* The stop slot is always here, even on a row with nothing to stop:
+            the ring beside it is a column, and a column that shifts left by a
+            button's width the moment a route lands is not one. */}
+        <span
+          className={`flex h-6 w-6 flex-none items-center justify-center ${
+            targets.length > 0
+              ? // Invisible is not the same as inert: a control that cannot be
+                // seen must not be able to be hit, or a pointer crossing the row
+                // on its way somewhere else stops a route. It comes back under
+                // the pointer, under the keyboard, and on any machine that has
+                // no hover at all — a touch screen gets the control the mouse
+                // gets, not an empty space where it should be.
+                'pointer-events-none scale-75 opacity-0 transition duration-200 group-focus-within/row:pointer-events-auto group-focus-within/row:scale-100 group-focus-within/row:opacity-100 group-hover/row:pointer-events-auto group-hover/row:scale-100 group-hover/row:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:scale-100 [@media(hover:none)]:opacity-100'
+              : ''
+          }`}
+        >
+          {targets.length > 0 && (
+            // Stopping sends the programme's sound back to the system
+            // default — harmless, but baffling when it happens under an
+            // accidental click, so it asks first.
             <ConfirmButton
               variant="icon"
               label={t('rail.stopRoute')}
@@ -601,8 +589,8 @@ const RailRow = memo(function RailRow({
               }}
               icon={<Icon name="close" size={10} strokeWidth={2} />}
             />
-          </span>
-        )}
+          )}
+        </span>
       </div>
     </motion.div>
   );

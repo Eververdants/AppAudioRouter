@@ -94,7 +94,7 @@
     "addOutputMenu": "把选中的程序插到其它输出上",
     "colProgram": "设备",
     "colDelay": "延迟",
-    "colDelayHint": "副本相对主输出的延迟。数字的颜色说明它是谁的：橙是这条路由自己的覆盖，灰跟随设备的设置。",
+    "colDelayHint": "副本相对主输出的延迟。数字用强调色表示这条路由自己的覆盖，灰表示跟随设备设置。",
     "colShare": "音量",
     "colShareHint": "主输出行调的是程序的 Windows 会话音量；副本行调的是它相对主输出的份额。",
     "otherOutputs": "其他输出",
