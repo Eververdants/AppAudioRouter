@@ -11,6 +11,7 @@
     "title": "Apps",
     "refresh": "Refresh",
     "search": "Search apps",
+    "clearSearch": "Clear the search",
     "noMatch": "No app matches the search",
     "reading": "Reading…",
     "empty": "No app is playing sound",

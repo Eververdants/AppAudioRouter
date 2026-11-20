@@ -1,4 +1,4 @@
-import { Fragment, memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { Fragment, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import type { AudioSession } from '@/lib/types';
@@ -10,6 +10,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { useLiveness } from '@/hooks/useLiveness';
 import { useProgramRoutes } from '@/hooks/useProgramRoutes';
 import { FADE, MAIN_THREAD_TRANSFORM, SPRING_GLIDE, SPRING_TAP } from '@/lib/motion';
+import { isEditableTarget } from '@/lib/productionGuards';
 import { heardDevices, programEntryOf, programOwners } from '@/lib/routes';
 import { useRouterStore } from '@/stores/routerStore';
 
@@ -52,6 +53,7 @@ export function ProgramRail() {
   const stopAllRoutes = useRouterStore((s) => s.stopAllRoutes);
   const routedCount = Object.keys(useRouterStore((s) => s.routedPids)).length;
   const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
 
   /**
    * What the list is filtered by, one beat behind what was typed.
@@ -84,13 +86,34 @@ export function ProgramRail() {
     if (sessions.length === 0) setQuery('');
   }, [sessions.length]);
 
+  // `/` is the field's own door: nobody has to find a 32px strip with the
+  // pointer, and the hint printed in the field says the key exists. A
+  // keystroke in an editable target belongs to that target, never here.
+  useEffect(() => {
+    if (sessions.length === 0) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isEditableTarget(event.target)) return;
+      event.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sessions.length]);
+
   /** The rows on screen: filtered by what was typed, routed programmes first.
    *  A stable sort keeps the enumeration order within each group, so rows do
    *  not reshuffle among themselves while audio comes and goes. */
   const visibleSessions = useMemo(() => {
     const q = filter.trim().toLowerCase();
+    // The record line prints the PID, so the field has to answer it: typing
+    // the figure the row shows is how two windows of one program are told
+    // apart, and a search that ignored it would refuse the one identifier the
+    // list puts in front of the reader.
     const matches = (s: AudioSession) =>
-      s.exe_name.toLowerCase().includes(q) || (s.display_name ?? '').toLowerCase().includes(q);
+      s.exe_name.toLowerCase().includes(q) ||
+      (s.display_name ?? '').toLowerCase().includes(q) ||
+      String(s.pid).includes(q);
     const filtered = q ? sessions.filter(matches) : sessions;
     return [...filtered].sort(
       (a, b) => (routesByPid[b.pid]?.length ?? 0) - (routesByPid[a.pid]?.length ?? 0),
@@ -150,7 +173,11 @@ export function ProgramRail() {
         </div>
       </div>
 
-      {/* The search box folds itself away when there is nothing to search. */}
+      {/* The search box folds itself away when there is nothing to search.
+          What it looks like inside is a line, not a box: the rail is a list,
+          and a sunken field was the second-heaviest surface in a column whose
+          whole job is names. A hairline underneath says "type here", and it
+          takes the accent only when the field has the key. */}
       <AnimatePresence initial={false}>
         {sessions.length > 0 && (
           <motion.div
@@ -165,10 +192,11 @@ export function ProgramRail() {
             <div className="relative px-2 pb-2">
               <Icon
                 name="search"
-                size={14}
+                size={13}
                 className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-text-muted"
               />
               <input
+                ref={searchRef}
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -182,8 +210,29 @@ export function ProgramRail() {
                 }}
                 placeholder={t('rail.search')}
                 aria-label={t('rail.search')}
-                className="well h-8 w-full rounded-ctl pl-8 pr-3 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
+                className="peer h-8 w-full border-b border-line bg-transparent pl-8 pr-8 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted hover:border-line-strong focus:border-accent"
               />
+              {query === '' ? (
+                <kbd
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-micro text-text-muted opacity-70 transition-opacity peer-focus:opacity-0"
+                >
+                  /
+                </kbd>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    searchRef.current?.focus();
+                  }}
+                  aria-label={t('rail.clearSearch')}
+                  title={t('rail.clearSearch')}
+                  className="pressable absolute right-2 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-ctl text-text-muted outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60"
+                >
+                  <Icon name="close" size={11} />
+                </button>
+              )}
             </div>
           </motion.div>
         )}

@@ -11,6 +11,7 @@
     "title": "应用程序",
     "refresh": "刷新",
     "search": "搜索程序",
+    "clearSearch": "清空搜索",
     "noMatch": "没有匹配的程序",
     "reading": "正在读取…",
     "empty": "没有程序在放音",
