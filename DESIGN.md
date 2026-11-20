@@ -158,9 +158,9 @@ components:
 桌面单窗口应用:缺省 **1120×720**,最小 **880×600**(`tauri.conf.json` 唯一来源,`e2e/layout.spec.ts` 直接读它);没有响应式断点——密度靠固定平面与明度档,不靠断点换形。
 
 - **标题栏**:品牌 + 三枚导航键(路由 / 记录 / 设置,**左上**、品牌之后,键帽 28px 高、13px 图标);窗口键在右上;底部没有常驻状态栏。
-- **路由视图**:左栏 `ProgramRail` 304px(行高 48px)→ 一条 hairline 凹槽(`groove-r`)→ **一块 `.plate` 舞台**;架内滚动内容封顶 `max-w-[960px]` 居中。行网格 `[64px_1fr_84px_88px_64px]`(角色 / 输出 / 延迟 / 份额 / 动作),列头、路由行、预览行三方共用这一份(数值对齐是承诺);输出行 48px、组色带 40px、加输出芯片 32px。
+- **路由视图**:左栏 `ProgramRail` 304px(行高 48px)→ 一条 hairline 凹槽(`groove-r`)→ **舞台(地面即表格:sticky 列头 + 留白分组的连续列表,无板无卡,FeedTargets 另是一枚 plate)**;架内滚动内容封顶 `max-w-[960px]` 居中。行网格 `[64px_1fr_84px_88px_64px]`(角色 / 输出 / 延迟 / 份额 / 动作),列头、路由行、预览行三方共用这一份(数值对齐是承诺);输出行 48px、组头行 40px、组间留白 24px、加输出芯片 32px。
 - **设置页**:190px 分区导航 + 凹槽 + 右侧内容(居中 640px 封顶);每行「左标题右控件 + 下划线」,没有卡片、没有阴影;**没有返回按钮**——设置是标题栏里的一个位置。
-- 节奏用 Tailwind 默认 4px 基距,间距落在 4 / 8 / 12 / 16 / 24 / 32 六档;行与行之间靠 groove hairline 分隔,组与组之间靠 40px 色带换底加分隔线。
+- 节奏用 Tailwind 默认 4px 基距,间距落在 4 / 8 / 12 / 16 / 24 / 32 六档;行与行之间靠 hairline 分隔,组与组之间靠 24px 留白 + 组头归属(组头距首行 8px,小于距上组的 24px)。
 
 ## Elevation & Depth
 
@@ -196,7 +196,7 @@ components:
 - **Background:** 卡面 `--surface`(暗 Ink Card / 亮 White Card)。
 - **Shadow Strategy:** 静态无影(见 Elevation);浮层容器另叠 `.float`。
 - **Border:** 1px 强 hairline。
-- **Internal Padding:** 组色带 40px(页面底色 + 图标 + 名字,是组间分隔),卡内行 groove-b hairline 分隔,输出行 48px。
+- **Internal Padding:** 舞台不是卡(见 Layout);卡只剩 FeedTargets、加输出芯片、按钮、浮层等真正的容器。舞台组:组头行 40px(图标 + 名字,直接坐在地面上),行与行 hairline 分隔,输出行 48px,组间 24px 留白。
 
 ### Inputs / Fields
 

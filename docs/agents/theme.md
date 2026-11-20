@@ -54,8 +54,8 @@
   Tailwind 会**静默丢掉整个类**（不报错、类不生效）。
 - **`.well`** — 凹陷场：`--surface-sunken` 底 + `inset 0 0 0 1px var(--hairline)` 内缘细线。用于输入框、
   Switch 滑轨、日志账本、校准与向导的结果板、FeedTargets 的搜索框。旧的「上切下唇」机加工阴影已删。
-- **`.plate`** — 卡片：`--surface` 底 + `--hairline-strong` 1px 描边，静态版面内无影。舞台整块板、按钮、
-  Toast、对话框、向导示意图卡、加输出芯片都是它；要浮就再叠 `.float`。
+- **`.plate`** — 卡片：`--surface` 底 + `--hairline-strong` 1px 描边，静态版面内无影。按钮、
+  Toast、对话框、向导示意图卡、FeedTargets、加输出芯片都是它；要浮就再叠 `.float`。
 - **`.led`** — 信号灯：6px 圆点；灭 = muted 30%，亮 = 语义色**平涂**——**没有辉光**（收紧辉光是上一版的
   事，别搬回来）。色变体只剩 `led-accent / led-error`（`led-feed` / `led-warn` 已随角色色退役；
   送入线的活跃与非活跃都走 accent / muted 两态）。播放/静默、送入三态、日志等级、诊断状态、未读错误点——
