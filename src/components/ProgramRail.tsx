@@ -190,10 +190,13 @@ export function ProgramRail() {
             className="flex-none overflow-hidden"
           >
             <div className="relative px-2 pb-2">
+              {/* Centred on the field, not on the row: the row carries 8px of
+                  space below the hairline, so `top-1/2` put the glyph 4px low
+                  against the placeholder. 32px field → its centre is top-4. */}
               <Icon
                 name="search"
                 size={13}
-                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-text-muted"
+                className="pointer-events-none absolute left-4 top-4 -translate-y-1/2 text-text-muted"
               />
               <input
                 ref={searchRef}
