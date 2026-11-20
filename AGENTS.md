@@ -88,10 +88,13 @@ AppAudioRouter/
 ├── src/                      # React 19 前端
 │   ├── components/
 │   │   ├── rack/                    # 舞台：路由唯一被表达的地方（即插即用；2026-11-20 起是一块板 + 分段色带）
-│   │   │                           #   DeviceRack（舞台根：一块 plate + 列头 + 组序）/ ProgramCard（路由组：色带 + 输出行）/
-│   │   │                           #   ProgramBand（组色带：图标/名字/发声灯/源增益）/ ProgramPreview（未路由选中组的预览行）/
-│   │   │                           #   OutputAddRow（选中组内的加输出芯片行）/ PlugJack（芯片上的插上按钮）/
-│   │   │                           #   SelectionStrip（多选条）/ FeedTargets（程序输入组）/ grid（ROUTE_GRID 列网格）
+│   │   │                           #   DeviceRack（舞台根：订阅 store、读 model、一块 plate + 列头）/ model（纯函数
+│   │   │                           #   buildStageModel：分组/排序/可加设备的数据契约，组件只渲染它）/ ProgramCard（路由组：
+│   │   │                           #   色带 + 输出行 + 加输出行）/ ProgramBand（组色带：图标/名字/发声灯/源增益）/
+│   │   │                           #   OutputRow（一条输出行：角色词/设备/延迟/份额/动作，新列改 grid + 这里）/ ProgramPreview
+│   │   │                           #   （未路由选中组的预览行）/ OutputAddRow（选中组内的加输出芯片行，无可见标签）/ PlugJack
+│   │   │                           #   （芯片上的插上按钮）/ SelectionStrip（多选条）/ FeedTargets（程序输入组）/
+│   │   │                           #   grid（ROUTE_GRID 列网格 + StageRow 布局组件；网格串必须保持完整字面量，Tailwind 扫描依赖它）
 │   │   ├── ProgramRail.tsx         # 左栏程序列表（单击单选；行首勾选框/Ctrl+点击多选；底部「全部回默认」）
 │   │   ├── DelayCalibration.tsx    # 延迟校准向导（设置页「延迟补偿」区进入：轮流出声、听到就点一下、结果屏可改基准）
 │   │   │                           #   + calibration/：hooks/useCalibrationRun（轮次、runId/runToken 守卫、计窗、
@@ -218,7 +221,7 @@ AppAudioRouter/
 **路由页与前端**（[board-ui.md](docs/agents/board-ui.md)）
 
 - 路由只由**舞台**（`rack/DeviceRack`）表达，别在别处画第二份（树 / 状态条 / 常驻文字摘要 / 胶囊）。**舞台是一块 `.plate`（2026-11-20 起），每个程序一组**：40px 色带（页面底色 + 图标 + 名字；选中组带发声灯与源增益）+ 它的输出行；**色带同时是组间分隔**，组之间不再有第二条边框。第一列是**角色词**（Main / Copy / System），不是插孔座；⇄（换主输出）与 ✕（拔出）在**行尾动作列**，单输出路由的 ✕ 走两段确认（它是整条路由唯一的出口）。诊断是浮层不是视图——导航只有路由 / 记录 / 设置三枚键（**在顶栏左端**，品牌之后）。底部**没有**常驻 status bar。
-- **加输出的芯片在选中组内部**（`OutputAddRow`：`Add an output` + 每台可插设备一枚芯片），没有独立托盘货架、没有 per-card 菜单（`AddOutput` 已删）。芯片**排除选中程序已经在的设备**（路由设备，或未路由时的 heard/默认），且只出现在 `selectedPids[0]` 的那组；**选中的未路由程序是预览组**（角色 System + 它此刻在的输出，`heardDevices` 优先、系统默认兜底），色带与路由组共用 `ProgramBand`，整行没有任何控件。
+- **加输出的芯片在选中组内部**（`OutputAddRow`：每台可插设备一枚芯片，无可见标签——芯片自身就是「还能去哪」），没有独立托盘货架、没有 per-card 菜单（`AddOutput` 已删）。芯片**排除选中程序已经在的设备**（路由设备，或未路由时的 heard/默认），且只出现在 `selectedPids[0]` 的那组；**选中的未路由程序是预览组**（角色 System + 它此刻在的输出，`heardDevices` 优先、系统默认兜底），色带与路由组共用 `ProgramBand`，整行没有任何控件。
 - **路由即插即用（2026-11-14 起，两段式已删）**：`patch.ts` 三动词——插上（作用于**选中集**）、拔出 / 换主输出（作用于那一 (设备, 程序) 对，与选中无关）、拔光即整条停止（可撤销）。**动作二分**是这套交互的红线：给「拔出」接上选中集、或给「插上」去掉它，都是把两种手势搅在一起。没有 apply 按钮，没有 ASSIGNED/AVAILABLE 提案语言；每个动作一枚撤销快照，撤销卡兜底。
 - 批量 = **显式多选**（行首勾选框 / Ctrl+点击），左栏单击永远替换为单选——「不同程序不同路由」是默认路径，不是要躲的坑。行末的批量小开关已删，别搬回来。**选中条只在多选（或选中的会话已消失）时出现**——单选由它的组命名；「全部回默认」在**左栏底部**（`routedCount > 0` 时才有的 ConfirmButton）。
 - 舞台没有固定宽度、没有画布、没有连线：左栏 304px + 一块居中舞台（内容 `mx-auto max-w-[960px]`），输出行高 48，栏与舞台之间是 `--groove` 画出的凹槽（`.groove-r`），组内分隔用 hairline；sticky 列头必须 `bg-bg-primary`（`bg-primary` 不是有效类，透明列头会漏字）。**别再把 `lib/stage.ts` 那套几何请回来**——文件已删，`alreadyApplied` 也随两段式一起删了。
