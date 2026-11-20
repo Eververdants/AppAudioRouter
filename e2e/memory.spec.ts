@@ -18,7 +18,7 @@ async function turnAutoRememberOn(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.locator('[data-settings-rail]').getByRole('button', { name: 'Routing' }).click();
   await page.getByRole('switch', { name: 'Auto-remember' }).click();
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.locator('header [data-view="router"]').click();
 }
 
 async function openRememberedSection(page: import('@playwright/test').Page) {
@@ -37,7 +37,7 @@ test('a plug with auto-remember on writes the record, and the record can be clea
   await expect(
     page.getByRole('button', { name: 'Clear the route remembered for music.exe' }),
   ).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.locator('header [data-view="router"]').click();
 
   // Plug a route: the record is written by the landing, naming the executable
   // and the devices it went to.
