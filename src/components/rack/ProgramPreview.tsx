@@ -32,21 +32,23 @@ export function ProgramPreview({
   const { t } = useTranslation();
   const deviceName = preview.deviceName ?? t('rack.systemDefault');
   return (
-    <section data-program-preview={preview.exe} className="border-t border-line first:border-t-0">
+    <section data-program-preview={preview.exe} className="mt-6">
       <ProgramBand exe={preview.exe} name={preview.name} subject />
-      <StageRow className="h-12">
-        <span
-          className="flex min-w-0 items-center pl-4 text-xs text-text-muted"
-          title={t('rack.roleSystemTitle')}
-        >
-          <span className="truncate">{t('rack.roleSystem')}</span>
-        </span>
-        <span className="flex min-w-0 items-center pl-3">
-          <span className="min-w-0 truncate text-sm text-text-primary">{deviceName}</span>
-        </span>
-        <span className="col-span-2" />
-        <span />
-      </StageRow>
+      <div>
+        <StageRow className="h-12">
+          <span
+            className="flex min-w-0 items-center pl-4 text-xs text-text-muted"
+            title={t('rack.roleSystemTitle')}
+          >
+            <span className="truncate">{t('rack.roleSystem')}</span>
+          </span>
+          <span className="flex min-w-0 items-center pl-3">
+            <span className="min-w-0 truncate text-sm text-text-primary">{deviceName}</span>
+          </span>
+          <span className="col-span-2" />
+          <span />
+        </StageRow>
+      </div>
       <OutputAddRow devices={addableDevices} />
     </section>
   );

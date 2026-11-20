@@ -71,13 +71,14 @@ export function ProgramCard({
   }, [program.deviceIds]);
 
   return (
-    // One program's group inside the stage's single surface. The group opens
-    // with a band (its name, its gain, its lamp) and the band is also the
-    // separator from the group above: a rule plus a change of ground, with no
-    // second card to say the same thing.
-    <section data-program-card={program.exe} className="border-t border-line first:border-t-0">
+    // One program's section of the stage's continuous table. A header names
+    // whose story the rows below tell; whitespace above (24px) is wider than
+    // the gap below the header (8px), so the eye attaches the header to its
+    // rows and the section to the one above never. The rows live in a wrapper
+    // so the hairline between them can spare the first.
+    <section data-program-card={program.exe} className="mt-6">
       {/* The program's own line, shared with the preview of a selection that
-          has no route yet. A gone holder keeps its group — the route is
+          has no route yet. A gone holder keeps its section — the route is
           live, the pid is the only name left, and the figures below become
           readings. */}
       <ProgramBand
@@ -87,36 +88,38 @@ export function ProgramCard({
         feedCount={feedCount}
       />
 
-      {program.deviceIds.map((deviceId, index) => {
-        // The row names the device the figures act on; a device that has
-        // left the list keeps its row — the route is still live — and says
-        // so instead of a GUID.
-        const device = devicesById.get(deviceId);
-        return (
-          <OutputRow
-            key={deviceId}
-            pid={program.pid}
-            exe={program.exe}
-            programName={program.name}
-            gone={program.gone}
-            deviceId={deviceId}
-            deviceName={device?.name ?? t('rack.deviceGone')}
-            isMain={index === 0}
-            routeLength={program.deviceIds.length}
-            landed={landed.has(deviceId)}
-            onLandedEnd={() =>
-              setLanded((standing) => {
-                const rest = new Set(standing);
-                rest.delete(deviceId);
-                return rest;
-              })
-            }
-          />
-        );
-      })}
+      <div>
+        {program.deviceIds.map((deviceId, index) => {
+          // The row names the device the figures act on; a device that has
+          // left the list keeps its row — the route is still live — and says
+          // so instead of a GUID.
+          const device = devicesById.get(deviceId);
+          return (
+            <OutputRow
+              key={deviceId}
+              pid={program.pid}
+              exe={program.exe}
+              programName={program.name}
+              gone={program.gone}
+              deviceId={deviceId}
+              deviceName={device?.name ?? t('rack.deviceGone')}
+              isMain={index === 0}
+              routeLength={program.deviceIds.length}
+              landed={landed.has(deviceId)}
+              onLandedEnd={() =>
+                setLanded((standing) => {
+                  const rest = new Set(standing);
+                  rest.delete(deviceId);
+                  return rest;
+                })
+              }
+            />
+          );
+        })}
+      </div>
 
       {/* The selected program's way to one more output, inside its own
-          group — the verb belongs to the rows it extends. */}
+          section — the verb belongs to the rows it extends. */}
       {program.isSubject && <OutputAddRow devices={addableDevices} />}
     </section>
   );

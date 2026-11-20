@@ -23,10 +23,7 @@ export function OutputAddRow({ devices }: { devices: AudioDevice[] }) {
     // The chips carry no visible label: a row of device names with plug
     // sockets under a program's outputs reads as what it is — the other
     // places the sound could go. The name exists for screen readers.
-    <div
-      data-add-output
-      className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2"
-    >
+    <div data-add-output className="mt-2 flex flex-wrap items-center gap-2 px-4 py-2">
       <span className="sr-only">{t('rack.addOutput')}</span>
       {devices.map((device) => (
         <section

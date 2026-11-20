@@ -39,11 +39,14 @@ export function ProgramBand({
   const gain = sourceVolumes[exe] ?? PRIMARY_VOLUME_MAX;
 
   return (
-    // The gain has no label of its own: the band is the program's own line,
-    // and a percentage on it reads as the program's level — the rows carry
-    // the same figures under the "volume" heading. The scrub's own name and
-    // hint say precisely what it is, on hover and to a screen reader.
-    <div className="groove-b flex h-10 items-center gap-2 bg-bg-primary pl-4 pr-2">
+    // The gain has no label of its own: the header is the program's own
+    // line, and a percentage on it reads as the program's level — the rows
+    // carry the same figures under the "volume" heading. The scrub's own
+    // name and hint say precisely what it is, on hover and to a screen
+    // reader. No background, no rule: whitespace attaches the header to the
+    // rows beneath it (8px), wider whitespace (24px) parts it from the
+    // section above.
+    <div className="mb-2 flex h-10 items-center gap-2 pl-4 pr-2">
       <ProcessIcon exeName={exe} name={name} size={16} />
       <span className="min-w-0 truncate text-sm font-medium text-text-primary">{name}</span>
       {subject && (

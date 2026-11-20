@@ -118,12 +118,13 @@ export function DeviceRack() {
           )}
 
           {model.groups.length > 0 && (
-            // One surface for the whole stage, not a card per program: the
-            // groups are the same table read down, and a gap plus a double
-            // border between them was four rounded corners saying "another
-            // thing" when the reader is still reading one column of figures.
-            // The band each group opens with is its separator.
-            <section className="cc plate overflow-hidden rounded-card">
+            // The stage is the ground itself, not a card: the table reads as
+            // one continuous print, and a group is a section of it — a header
+            // naming whose story the rows below tell, rows parted by hairlines,
+            // sections parted by whitespace. A plate per program, or a band
+            // switching tone per group, drew a frame around every beat of a
+            // sentence that never stops being one sentence.
+            <div>
               {model.groups.map((group) =>
                 group.kind === 'route' ? (
                   <ProgramCard
@@ -140,7 +141,7 @@ export function DeviceRack() {
                   />
                 ),
               )}
-            </section>
+            </div>
           )}
 
           {/* With nothing to show there is nothing to name, but a sentence
