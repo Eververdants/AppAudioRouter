@@ -149,8 +149,15 @@ export function TitleBar({
               data-view={item.id}
               onClick={() => onChange(item.id)}
               aria-current={active ? 'page' : undefined}
+              // ⚠️ The stacking order is the fix for the travelling key's white
+              // flash: the key is an opaque plate inside the *chosen* button and
+              // it slides across its neighbours on the way in. With every button
+              // at the same level, the plate painted over the departing tab's
+              // words for the length of the spring. The unchosen buttons stand
+              // one level higher, so the key rides underneath every label — the
+              // chosen one's included — and only the trackless gaps show it.
               className={`relative flex h-7 items-center rounded-ctl px-3 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
-                active ? 'text-text-primary' : 'text-text-muted hover:text-text-secondary'
+                active ? 'z-10 text-text-primary' : 'z-20 text-text-muted hover:text-text-secondary'
               }`}
             >
               {active && (

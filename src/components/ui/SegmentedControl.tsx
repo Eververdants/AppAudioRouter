@@ -97,7 +97,13 @@ export function SegmentedControl<T extends string>({
             // promised. The first segment takes the key in that case.
             tabIndex={index === seat ? 0 : -1}
             onClick={() => onChange(option.value)}
-            className="relative flex-none rounded-ctl outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60"
+            // ⚠️ Same stacking rule as the title bar's keys: the plate travels
+            // inside the chosen button, so the unchosen ones must paint above it
+            // or the white key wipes across their labels for the length of the
+            // spring. See the title bar for the long version.
+            className={`relative flex-none rounded-ctl outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 ${
+              active ? 'z-10' : 'z-20'
+            }`}
           >
             {/* The chosen stop wears the raised key, exactly as the title bar's
                 view keys do: the recessed track is the room, the key is the
