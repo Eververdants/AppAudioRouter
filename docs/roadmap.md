@@ -1,6 +1,7 @@
 # AppAudioRouter 路线图
 
 > 基线：2.3.0（`4ed32a9`）· 规划日期：2026-10-31 · 状态：规划稿，不是承诺  
+> 状态追记（2026-11-20）：**2.4.0 已发布**。S0 的交付与「有意保留」清单已按当时口径兑现（追记见 §6）；外壳的最终落地形状见 §7 的两条追记——本文写于规划时点，窗口尺寸、行数等数字以代码为准。  
 > 读者：产品 / 设计 / 引擎 / 测试  
 > 这份文档只回答三件事：**现在真正有什么**、**下一步先做什么**、**哪些事现在不做**。
 
@@ -96,7 +97,7 @@ ring 是 `VecDeque<u8>`，渲染周期里只有 `apply_gain`；延迟是 `i32` �
 
 - Rust 约 17k 行，TS 约 22k 行，E2E 约 3.9k 行；15 个 Playwright spec；Rust 单测按主题拆分。
 - 发布链路完整：`fmt:check` / `tsc` / `vitest` / `playwright` / `cargo fmt` / `clippy -D warnings` / `cargo test`，tag 后 draft release + 人工确认发布。
-- 文档是活规格：`AGENTS.md` 常驻红线，`docs/agents/` 五篇专题，`acceptance.md` 发版自查。
+- 文档是活规格：`AGENTS.md` 常驻红线，`docs/agents/` 六篇专题（state / background / board-ui / theme / processing / acceptance），`acceptance.md` 发版自查。
 - 没有遥测、没有网络请求、没有第三方 exe；配置写 `app_data_dir`。
 
 这意味着：**这次重构有测试和文档可以依托，不需要先补工程基建。** 也意味着每一次改音频路径都要同步改文档与假桥，否则 CI 绿而产品坏。
@@ -475,6 +476,8 @@ ring 是 `VecDeque<u8>`，渲染周期里只有 `apply_gain`；延迟是 `i32` �
 
 **2.4.0 的决议（2026-11 追记）：** 三个候选都没有按原样选定。真实走查把问题从"哪种骨架"改成了"这个窗口里第一眼该看到什么"，答案落在了第四种方向上（本地稿 `docs/mockups/aurora/`，不入库）：**侧栏 + 行星 home 面 + 分离的工作视图**——home 一眼回答"这个程序的声音去哪儿了"，路由仍是节点看板（⑥ 的形状原样保留，验收与几何一寸未动），诊断、现状、活动、设置各自成面。窗口从候选稿的 1440×900 画布收敛为 1280×820 默认、1100×700 最小； Halo 的"氛围"进了 `AuroraSky` 与令牌（见 [theme.md](agents/theme.md)），Console/Ledger 的调音词汇留给了 2.5.0 的处理页。M2 里"外壳原语（Section/DataList/Graph/Toolbar）"没有落地——路由视图保住了旧 `Inspector`/`DeviceRow`/`Panel`，原语随第一个真正的处理面（2.5.0）一起长。
 
+**发布后的实际形状（2026-11-20 追记）：** 上面那条决议又被走查改写了三轮（AuroraSky、行星 home 面与节点看板全部退役；过程记录在 [board-ui.md](agents/board-ui.md) 的 2026-11-15 与 2026-11-20 两轮）。最终外壳是：**标题栏导航三键 + 左栏程序列表（304px）+ 一块舞台**——每个程序一段色带（名字 + 发声灯 + 源增益）带输出行，送入是舞台尾部的 Program inputs 组；窗口收敛为 **1120×720 默认、880×600 最小**（`tauri.conf.json` 唯一来源，`layout.spec.ts` 直接读它）。§1.4 写的「五篇专题」现在是六篇（state / background / board-ui / theme / processing / acceptance）。本稿其余判断（G1、三个硬边界、阶段排序）不受影响。
+
 ---
 
 ## 8. 处理模型：四个作用域
@@ -513,7 +516,7 @@ ring 是 `VecDeque<u8>`，渲染周期里只有 `apply_gain`；延迟是 `i32` �
 - DSP 离线：冲激响应、直流/奈奎斯特增益、极端 Q 稳定性、粉噪扫频、旁路恒等、空链恒等、矩阵求和。
 - 引擎：现有 `duplication/tests/` 全部保留；新增"空链等价"与"链延迟进账本"两条；唤醒计数对照。
 - UI：处理页的 jsdom 冒烟（进入/返回、键盘、焦点归还、旁路）；E2E 用假桥跑一条 EQ 链；**假桥必须先复刻后端的拒绝与事件顺序**。
-- 发版：`fmt:check` / `tsc` / `vitest` / `playwright` / `cargo fmt` / `clippy --all-targets` / `cargo test`；截图按 980×720 重拍；README 限制表同步。
+- 发版：`fmt:check` / `tsc` / `vitest` / `playwright` / `cargo fmt` / `clippy --all-targets` / `cargo test`；截图按 `tauri.conf.json` 的默认窗口重拍（1120×720 @2x）；README 限制表同步。
 
 **不要做**
 
@@ -598,7 +601,7 @@ README、发布说明、设置页说明、错误卡文案，四处一起改；�
 | 送入共用一对载体            | `commands/taps.rs` 的 `feed_tap_for`；`commands/feeds.rs` 的 `set_feed_target`                                                    |
 | 进程回环门槛 20348、无运行时判断 | `audio/duplication.rs` 模块注释；`audio/duplication/activation.rs`；全仓无版本判断                                                          |
 | 六份全局配置              | `src-tauri/src/config/` 下的 `route_memory` / `feed_memory` / `delays` / `device_volumes` / `source_volumes` / `primary_volumes` |
-| 看板无第三列余量            | `src/lib/stage.ts` 的 `BOARD_W(640)`；`tauri.conf.json` 的 `minWidth: 900`（2.4.0 计划改 1000）                                                        |
+| 窗口尺寸的唯一来源      | `src-tauri/tauri.conf.json`（1120×720 默认 / 880×600 最小）；`e2e/layout.spec.ts` 直接读它，不写第二份数字                                                        |
 | 自由画布已删除             | `docs/agents/board-ui.md` 的版本表（①–⑨）                                                                                            |
 | 校准只有延迟              | `audio/calibration/`；`components/DelayCalibration.tsx`                                                                         |
 | 无 DSP 依赖            | `src-tauri/Cargo.toml`（无 DSP crate）；全仓无 biquad/FFT/LUFS                                                                        |
