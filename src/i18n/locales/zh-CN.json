@@ -80,8 +80,6 @@
     "pickProgram": "先在左侧选一个程序",
     "selectedMany": "已选中 {{n}} 个程序",
     "clearSelection": "清空选择",
-    "sourceGain": "源增益",
-    "sourceGainHint": "程序在进入任何路由之前的自身响度。主输出行上是它的 Windows 会话音量；副本行的份额用来平衡这一份副本与主输出。",
     "systemDefault": "系统默认设备",
     "makeMainAria": "把 {{device}} 设为 {{process}} 的主输出",
     "makeMainTitle": "让它成为系统直接播放的那台，其余设备成为它的副本",
