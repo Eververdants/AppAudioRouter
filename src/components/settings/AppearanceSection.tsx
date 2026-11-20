@@ -1,7 +1,9 @@
+import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { Row } from '@/components/settings/Row';
 import { Icon } from '@/components/ui/Icon';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { MAIN_THREAD_TRANSFORM, SPRING_TAP } from '@/lib/motion';
 
 /** Each theme, in its own colours. They are literals on purpose: a preview
  *  that borrowed the live tokens would show the *current* theme twice, and a
@@ -51,13 +53,19 @@ export function AppearanceSection({
             const palette = THEME_PREVIEW[value];
             const selected = theme === value;
             return (
-              <button
+              <motion.button
                 key={value}
                 type="button"
                 onClick={() => setTheme(value)}
                 aria-pressed={selected}
                 aria-label={value === 'dark' ? t('settings.themeDark') : t('settings.themeLight')}
-                className={`pressable cc rounded-card p-1 outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                // A miniature window is a big flat target; without a press it
+                // only answers on the way out (the theme crossfade), which reads
+                // as the click having been missed. 2% of the card is enough.
+                whileTap={{ scale: 0.98 }}
+                transition={SPRING_TAP}
+                transformTemplate={MAIN_THREAD_TRANSFORM}
+                className={`cc rounded-card p-1 outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-accent/60 ${
                   selected ? 'ring-2 ring-accent' : 'ring-1 ring-line hover:ring-line-strong'
                 }`}
               >
@@ -100,7 +108,7 @@ export function AppearanceSection({
                   <Icon name={value === 'dark' ? 'moon' : 'sun'} size={12} />
                   {value === 'dark' ? t('settings.themeDark') : t('settings.themeLight')}
                 </span>
-              </button>
+              </motion.button>
             );
           })}
         </div>

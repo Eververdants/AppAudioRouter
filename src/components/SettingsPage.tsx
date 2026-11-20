@@ -63,9 +63,6 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
   // back to the control that opened it, not to the top of the window.
   const [calibrationOpen, setCalibrationOpen] = useState(false);
   const calibrateButtonRef = useRef<HTMLButtonElement | null>(null);
-  // The page's own exit, kept as the fallback landing spot for a keyboard that
-  // has just been turned out of a dialog whose opener can no longer take it.
-  const backRef = useRef<HTMLButtonElement | null>(null);
   // The section that is already on the paper when the page opens lands in
   // place; only a *change* of section plays the arrival. A ref rather than
   // state: it is read on the section's own mount, so it has to be a value that
@@ -113,9 +110,11 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="flex h-full min-h-0">
-      {/* The rail: one section per row, the chosen one marked by a rule that
-          travels rather than by a pill that blinks on and off. */}
-      <Rail section={section} setSection={setSection} onBack={onBack} backRef={backRef} />
+      {/* The rail: one section per row, the chosen one marked by a quiet
+          fill. It is a place in the title bar, not a pushed page, so it
+          carries no back button: the way out is the place the reader came
+          from. */}
+      <Rail section={section} setSection={setSection} />
 
       {/* The chosen section, on the paper. One entrance-only arrival keyed by
           the section, so a change of section reads as a new page arriving — and
@@ -194,10 +193,11 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
             // the wizard was up, and its own gate is `devices.length < 2`):
             // `focus()` on a disabled control does nothing, and the caret would
             // be left at the document root, where the next Tab starts the whole
-            // window over again. The back button is always there and always able.
+            // window over again. The title bar's Settings key opened this page
+            // and is always there and always able.
             const opener = calibrateButtonRef.current;
             if (opener !== null && !opener.disabled) opener.focus();
-            else backRef.current?.focus();
+            else document.querySelector<HTMLElement>('header [data-view="settings"]')?.focus();
           }}
         />
       )}
