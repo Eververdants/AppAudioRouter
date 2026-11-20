@@ -39,6 +39,10 @@ export function ProgramBand({
   const gain = sourceVolumes[exe] ?? PRIMARY_VOLUME_MAX;
 
   return (
+    // The gain has no label of its own: the band is the program's own line,
+    // and a percentage on it reads as the program's level — the rows carry
+    // the same figures under the "volume" heading. The scrub's own name and
+    // hint say precisely what it is, on hover and to a screen reader.
     <div className="groove-b flex h-10 items-center gap-2 bg-bg-primary pl-4 pr-2">
       <ProcessIcon exeName={exe} name={name} size={16} />
       <span className="min-w-0 truncate text-sm font-medium text-text-primary">{name}</span>
@@ -50,25 +54,20 @@ export function ProgramBand({
         />
       )}
       {subject && (
-        <span className="ml-2 flex flex-none items-center gap-1.5">
-          <span className="text-xs text-text-muted" title={t('rack.sourceGainHint')}>
-            {t('rack.sourceGain')}
-          </span>
-          <ScrubReadout
-            value={gain}
-            min={0}
-            max={SOURCE_LEVEL_MAX}
-            step={5}
-            format={(v) => String(v)}
-            unit="%"
-            label={t('sourceLevel.valueLabel', { process: name })}
-            hint={t('sourceLevel.hint', { step: '5%' })}
-            neutral={gain === PRIMARY_VOLUME_MAX}
-            onCommit={(next) => {
-              void setSourceVolume(exe, next);
-            }}
-          />
-        </span>
+        <ScrubReadout
+          value={gain}
+          min={0}
+          max={SOURCE_LEVEL_MAX}
+          step={5}
+          format={(v) => String(v)}
+          unit="%"
+          label={t('sourceLevel.valueLabel', { process: name })}
+          hint={t('sourceLevel.hint', { step: '5%' })}
+          neutral={gain === PRIMARY_VOLUME_MAX}
+          onCommit={(next) => {
+            void setSourceVolume(exe, next);
+          }}
+        />
       )}
       {feedCount > 0 && (
         <span className="ml-auto flex-none text-xs text-text-muted">

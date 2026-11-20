@@ -1,33 +1,25 @@
 import { useTranslation } from 'react-i18next';
 import { OutputAddRow } from './OutputAddRow';
 import { ProgramBand } from './ProgramBand';
-import { ROUTE_GRID } from './grid';
+import { StageRow } from './grid';
+import type { PreviewProgram } from './model';
 import type { AudioDevice } from '@/lib/types';
 
-/** A selected programme that has no route yet, as the stage shows it. */
-export interface PreviewProgram {
-  /** The executable the gain and the lamp are keyed by. */
-  exe: string;
-  name: string;
-  /** The output it is playing through right now — heard from its own session,
-   *  or the system default when the session does not say. Null when neither
-   *  can name a device, and the row says "System default" instead. */
-  deviceName: string | null;
-}
+export type { PreviewProgram } from './model';
 
 /**
- * A programme the reader has selected but not routed.
+ * A program the reader has selected but not routed.
  *
- * A process always has an output — Windows plays it somewhere before this app
- * is involved — so the stage cannot show the selection as a set of empty
- * sockets waiting for a first plug. It shows the truth instead: one row naming
- * the device the sound is on now, with the role column saying who owns it
- * (System, as opposed to a route's Main or Copy). The chips beneath are then
- * what they say they are: other places it could go.
+ * A process always has an output — Windows plays it somewhere before this
+ * app is involved — so the stage cannot show the selection as a set of empty
+ * sockets waiting for a first plug. It shows the truth instead: one row
+ * naming the device the sound is on now, with the role column saying who
+ * owns it (System, as opposed to a route's Main or Copy). The chips beneath
+ * are then what they say they are: other places it could go.
  *
- * Nothing in the row is a control. It has no figures, no unplug and no promote
- * because none of them exist yet: the route that would own them is made by the
- * first chip.
+ * Nothing in the row is a control. It has no figures, no unplug and no
+ * promote because none of them exist yet: the route that would own them is
+ * made by the first chip.
  */
 export function ProgramPreview({
   preview,
@@ -42,7 +34,7 @@ export function ProgramPreview({
   return (
     <section data-program-preview={preview.exe} className="border-t border-line first:border-t-0">
       <ProgramBand exe={preview.exe} name={preview.name} subject />
-      <div className={`${ROUTE_GRID} h-12`}>
+      <StageRow className="h-12">
         <span
           className="flex min-w-0 items-center pl-4 text-xs text-text-muted"
           title={t('rack.roleSystemTitle')}
@@ -54,7 +46,7 @@ export function ProgramPreview({
         </span>
         <span className="col-span-2" />
         <span />
-      </div>
+      </StageRow>
       <OutputAddRow devices={addableDevices} />
     </section>
   );
