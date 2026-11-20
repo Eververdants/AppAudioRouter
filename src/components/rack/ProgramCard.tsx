@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { AddOutput } from './AddOutput';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { Icon } from '@/components/ui/Icon';
+import { OutputAddRow } from './OutputAddRow';
 import { ProgramBand } from './ProgramBand';
 import { ScrubReadout } from '@/components/ui/ScrubReadout';
 import { DELAY_MAX_MS, clampDelay, formatStep } from '@/lib/delay';
@@ -49,14 +49,14 @@ function OverrideMark() {
 export function ProgramCard({
   program,
   devices,
-  connectedIds,
+  addableDevices,
 }: {
   program: RoutedProgram;
-  /** The rack's plug targets, carrier's playback half already filtered out. */
+  /** The rack's devices, for the names of the rows. */
   devices: AudioDevice[];
-  /** Devices every selected programme already follows — the picker's
-   *  "already plugged" rows. */
-  connectedIds: Set<string>;
+  /** The outputs the selection is not on yet — the add row's chips. Empty for
+   *  a group that is not the one the plugs are aimed at. */
+  addableDevices: AudioDevice[];
 }) {
   const { t } = useTranslation();
   const devicesById = useMemo(
@@ -145,32 +145,12 @@ export function ProgramCard({
             className="relative border-t border-line transition-colors first:border-t-0 hover:bg-surface-hover"
           >
             <div className={`${ROUTE_GRID} h-12`}>
-              {/* The role socket: lit for the output Windows plays directly,
-                  open for a copy — and a copy's socket is the make-main
-                  button, the ⇄ saying so before its title is read. At rest it
-                  wears the copy's own identity colour (the steel blue every
-                  copy signal carries); hover and focus still turn the accent —
-                  interaction semantics belong to the accent alone. */}
-              <span className="flex justify-center">
-                {isMain ? (
-                  <span className="jack jack-lit" title={t('rack.roleMainTitle')}>
-                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    data-make-main={deviceId}
-                    onClick={() => void makeMain(program.pid, deviceId)}
-                    title={t('rack.makeMainTitle')}
-                    aria-label={t('rack.makeMainAria', {
-                      process: program.name,
-                      device: deviceName,
-                    })}
-                    className="hit jack pressable border-line-strong text-text-secondary outline-none hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
-                  >
-                    <Icon name="swap" size={12} strokeWidth={1.6} />
-                  </button>
-                )}
+              {/* The role, in a word. The first column of a table is read
+                  before the rest of the row; a lit dot and a swap arrow had to
+                  be learned first, and "why is this row's square different"
+                  was the question the stage kept inviting. */}
+              <span className="flex min-w-0 items-center pl-4 text-xs text-text-muted">
+                <span className="truncate">{isMain ? t('rack.roleMain') : t('rack.roleCopy')}</span>
               </span>
               <span className="flex min-w-0 items-center gap-2 pl-3">
                 <span className="min-w-0 truncate text-sm text-text-primary">{deviceName}</span>
@@ -179,9 +159,6 @@ export function ProgramCard({
                     deep — the exe rides along invisibly so the row names both
                     ends of the pair it acts on. */}
                 <span className="sr-only">{program.exe}</span>
-                {/* The seat is the first row and the lit socket; the word is
-                    read, not printed. */}
-                {routeLength > 1 && isMain && <span className="sr-only">{t('rack.mainRole')}</span>}
               </span>
 
               {isMain ? (
@@ -291,12 +268,28 @@ export function ProgramCard({
                 )
               )}
 
-              {/* The way out, on the row. The programme's only device: pulling
-                  it takes the whole route down, so it wears the ✕ a stop wears
-                  and asks first — everywhere else one click unplugs, undo on
-                  the toast. */}
-              {routeLength > 1 ? (
-                <span className="flex items-center justify-end pr-2">
+              {/* The row's actions, at the trailing edge where a table keeps
+                  them: promote a copy to the seat (⇄, only when there is more
+                  than one output), then take the output off. A programme's
+                  only output wears the ✕ a stop wears and asks first —
+                  everywhere else one click unplugs, undo on the toast. */}
+              <span className="flex items-center justify-end gap-1 pr-2">
+                {routeLength > 1 && !isMain && (
+                  <button
+                    type="button"
+                    data-make-main={deviceId}
+                    onClick={() => void makeMain(program.pid, deviceId)}
+                    title={t('rack.makeMainTitle')}
+                    aria-label={t('rack.makeMainAria', {
+                      process: program.name,
+                      device: deviceName,
+                    })}
+                    className="pressable grid h-6 w-6 place-items-center rounded-ctl text-text-muted outline-none hover:bg-surface-hover hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+                  >
+                    <Icon name="swap" size={12} strokeWidth={1.6} />
+                  </button>
+                )}
+                {routeLength > 1 ? (
                   <button
                     type="button"
                     data-unplug={deviceId}
@@ -310,22 +303,22 @@ export function ProgramCard({
                   >
                     <Icon name="close" size={11} />
                   </button>
-                </span>
-              ) : (
-                <span className="flex items-center justify-center" data-unplug={deviceId}>
-                  {/* The glyph has to be passed, not assumed: an icon variant
-                      without one renders a hollow circle — the route's only
-                      way out, invisible. The rail's stop button wears the
-                      same ✕. */}
-                  <ConfirmButton
-                    variant="icon"
-                    label={t('rail.stopRoute')}
-                    confirmLabel={t('rail.stopRouteConfirm')}
-                    onConfirm={() => void unplugDevice(program.pid, deviceId)}
-                    icon={<Icon name="close" size={10} strokeWidth={2} />}
-                  />
-                </span>
-              )}
+                ) : (
+                  <span className="flex items-center justify-center" data-unplug={deviceId}>
+                    {/* The glyph has to be passed, not assumed: an icon variant
+                        without one renders a hollow circle — the route's only
+                        way out, invisible. The rail's stop button wears the
+                        same ✕. */}
+                    <ConfirmButton
+                      variant="icon"
+                      label={t('rail.stopRoute')}
+                      confirmLabel={t('rail.stopRouteConfirm')}
+                      onConfirm={() => void unplugDevice(program.pid, deviceId)}
+                      icon={<Icon name="close" size={10} strokeWidth={2} />}
+                    />
+                  </span>
+                )}
+              </span>
             </div>
             {landed.has(deviceId) && (
               // The one-shot arrival report: a breath of the accent colour,
@@ -352,13 +345,9 @@ export function ProgramCard({
         );
       })}
 
-      {program.isSubject && devices.length > routeLength && (
-        // The selected programme's way to one more device — the only place a
-        // card carries a plug, and it works on the selection like every
-        // socket does. A card that already holds every target has no row:
-        // an invitation to do nothing is not an invitation.
-        <AddOutput devices={devices} connectedIds={connectedIds} />
-      )}
+      {/* The selected programme's way to one more output, inside its own
+          group — the verb belongs to the rows it extends. */}
+      {program.isSubject && <OutputAddRow devices={addableDevices} />}
     </section>
   );
 }

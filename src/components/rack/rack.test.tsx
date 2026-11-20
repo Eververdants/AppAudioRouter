@@ -126,7 +126,7 @@ describe('ProgramCard', () => {
       <ProgramCard
         program={programOf({ gone: true, exe: 'PID 1001', name: 'PID 1001' })}
         devices={[SPEAKERS]}
-        connectedIds={new Set()}
+        addableDevices={[]}
       />,
     );
     expect(cell('primary').hasAttribute('inert')).toBe(true);
@@ -140,7 +140,7 @@ describe('ProgramCard', () => {
 
   it('a live programme writes the primary volume under its exe', async () => {
     reset({ devices: [SPEAKERS], sessions: [MUSIC], routedPids: { 1001: ['speakers'] } });
-    mount(<ProgramCard program={programOf({})} devices={[SPEAKERS]} connectedIds={new Set()} />);
+    mount(<ProgramCard program={programOf({})} devices={[SPEAKERS]} addableDevices={[]} />);
     expect(cell('primary').hasAttribute('inert')).toBe(false);
 
     await commitFigure('primary', '60');
@@ -163,7 +163,7 @@ describe('ProgramCard', () => {
           deviceIds: ['speakers', 'tv'],
         })}
         devices={[SPEAKERS, TV]}
-        connectedIds={new Set()}
+        addableDevices={[]}
       />,
     );
     for (const row of ['delay', 'share']) {
@@ -185,7 +185,7 @@ describe('ProgramCard', () => {
       <ProgramCard
         program={programOf({ deviceIds: [] })}
         devices={[SPEAKERS, TV]}
-        connectedIds={new Set()}
+        addableDevices={[]}
       />,
     );
     expect(container?.querySelectorAll('[data-pair]')).toHaveLength(0);
@@ -197,7 +197,7 @@ describe('ProgramCard', () => {
         <ProgramCard
           program={programOf({ deviceIds: ['speakers', 'tv'] })}
           devices={[SPEAKERS, TV]}
-          connectedIds={new Set()}
+          addableDevices={[]}
         />,
       );
     });
@@ -268,13 +268,13 @@ describe('DeviceRack', () => {
 });
 
 describe('PlugJack', () => {
-  it('a tray socket with nothing selected stays disabled, and the reason is its name', () => {
+  it('with nothing selected there is no chip to press', () => {
     reset({ devices: [SPEAKERS], sessions: [MUSIC], selectedPids: [] });
     mount(<DeviceRack />);
-    const jack = container?.querySelector<HTMLButtonElement>('[data-plug="speakers"]');
-    expect(jack?.hasAttribute('disabled')).toBe(true);
-    expect(jack?.getAttribute('aria-label')).toBe(i18next.t('rack.plugIdle'));
-    expect(jack?.querySelector('svg')).not.toBeNull();
+    // The chips live in a selected programme's group; with no hand on one
+    // there is nothing for a plug to act on, so none is offered.
+    expect(container?.querySelector('[data-plug]')).toBeNull();
+    expect(container?.textContent).toContain(i18next.t('rack.pickProgram'));
   });
 
   it('a tray socket under a selection still offers the plug', () => {
@@ -289,10 +289,10 @@ describe('PlugJack', () => {
   });
 });
 
-describe('AddOutput', () => {
-  /** The picker is a selected programme's card tail; these hand the card the
+describe('OutputAddRow', () => {
+  /** The add row is a selected programme's card tail; these hand the card the
    *  shape DeviceRack would hand it. */
-  function mountCard(overrides: { deviceIds?: string[]; connectedIds?: string[] }): void {
+  function mountCard(overrides: { deviceIds?: string[]; addable?: string[] }): void {
     reset({
       devices: [SPEAKERS, TV],
       sessions: [MUSIC],
@@ -310,44 +310,27 @@ describe('AddOutput', () => {
           isSubject: true,
         }}
         devices={[SPEAKERS, TV]}
-        connectedIds={new Set(overrides.connectedIds ?? ['speakers'])}
+        addableDevices={(overrides.addable ?? ['tv'])
+          .map((id) => [SPEAKERS, TV].find((device) => device.id === id))
+          .filter((device) => device !== undefined)}
       />,
     );
   }
 
-  it('a card that already holds every target carries no invitation', () => {
-    mountCard({ deviceIds: ['speakers', 'tv'], connectedIds: ['speakers', 'tv'] });
+  it('a group with nothing left to add carries no invitation', () => {
+    mountCard({ deviceIds: ['speakers', 'tv'], addable: [] });
     expect(container?.querySelector('[data-add-output]')).toBeNull();
   });
 
-  it('the picker arms the plug on a device the route does not hold yet', async () => {
-    mountCard({ deviceIds: ['speakers'], connectedIds: ['speakers'] });
-    await press(container?.querySelector('[data-add-output]'));
-
-    const rows = [...(container?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
-    const tvRow = rows.find((row) => row.textContent?.includes('TV'));
-    expect(tvRow).toBeDefined();
-    expect(tvRow?.hasAttribute('disabled')).toBe(false);
-
-    await press(tvRow);
+  it('a chip in the add row plugs the route on that output', async () => {
+    mountCard({ deviceIds: ['speakers'], addable: ['tv'] });
+    const chip = container?.querySelector<HTMLElement>('[data-device-card="tv"] [data-plug]');
+    expect(chip).not.toBeNull();
+    await press(chip);
 
     expect(backend.calls).toContainEqual({
       cmd: 'apply_route',
       args: expect.objectContaining({ pid: 1001, deviceIds: ['speakers', 'tv'] }),
     });
-  });
-
-  it('the picker refuses a device every selected programme already follows', async () => {
-    mountCard({ deviceIds: ['speakers'], connectedIds: ['speakers', 'tv'] });
-    await press(container?.querySelector('[data-add-output]'));
-
-    const rows = [...(container?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
-    const tvRow = rows.find((row) => row.textContent?.includes('TV'));
-    expect(tvRow?.hasAttribute('disabled')).toBe(true);
-    expect(tvRow?.textContent).toContain(i18next.t('rack.plugConnected'));
-
-    await press(tvRow);
-
-    expect(backend.calls.filter((c) => c.cmd === 'apply_route')).toEqual([]);
   });
 });

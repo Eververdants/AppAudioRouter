@@ -32,11 +32,11 @@ Windows itself lets a program play to one output at a time. App Audio Router lif
 
 ## Screenshots
 
-![App Audio Router's rack: one routed program's group holding its main output and a copy with its delay and share, a second program's group beneath it, the program-inputs list and the output chips on the right, and the app list on the left](docs/images/app-audio-router-light.png)
+![App Audio Router's rack: one routed program's group with its main output and a copy carrying delay and share, its add-an-output chips, a second program's group beneath it, the program-inputs list on the right, and the app list on the left](docs/images/app-audio-router-light.png)
 
 ![The same rack in the dark theme](docs/images/app-audio-router-dark.png)
 
-The rack is the whole app: the programs making sound in the list on the left, and one group per program of interest on the right — the device Windows plays itself leads, the copies follow with their delay and share. A selected program that has no route yet still stands there, on the output Windows is already playing it through; the selected group carries its own source gain, and the chips at the foot are the other outputs it can reach.
+The rack is the whole app: the programs making sound in the list on the left, and one group per program of interest on the right — a role column (main, copy, or the system's own), the output, its delay and volume. A selected program that has no route yet still stands there, on the output Windows is already playing it through, and the chips under its rows are the other outputs that can join the route. The selected group carries its own source gain.
 
 ## Features
 

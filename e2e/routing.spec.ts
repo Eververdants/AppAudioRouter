@@ -8,7 +8,6 @@ import {
   openApp,
   pairRow,
   plug,
-  programCard,
   rack,
   selectionStrip,
   selectionToggle,
@@ -32,10 +31,11 @@ test('an empty selection leaves the rack ready but idle', async ({ page }) => {
   await openApp(page);
 
   await expect(rack(page)).toBeVisible();
-  // The rack says what is missing, and every plug socket says so too: a press
-  // with nothing selected has nothing to land on.
+  // The rack says what is missing. Chips live inside a selected programme's
+  // group, so with no hand on one there is nothing for a plug to land on and
+  // none is drawn.
   await expect(rack(page)).toContainText('Pick a programme');
-  await expect(deviceCard(page, 'TV').locator('[data-plug]')).toBeDisabled();
+  await expect(page.locator('main [data-plug]')).toHaveCount(0);
   expect(await callsFor(page, 'apply_route')).toHaveLength(0);
 });
 
@@ -111,23 +111,17 @@ test('the checkbox selects several programmes, and one plug lands on all of them
   await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
 });
 
-test('a plug that changes nothing asks for nothing', async ({ page }) => {
+test('an output the route already has is not offered again', async ({ page }) => {
   await openApp(page);
   await landRoute(page, 'music.exe', ['TV']);
 
-  // The programme is already plugged into the TV: the device has left the
-  // tray (it lives on the programme's card now), and the card's own way to
-  // reach it says so — the picker row reads "already plugged", disabled, so
-  // the honest answer to "plug it again" is a row that refuses, not a second
-  // device on the route.
+  // The programme is on the TV now: that row is in its group, and the add row
+  // under it holds only the outputs the route is not on. An invitation to do
+  // nothing is not an invitation.
   await appRow(page, 'music.exe').click();
-  const before = await callsFor(page, 'apply_route');
   await expect(deviceCard(page, 'TV')).toHaveCount(0);
-  await programCard(page, 'music.exe').locator('[data-add-output]').click();
-  const row = page.getByRole('menuitem', { name: /TV/ });
-  await expect(row).toBeDisabled();
-  await page.keyboard.press('Escape');
-  expect(await callsFor(page, 'apply_route')).toHaveLength(before.length);
+  await expect(deviceCard(page, 'Speakers')).toBeVisible();
+  expect(await callsFor(page, 'apply_route')).toHaveLength(1);
 });
 
 test('unplug takes one device off; the last one stops the whole route', async ({ page }) => {
@@ -181,7 +175,7 @@ test('an unrouted programme names the output it is on, and is not offered it', a
 
   const preview = page.locator('main [data-program-preview="music.exe"]');
   await expect(preview).toContainText('Speakers');
-  await expect(preview).toContainText('Played by Windows');
+  await expect(preview).toContainText('System');
   await expect(page.locator('main [data-device-card="speakers"]')).toHaveCount(0);
 
   // The other output is still reachable, and the click lands as always.

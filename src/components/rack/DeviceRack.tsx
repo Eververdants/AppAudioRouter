@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
 import { FeedTargets } from './FeedTargets';
-import { PlugJack } from './PlugJack';
 import { ProgramCard, type RoutedProgram } from './ProgramCard';
 import { ProgramPreview, type PreviewProgram } from './ProgramPreview';
 import { ROUTE_GRID } from './grid';
@@ -119,17 +118,12 @@ export function DeviceRack() {
     groups.push({ kind: 'route', key: `route-${program.pid}`, program });
   }
 
-  const routedDeviceIds = new Set(Object.values(routedPids).flat());
-
   /**
-   * Where each selected programme already is: the devices of its route when it
-   * has one, and otherwise the endpoint its own sessions name — or the system
-   * default, which is where Windows is playing it.
-   *
-   * The shelf is what the selection could still reach, so a device *every*
-   * selected programme is already on gets no chip. A programme without a route
-   * is not an empty socket: showing its own output as something to plug into
-   * would either land nothing or move it onto the place it already plays.
+   * The chips the add row offers: outputs every selected programme is *not*
+   * already on. A route counts its devices; a programme without one counts the
+   * endpoint its own sessions name, or the system default. A device the whole
+   * selection is already using has no chip — its row is right above, in the
+   * same group — so nothing the row offers can land nothing.
    */
   const selectionPlaces = selectedPids.map((pid) => {
     const holder = programEntryOf(sessions, routedPids, pid);
@@ -138,49 +132,14 @@ export function DeviceRack() {
     if (heard.length > 0) return heard;
     return defaultDeviceId === null ? [] : [defaultDeviceId];
   });
-  const idleDevices: AudioDevice[] =
+  const addableDevices: AudioDevice[] =
     selectedPids.length === 0
-      ? rackDevices.filter((d) => !routedDeviceIds.has(d.id))
+      ? []
       : rackDevices.filter((d) => !selectionPlaces.every((ids) => ids.includes(d.id)));
 
-  // Devices every selected programme already follows: the picker's honest
-  // "already plugged" rows — a press there would land nothing.
-  const subjectPrograms = programs.filter((p) => p.isSubject);
-  const connectedIds = new Set(
-    rackDevices
-      .filter(
-        (d) =>
-          subjectPrograms.length > 0 && subjectPrograms.every((p) => p.deviceIds.includes(d.id)),
-      )
-      .map((d) => d.id),
-  );
-
-  // The plug shelf: the invitation, folded to one control per reachable
-  // device — the socket and the name are the whole of it. Its title follows
-  // the hand, like its contents.
-  const shelf =
-    idleDevices.length > 0 ? (
-      <div className="pb-1 pt-6">
-        <div className="pb-2 text-xs font-medium text-text-muted">
-          {selectedPids.length === 0 ? t('rack.outputs') : t('rack.outputsSelected')}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {idleDevices.map((device) => (
-            <section
-              key={device.id}
-              data-device-card={device.id}
-              // The chip itself is not a control — the socket is — so it takes
-              // no hover of its own: a bordered block that lights up and does
-              // nothing when pressed is a dead affordance.
-              className="cc plate flex h-8 items-center gap-2 rounded-ctl pl-3 pr-1"
-            >
-              <span className="text-xs text-text-secondary">{device.name}</span>
-              <PlugJack deviceId={device.id} />
-            </section>
-          ))}
-        </div>
-      </div>
-    ) : null;
+  // The add row belongs to the group the plugs are aimed at — the first one,
+  // which is the selection's own. Every other group is a reading.
+  const subjectKey = selectedPids.length > 0 ? groups[0]?.key : undefined;
 
   return (
     <div data-rack className="relative flex min-h-0 flex-1 flex-col">
@@ -227,7 +186,7 @@ export function DeviceRack() {
             <div
               className={`${ROUTE_GRID} groove-b sticky top-0 z-10 h-8 bg-bg-primary text-xs font-medium text-text-muted`}
             >
-              <span />
+              <span className="pl-4">{t('rack.colRole')}</span>
               <span className="pl-3">{t('rack.colProgram')}</span>
               <span className="pr-1 text-right" title={t('rack.colDelayHint')}>
                 {t('rack.colDelay')}
@@ -259,10 +218,14 @@ export function DeviceRack() {
                     key={group.key}
                     program={group.program}
                     devices={rackDevices}
-                    connectedIds={connectedIds}
+                    addableDevices={group.key === subjectKey ? addableDevices : []}
                   />
                 ) : (
-                  <ProgramPreview key={group.key} preview={group.preview} />
+                  <ProgramPreview
+                    key={group.key}
+                    preview={group.preview}
+                    addableDevices={group.key === subjectKey ? addableDevices : []}
+                  />
                 ),
               )}
             </section>
@@ -275,9 +238,8 @@ export function DeviceRack() {
             <p className="pt-4 text-xs text-text-muted">{t('rack.pickProgram')}</p>
           )}
 
-          {/* The outputs come before the inputs: the shelf is what the stage's
-              verbs land on, and feeding is the other end of the wire. */}
-          {shelf}
+          {/* Feeding is the other end of the wire; the stage above is where
+              everything about an output lives. */}
           <FeedTargets />
         </div>
       </div>
