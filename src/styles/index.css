@@ -173,6 +173,35 @@ body {
     color 0.3s ease;
 }
 
+/* ── Theme crossfade ──────────────────────────────────────────────────────
+   Flipping the theme changes every surface in the same frame, and colours
+   that snap while the body alone eases read as a flash. The class is put on
+   <html> for a few frames around the flip (useTheme owns it), and every
+   element crosses over on one curve — colour only: geometry and text stay
+   where they are, so nothing reflows mid-transition. */
+.theme-fade,
+.theme-fade *,
+.theme-fade *::before,
+.theme-fade *::after {
+  transition:
+    background-color 260ms ease,
+    border-color 260ms ease,
+    color 260ms ease,
+    fill 260ms ease,
+    stroke 260ms ease,
+    outline-color 260ms ease,
+    box-shadow 260ms ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-fade,
+  .theme-fade *,
+  .theme-fade *::before,
+  .theme-fade *::after {
+    transition: none !important;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
