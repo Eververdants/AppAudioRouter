@@ -40,9 +40,9 @@
 - 设备/进程列表由后端事件 `audio-changed`（`{ devices: bool, sessions: bool }`）驱动，仍然**没有轮询**——注册的是 COM 回调，不是定时器。
 - ⚠️ **COM 指针只能活在通知线程里**。windows-rs 0.58 的接口既不是 `Send` 也不是 `Sync`：本模块用「一个 MTA 线程独占所有指针，回调只往 `mpsc` 丢一条消息」来避免 `unsafe impl Send`。想把 `IMMDeviceEnumerator`/`IAudioSessionNotification` 塞进 `app.manage()` 之前先想起这条。
 - 三种回调缺一不可：`IMMNotificationClient`（端点增删/默认切换/属性变化）、`IAudioSessionNotification`（**只报新建**）、`IAudioSessionEvents::OnStateChanged`（会话消亡**与声活动**）。少了最后一种，进程列表会永远留着早就停止播放的程序。`Inactive`（暂停但会话还在）**不能**当成退出处理，否则暂停一下就从列表消失。
-  - `OnStateChanged` 的 Active/Inactive 转换走**独立事件** `session-activity`（pid, active），不并入 `audio-changed`、**不触发重新枚举**：会话安静不是列表变化，而看板上的流动要「这一刻」的消息，不是下一次枚举的消息。批处理时逐条转发（一个程序快速开关流时，旧状态不得覆盖新状态）；只含状态消息的批次跳过 `sync()`。
+  - `OnStateChanged` 的 Active/Inactive 转换走**独立事件** `session-activity`（pid, active），不并入 `audio-changed`、**不触发重新枚举**：会话安静不是列表变化，而发声灯与环的脉冲要「这一刻」的消息，不是下一次枚举的消息。批处理时逐条转发（一个程序快速开关流时，旧状态不得覆盖新状态）；只含状态消息的批次跳过 `sync()`。
   - 回调对象里必须**在注册时**存下 pid（`SessionEvents.pid`，读不出来存 0 并丢弃该 pid 的状态事件）——状态回调本身不带身份。`Expired` 的语义与路径不变。
-  - 前端 `soundingPids` 是**纯显示状态**（线上流动、脉冲环、标题栏计数），路由逻辑一个字都不读它；每次 `refreshSessions` 按会话列表的 `playing` 标志**重建**（列表是权威），事件在两次刷新之间补瞬时的转换。`AudioSession.playing`（枚举时是否有任一会话 Active，按 pid 跨设备取 OR）是它的种子。
+  - 前端 `soundingPids` 是**纯显示状态**，路由逻辑一个字都不读它；每次 `refreshSessions` 按会话列表的 `playing` 标志**重建**（列表是权威），事件在两次刷新之间补瞬时的转换。UI 读的是按 exe 折叠的 `soundingExes`（出声的常常是兄弟进程，一个程序只有一个发声事实）：左栏的 `Ring`、舞台色带的发声灯都是它。`AudioSession.playing`（枚举时是否有任一会话 Active，按 pid 跨设备取 OR）是它的种子。
 - 线程启动时必须先 `sync()` 一次：两种回调都只报「变化」，不给已存在的设备/会话预先挂钩子，启动前就在放音的程序永远不会被通知到。
 - ⚠️ **一轮 `sync()` 走不完时，"这轮没点到名"不等于"设备没了"**（`notifications/absence.rs` 的 `AbsenceLedger`）：被跳过的端点和被拔掉的端点在"没出现在这一轮的列表里"这件事上长得一模一样，照后者处理就会注销掉还在出声的会话管理器与它全部会话 watcher——而重新挂回去的只有**走得完的那一轮**，一台永久读不到的设备于是把注册、watcher 和存活账本（`sounding`）里的槽位一起留到进程结束。规则：**缺席要问音频服务本人**（`endpoint_probe` 按精确 id 查；只有 `AUDCLNT_E_DEVICE_INVALIDATED` 算"没了"，RPC 断开 / AudioSrv 忙这类"问不通"**不算**证据），问不通的才按**有界**推迟（`MAX_DEFERRED_ABSENCE_PASSES` = 5 轮，**或** `DEFERRED_ABSENCE_GRACE_MS` = 60 s，谁先到；重新被点名即清零）。读不到会话列表的端点也照这一套：逐个 `GetState` 问它自己（`session_self_reports_gone`），读不出来两边都不算证据、留着的正是它该留的。
 - 一次热插拔会连着发好几个回调（added → default → state → property）。合并在两处做：**后端** drain `rx.try_recv()` 成一批，**前端** 用 `AUDIO_SYNC_DEBOUNCE_MS = 400` 合并 flags（用 `||` 累积，别覆盖，否则会丢掉前一次的一半）。
@@ -108,7 +108,7 @@
 
 ## 启动提示（`install.rs`；2.3.0 起并入全屏向导）
 
-**第一次跑 2.3.x 的机器一律进全屏向导**（`StartupWizard`）：全新安装是四步导览（欢迎 → 看板怎么读 → 送入载体 → 后台习惯；载体一步复用 `lib/carrierDetect.ts` 的探测，完成/跳过/`Escape` 都走同一条 ack）；从任何旧版本升上来，向导开头**多一屏「是否继承以前版本的设置」**——「重新开始」走 store 的 `startClean`（停掉刚恢复的路由与送入，再清空记住的路由/送入、延迟补偿、设备份额、程序电平，见 `commands/memory.rs` 的 `forget_previous_settings`），「继承」什么都不动。**没有升级弹窗**：旧的 `StartupNoticeDialog` 已删，它的内容并入向导的一屏。
+**第一次跑 2.3.x 的机器一律进全屏向导**（`StartupWizard`）：全新安装是四步导览（欢迎 → 舞台怎么读 → 送入载体 → 后台习惯；载体一步复用 `lib/carrierDetect.ts` 的探测，完成/跳过/`Escape` 都走同一条 ack）；从任何旧版本升上来，向导开头**多一屏「是否继承以前版本的设置」**——「重新开始」走 store 的 `startClean`（停掉刚恢复的路由与送入，再清空记住的路由/送入、延迟补偿、设备份额、程序电平，见 `commands/memory.rs` 的 `forget_previous_settings`），「继承」什么都不动。**没有升级弹窗**：旧的 `StartupNoticeDialog` 已删，它的内容并入向导的一屏。
 
 2.1.0 是唯一会把固定端点留在 Windows 里的版本（它就是引入这条 per-app 记录的版本，更早的版本压根没有它可留；见上一节与 `install.rs` 的 `LEFTOVER_VERSION`），所以「重置每应用音频输出」那一屏只对它、以及版本不可考的机器出现（`StartupNotice.leftover_endpoints`）；2.1.1 起四条归还路径闭环，从那以后升上来的机器无事可清、那一屏不出现。而应用分不出「2.1.0 留下的」和「用户在音量合成器里手设的」——所以既不静默清理，也不装作没事，而是问一次。
 

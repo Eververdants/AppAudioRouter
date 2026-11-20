@@ -1,8 +1,8 @@
 # Processing — the words, before the widgets
 
 > 2.4.0 · the terminology half of the roadmap's B6. Every component that lands
-> from 2.5.0 on (equalizer, crossover, the processing surface, the声道矩阵)
-> names its parts from this page. When a word is missing, add it here first and
+> from 2.5.0 on (equalizer, crossover, the processing surface, the channel
+> matrix) names its parts from this page. When a word is missing, add it here first and
 > then write the component — not the other way around.
 
 ## The four scopes
@@ -12,8 +12,8 @@ it affects, and which surface edits it. Nothing is in two scopes at once.
 
 | Scope | Keyed by | Affects | Runs on | Edited from |
 |---|---|---|---|---|
-| **Source** (source-level) | `exe` | Every mirror and every feed of that program — never the primary output | The capture thread, once per program | Processing (from the hub / Home) |
-| **Branch** (branch-level) | `(route, device)` | That one destination | The mirror's render thread | Routing → that destination |
+| **Source** (source-level) | `exe` | Every mirror and every feed of that program — never the primary output | The capture thread, once per program | The stage band of the programme the plugs aim at (today: the source gain; the processing surface lands in 2.5.0) |
+| **Branch** (branch-level) | `(route, device)` | That one destination | The mirror's render thread | The stage's copy row (delay / share today) |
 | **Device** (device-level) | `device id` | Every route that targets the device | Same as branch, deduplicated per device | Settings → Devices (planned) |
 | **Channel** (channel-level) | `(route, channel)` | One channel of one destination | Same as branch | Channel matrix (2.9.0) |
 
