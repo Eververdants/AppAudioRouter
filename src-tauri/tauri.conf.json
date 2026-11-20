@@ -13,8 +13,8 @@
     "windows": [
       {
         "title": "App Audio Router",
-        "width": 1280,
-        "height": 820,
+        "width": 1120,
+        "height": 720,
         "minWidth": 880,
         "minHeight": 600,
         "resizable": true,

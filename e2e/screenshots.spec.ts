@@ -20,7 +20,7 @@ const ENABLED = process.env.CAPTURE_SCREENSHOTS === '1';
 
 /** The default window size (`tauri.conf.json`), at 2× for a screen that is
  *  not a retina one. */
-test.use({ viewport: { width: 1280, height: 820 }, deviceScaleFactor: 2 });
+test.use({ viewport: { width: 1120, height: 720 }, deviceScaleFactor: 2 });
 
 test.skip(
   !ENABLED,
