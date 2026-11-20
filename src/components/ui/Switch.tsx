@@ -10,7 +10,8 @@ interface SwitchProps {
 }
 
 /**
- * Animated toggle switch.
+ * Animated toggle switch, capsule-shaped: a full-rounded track with a round
+ * thumb riding inside it.
  *
  * The thumb is laid out by flex `justify-start/end` on the track and animated
  * there with a layout spring, so the slide stays smooth even if the track
@@ -28,7 +29,7 @@ export function Switch({ checked, onChange, label, disabled = false }: SwitchPro
       whileTap={disabled ? undefined : { scale: 0.94 }}
       transformTemplate={MAIN_THREAD_TRANSFORM}
       transition={SPRING_TAP}
-      className={`relative flex h-5 w-9 flex-none items-center rounded-ctl p-1 outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/60 ${
+      className={`relative flex h-6 w-11 flex-none items-center rounded-full p-0.5 outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/60 ${
         checked ? 'justify-end bg-accent' : 'well justify-start'
       } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
     >
@@ -36,7 +37,9 @@ export function Switch({ checked, onChange, label, disabled = false }: SwitchPro
         aria-hidden="true"
         layout
         transition={SPRING_TAP}
-        className="h-3 w-3 rounded-full border border-line-strong bg-surface-raised"
+        className={`h-5 w-5 rounded-full bg-surface-raised ${
+          checked ? 'border border-transparent' : 'border border-line-strong'
+        }`}
       />
     </motion.button>
   );
