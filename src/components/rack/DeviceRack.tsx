@@ -147,7 +147,7 @@ export function DeviceRack() {
               something broken — the guide card stands in instead. */}
           {programs.length > 0 && (
             <div
-              className={`${ROUTE_GRID} groove-b bg-primary sticky top-0 z-10 h-8 text-xs font-medium text-text-muted`}
+              className={`${ROUTE_GRID} groove-b sticky top-0 z-10 h-8 bg-bg-primary text-xs font-medium text-text-muted`}
             >
               <span />
               <span className="pl-3">{t('rack.colProgram')}</span>
@@ -169,7 +169,12 @@ export function DeviceRack() {
           )}
 
           {programs.length > 0 && (
-            <div className="flex flex-col gap-3">
+            // One surface for the whole stage, not a card per programme: the
+            // groups are the same table read down, and a gap plus a double
+            // border between them was four rounded corners saying "another
+            // thing" when the reader is still reading one column of figures.
+            // The band each group opens with is its separator.
+            <section className="cc plate overflow-hidden rounded-card">
               {programs.map((program) => (
                 <ProgramCard
                   key={program.pid}
@@ -178,7 +183,7 @@ export function DeviceRack() {
                   connectedIds={connectedIds}
                 />
               ))}
-            </div>
+            </section>
           )}
 
           {/* With nothing routed there is no work to show, but a sentence

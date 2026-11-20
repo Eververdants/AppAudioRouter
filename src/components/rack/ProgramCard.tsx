@@ -113,13 +113,17 @@ export function ProgramCard({
   }, [program.deviceIds]);
 
   return (
-    <section data-program-card={program.exe} className="cc plate overflow-hidden rounded-card">
+    // One programme's group inside the stage's single surface. The group opens
+    // with a band (its name, its gain, its lamp) and the band is also the
+    // separator from the group above: a rule plus a change of ground, with no
+    // second card to say the same thing.
+    <section data-program-card={program.exe} className="border-t border-line first:border-t-0">
       {/* The programme's own line: who this card is the story of. A gone
           holder keeps its card — the route is live, the pid is the only name
           left, and the figures below become readings. A card is never without
           it: the list it stands in may hold one programme or several, and a
           block of rows with no name is a block nobody can address. */}
-      <div className="groove-b flex h-10 items-center gap-2 pl-4 pr-2">
+      <div className="groove-b flex h-10 items-center gap-2 bg-bg-primary pl-4 pr-2">
         <ProcessIcon exeName={program.exe} name={program.name} size={16} />
         <span className="min-w-0 truncate text-sm font-medium text-text-primary">
           {program.name}
