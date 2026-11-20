@@ -83,6 +83,8 @@
     "sourceGain": "Source gain",
     "sourceGainHint": "The programme's own loudness before any routing. The main output's row is its Windows session volume; a copy's share balances that copy against the main one.",
     "roleMainTitle": "Windows plays this device directly",
+    "systemDefault": "System default",
+    "playedByWindows": "Played by Windows",
     "makeMainAria": "Make {{device}} the main output of {{process}}",
     "makeMainTitle": "Let the system play this device directly; the others become its copies",
     "unplugTitle": "Take {{process}} off {{device}}; it lands at once, and the toast offers the way back",

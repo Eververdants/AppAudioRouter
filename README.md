@@ -36,7 +36,7 @@ Windows itself lets a program play to one output at a time. App Audio Router lif
 
 ![The same rack in the dark theme](docs/images/app-audio-router-dark.png)
 
-The rack is the whole app: the programs making sound in the list on the left, and one group per routed program on the right — the device Windows plays itself leads, the copies follow with their delay and share. The selected program's group carries its own source gain, and the chips at the foot are the outputs it can still reach.
+The rack is the whole app: the programs making sound in the list on the left, and one group per program of interest on the right — the device Windows plays itself leads, the copies follow with their delay and share. A selected program that has no route yet still stands there, on the output Windows is already playing it through; the selected group carries its own source gain, and the chips at the foot are the other outputs it can reach.
 
 ## Features
 

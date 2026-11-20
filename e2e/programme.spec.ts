@@ -1,14 +1,5 @@
 import { expect, test } from '@playwright/test';
-import {
-  appRow,
-  callsFor,
-  emit,
-  landRoute,
-  openApp,
-  pairRow,
-  railRow,
-  selectionStrip,
-} from './fixtures';
+import { appRow, callsFor, emit, landRoute, openApp, pairRow, railRow } from './fixtures';
 
 /**
  * A programme's own view of itself, as opposed to the one being edited: sibling
@@ -35,9 +26,9 @@ test('a programme still sounds when a sibling process makes the sound', async ({
   await expect(railRow(page, 1003).locator('.con-ring')).toHaveClass(/con-ring-live/);
   await expect(railRow(page, 1001).locator('.con-ring')).toHaveClass(/con-ring-live/);
 
-  // The selection strip reads the same answer for the program it names.
+  // The stage's preview reads the same answer for the programme it names.
   await appRow(page, 'music.exe').click();
-  await expect(selectionStrip(page)).toContainText('music.exe');
+  await expect(page.locator('main [data-program-preview="music.exe"]')).toContainText('music.exe');
 });
 
 test('an executable with two processes is asked for one icon', async ({ page }) => {

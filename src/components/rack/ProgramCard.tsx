@@ -4,15 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { AddOutput } from './AddOutput';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { Icon } from '@/components/ui/Icon';
-import { ProcessIcon } from '@/components/ui/ProcessIcon';
+import { ProgramBand } from './ProgramBand';
 import { ScrubReadout } from '@/components/ui/ScrubReadout';
 import { DELAY_MAX_MS, clampDelay, formatStep } from '@/lib/delay';
-import {
-  PRIMARY_VOLUME_MAX,
-  PRIMARY_VOLUME_MIN,
-  SOURCE_LEVEL_MAX,
-  type AudioDevice,
-} from '@/lib/types';
+import { PRIMARY_VOLUME_MAX, PRIMARY_VOLUME_MIN, type AudioDevice } from '@/lib/types';
 import { FADE, MAIN_THREAD_TRANSFORM } from '@/lib/motion';
 import { ROUTE_GRID } from './grid';
 import { useRouterStore } from '@/stores/routerStore';
@@ -73,9 +68,6 @@ export function ProgramCard({
   const makeMain = useRouterStore((s) => s.makeMain);
   const primaryVolumes = useRouterStore((s) => s.primaryVolumes);
   const setPrimaryVolume = useRouterStore((s) => s.setPrimaryVolume);
-  const sourceVolumes = useRouterStore((s) => s.sourceVolumes);
-  const setSourceVolume = useRouterStore((s) => s.setSourceVolume);
-  const soundingExes = useRouterStore((s) => s.soundingExes);
   const setRouteDelay = useRouterStore((s) => s.setRouteDelayValue);
   const setRouteVolume = useRouterStore((s) => s.setRouteVolume);
   const routeDelays = useRouterStore((s) => s.routeDelays);
@@ -92,8 +84,6 @@ export function ProgramCard({
   // sounding lamp stands; naming it here is what keeps the page from printing
   // the same name twice.
   const isSubjectLive = program.isSubject && !program.gone;
-  const sounding = soundingExes[program.exe.toLowerCase()] === true;
-  const gain = sourceVolumes[program.exe] ?? PRIMARY_VOLUME_MAX;
 
   // A row that was not here last render has just landed: each flashes once.
   // A plug acts on the whole selection, so one gesture can land rows on
@@ -118,51 +108,15 @@ export function ProgramCard({
     // separator from the group above: a rule plus a change of ground, with no
     // second card to say the same thing.
     <section data-program-card={program.exe} className="border-t border-line first:border-t-0">
-      {/* The programme's own line: who this card is the story of. A gone
-          holder keeps its card — the route is live, the pid is the only name
-          left, and the figures below become readings. A card is never without
-          it: the list it stands in may hold one programme or several, and a
-          block of rows with no name is a block nobody can address. */}
-      <div className="groove-b flex h-10 items-center gap-2 bg-bg-primary pl-4 pr-2">
-        <ProcessIcon exeName={program.exe} name={program.name} size={16} />
-        <span className="min-w-0 truncate text-sm font-medium text-text-primary">
-          {program.name}
-        </span>
-        {isSubjectLive && (
-          <i
-            aria-hidden="true"
-            data-sounding-lamp
-            className={`led flex-none ${sounding ? 'led-accent' : ''}`}
-          />
-        )}
-        {isSubjectLive && (
-          <span className="ml-2 flex flex-none items-center gap-1.5">
-            <span className="text-xs text-text-muted" title={t('rack.sourceGainHint')}>
-              {t('rack.sourceGain')}
-            </span>
-            <ScrubReadout
-              value={gain}
-              min={0}
-              max={SOURCE_LEVEL_MAX}
-              step={5}
-              format={(v) => String(v)}
-              unit="%"
-              label={t('sourceLevel.valueLabel', { process: program.name })}
-              hint={t('sourceLevel.hint', { step: '5%' })}
-              neutral={gain === PRIMARY_VOLUME_MAX}
-              onCommit={(next) => {
-                if (program.gone) return;
-                void setSourceVolume(program.exe, next);
-              }}
-            />
-          </span>
-        )}
-        {feedCount > 0 && (
-          <span className="ml-auto flex-none text-xs text-text-muted">
-            {t('rail.feedsCount', { n: feedCount })}
-          </span>
-        )}
-      </div>
+      {/* The programme's own line, shared with the preview of a selection that
+          has no route yet. A gone holder keeps its card — the route is live,
+          the pid is the only name left, and the figures below become readings. */}
+      <ProgramBand
+        exe={program.exe}
+        name={program.name}
+        subject={isSubjectLive}
+        feedCount={feedCount}
+      />
 
       {program.deviceIds.map((deviceId, index) => {
         // The row names the device the figures act on; a device that has left

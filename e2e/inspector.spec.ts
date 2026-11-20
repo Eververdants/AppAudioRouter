@@ -1,13 +1,5 @@
 import { expect, test } from '@playwright/test';
-import {
-  appRow,
-  callsFor,
-  landRoute,
-  openApp,
-  pairRow,
-  rowValue,
-  selectionStrip,
-} from './fixtures';
+import { appRow, callsFor, landRoute, openApp, pairRow, rowValue } from './fixtures';
 
 /**
  * The numbers a plugged pair carries, on the pair's own row.
@@ -136,13 +128,11 @@ test("stepping a copy's delay never moves the primary seat", async ({ page }) =>
   await expect(pairRow(page, 'Speakers', 'music.exe').locator('[data-make-main]')).toBeVisible();
 });
 
-test('the selection strip carries the one per-programme lever: the source gain', async ({
-  page,
-}) => {
+test('the stage preview carries the one per-programme lever: the source gain', async ({ page }) => {
   await openApp(page, { sourceVolumes: [['music.exe', 80]] });
   await appRow(page, 'music.exe').click();
 
-  const gain = selectionStrip(page).locator('[role="slider"]');
+  const gain = page.locator('main [data-program-preview="music.exe"]').locator('[role="slider"]');
   await expect(gain).toHaveAttribute('aria-valuenow', '80');
 
   await gain.focus();

@@ -7,7 +7,7 @@ import { appRow, callsFor, emit, landRoute, openApp, setSessions } from './fixtu
  * without pretending the process list changed.
  */
 test.describe('display names', () => {
-  test('the rail and the selection strip lead with the window name', async ({ page }) => {
+  test('the rail and the stage preview lead with the window name', async ({ page }) => {
     await openApp(page, {
       sessions: [
         { pid: 1001, exe_name: 'music.exe', display_name: 'Music Player', playing: true },
@@ -23,7 +23,9 @@ test.describe('display names', () => {
     await expect(row).toContainText('music.exe');
 
     await appRow(page, 'music.exe').click();
-    await expect(page.locator('main [data-selection-strip]')).toContainText('Music Player');
+    await expect(page.locator('main [data-program-preview="music.exe"]')).toContainText(
+      'Music Player',
+    );
 
     // The name is a display layer only: what the route is written under — and
     // with it the memory, the levels and the endpoint record — is the exe. If a
@@ -42,7 +44,7 @@ test.describe('display names', () => {
     await expect(row).toContainText('game.exe');
     await expect(row).not.toContainText(' · PID');
     await appRow(page, 'game.exe').click();
-    await expect(page.locator('main [data-selection-strip]')).toContainText('game.exe');
+    await expect(page.locator('main [data-program-preview="game.exe"]')).toContainText('game.exe');
   });
 
   test('search matches the display name and the exe', async ({ page }) => {
@@ -69,7 +71,9 @@ test.describe('display names', () => {
     await setSessions(page, [{ pid: 1001, exe_name: 'music.exe', display_name: 'Now Playing: X' }]);
     await emit(page, 'audio-changed', { devices: false, sessions: true });
 
-    await expect(page.locator('main [data-selection-strip]')).toContainText('Now Playing:');
+    await expect(page.locator('main [data-program-preview="music.exe"]')).toContainText(
+      'Now Playing:',
+    );
     // The refresh behind the notification only logs when the list — pid and
     // exe, deliberately not the display name — actually differs. Routing first
     // is what makes that absence mean something: a record panel that never

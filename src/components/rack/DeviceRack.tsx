@@ -2,22 +2,32 @@ import { useTranslation } from 'react-i18next';
 import { FeedTargets } from './FeedTargets';
 import { PlugJack } from './PlugJack';
 import { ProgramCard, type RoutedProgram } from './ProgramCard';
+import { ProgramPreview, type PreviewProgram } from './ProgramPreview';
 import { ROUTE_GRID } from './grid';
 import { SelectionStrip } from './SelectionStrip';
-import { programEntryOf } from '@/lib/routes';
+import { heardDevices, programEntryOf } from '@/lib/routes';
 import { useRouterStore } from '@/stores/routerStore';
 import type { AudioDevice } from '@/lib/types';
 
+/** One row of the stage: a route, or a selected programme that has none yet. */
+type StageGroup =
+  | { kind: 'route'; key: string; program: RoutedProgram }
+  | { kind: 'preview'; key: string; preview: PreviewProgram };
+
 /**
- * The routing page's right column: the rack.
+ * The routing page's right column: the stage and its plug shelf.
  *
- * The ground is the window's ink plane itself, and the cards standing on it
- * are **programmes** — one card per routed programme, the selected ones
- * leading, each row naming the device that row's figures act on. The tray of
- * capsules beneath is the plug shelf: with nothing selected it lists the
- * unused hardware; with a selection standing, every output that selection
- * could still reach. A selected programme's card carries the same verb one
- * level deeper — its picker aimed at the selection like every socket.
+ * The stage is one surface holding a group per programme of interest: the
+ * selection first, then every other routed programme. A selected programme
+ * that has no route is not an absence — Windows is already playing it
+ * somewhere — so it stands in the same table with the output it is on, marked
+ * as the system's own; the first plug is what turns that reading into a route
+ * this app owns.
+ *
+ * The tray beneath is the plug shelf: with nothing selected it lists the
+ * unused hardware; with a selection standing, every output the selection could
+ * still reach. A selected programme's card carries the same verb one level
+ * deeper — its picker aimed at the selection like every socket.
  */
 export function DeviceRack() {
   const { t } = useTranslation();
@@ -25,6 +35,7 @@ export function DeviceRack() {
   const sessions = useRouterStore((s) => s.sessions);
   const selectedPids = useRouterStore((s) => s.selectedPids);
   const routedPids = useRouterStore((s) => s.routedPids);
+  const defaultDeviceId = useRouterStore((s) => s.defaultDeviceId);
   const feedCarrier = useRouterStore((s) => s.feedCarrier);
   const osLoopback = useRouterStore((s) => s.osLoopback);
   const osRouting = useRouterStore((s) => s.osRouting);
@@ -57,25 +68,80 @@ export function DeviceRack() {
     // and goes.
     .sort((a, b) => Number(b.isSubject) - Number(a.isSubject));
 
+  /**
+   * The stage's groups, in the order it reads: the selection first (a
+   * programme without a route shows the output it is on now), then every other
+   * routed programme in the list's own order.
+   *
+   * The previews are folded by executable: two selected windows of one
+   * programme play to the same place, and the row is that place. A route is
+   * keyed by its holder pid, because that is what the group's verbs address.
+   */
+  const groups: StageGroup[] = [];
+  const placedRoutes = new Set<number>();
+  const placedPreviews = new Set<string>();
+  for (const pid of selectedPids) {
+    const holder = programEntryOf(sessions, routedPids, pid);
+    if (holder !== undefined) {
+      const routed = programs.find((p) => p.pid === holder);
+      if (routed !== undefined && !placedRoutes.has(holder)) {
+        placedRoutes.add(holder);
+        groups.push({
+          kind: 'route',
+          key: `route-${holder}`,
+          program: { ...routed, isSubject: true },
+        });
+      }
+      continue;
+    }
+    const session = sessions.find((s) => s.pid === pid);
+    if (session === undefined || devices.length === 0) continue;
+    const exeKey = session.exe_name.toLowerCase();
+    if (placedPreviews.has(exeKey)) continue;
+    placedPreviews.add(exeKey);
+    // Where the sound is now: the endpoint its own sessions name, or the
+    // system default when they name none. Only a machine with no outputs at
+    // all has neither, and that case shows the no-devices line instead.
+    const heard = heardDevices(sessions, devices, session.pid)[0] ?? defaultDeviceId ?? undefined;
+    const device = heard === undefined ? undefined : devices.find((d) => d.id === heard);
+    groups.push({
+      kind: 'preview',
+      key: `preview-${exeKey}`,
+      preview: {
+        exe: session.exe_name,
+        name: session.display_name ?? session.exe_name,
+        deviceName: device?.name ?? null,
+      },
+    });
+  }
+  for (const program of programs) {
+    if (placedRoutes.has(program.pid)) continue;
+    groups.push({ kind: 'route', key: `route-${program.pid}`, program });
+  }
+
   const routedDeviceIds = new Set(Object.values(routedPids).flat());
 
-  // The tray is the rack's plug shelf, and what it holds follows the hand:
-  // with nothing selected it is the unused hardware, waiting; with a
-  // selection standing it is every output the selection could still reach —
-  // including one another programme holds, which is how two programmes come
-  // to share a device. A device every selected programme already follows has
-  // no chip: a plug there would land nothing.
-  const selectionHolders = selectedPids
-    .map((pid) => programEntryOf(sessions, routedPids, pid) ?? pid)
-    .filter((pid) => routedPids[pid] !== undefined);
+  /**
+   * Where each selected programme already is: the devices of its route when it
+   * has one, and otherwise the endpoint its own sessions name — or the system
+   * default, which is where Windows is playing it.
+   *
+   * The shelf is what the selection could still reach, so a device *every*
+   * selected programme is already on gets no chip. A programme without a route
+   * is not an empty socket: showing its own output as something to plug into
+   * would either land nothing or move it onto the place it already plays.
+   */
+  const selectionPlaces = selectedPids.map((pid) => {
+    const holder = programEntryOf(sessions, routedPids, pid);
+    if (holder !== undefined) return routedPids[holder] ?? [];
+    const heard = heardDevices(sessions, devices, pid);
+    if (heard.length > 0) return heard;
+    return defaultDeviceId === null ? [] : [defaultDeviceId];
+  });
   const idleDevices: AudioDevice[] =
     selectedPids.length === 0
       ? rackDevices.filter((d) => !routedDeviceIds.has(d.id))
-      : rackDevices.filter(
-          (d) =>
-            selectionHolders.length === 0 ||
-            !selectionHolders.every((pid) => routedPids[pid]?.includes(d.id) === true),
-        );
+      : rackDevices.filter((d) => !selectionPlaces.every((ids) => ids.includes(d.id)));
 
   // Devices every selected programme already follows: the picker's honest
   // "already plugged" rows — a press there would land nothing.
@@ -118,6 +184,19 @@ export function DeviceRack() {
 
   return (
     <div data-rack className="relative flex min-h-0 flex-1 flex-col">
+      {/* The selection, said once for a screen reader. The region persists
+          across the change on purpose: a live region that mounts with its text
+          is not announced, and the visual cue (a group arriving, a bar
+          appearing) is not one every reader receives. */}
+      <span className="sr-only" role="status">
+        {selectedPids.length > 1
+          ? t('rack.selectedMany', { n: selectedPids.length })
+          : selectedPids.length === 1
+            ? (sessions.find((s) => s.pid === selectedPids[0])?.display_name ??
+              sessions.find((s) => s.pid === selectedPids[0])?.exe_name ??
+              '')
+            : ''}
+      </span>
       <SelectionStrip />
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
@@ -138,13 +217,12 @@ export function DeviceRack() {
             </p>
           )}
 
-          {/* The columns the whole rack answers to: printed once on the ground,
-              ahead of the cards, so every card's figures land under the same
-              heading at the same x — and pinned while the rack scrolls, because
-              a column of numbers whose labels have scrolled away is a column of
-              unlabeled figures. With nothing routed there is nothing to align
-              under them, and a table header over an empty rack reads as
-              something broken — the guide card stands in instead. */}
+          {/* The columns the whole stage answers to: printed once on the
+              ground, ahead of the groups, so every figure lands under the same
+              heading at the same x — and pinned while the stage scrolls,
+              because a column of numbers whose labels have scrolled away is a
+              column of unlabeled figures. Only routes have figures; a stage of
+              previews alone is a set of readings and needs no legend. */}
           {programs.length > 0 && (
             <div
               className={`${ROUTE_GRID} groove-b sticky top-0 z-10 h-8 bg-bg-primary text-xs font-medium text-text-muted`}
@@ -168,47 +246,39 @@ export function DeviceRack() {
             <p className="py-4 text-center text-xs text-text-muted">{t('rack.noDevices')}</p>
           )}
 
-          {programs.length > 0 && (
+          {groups.length > 0 && (
             // One surface for the whole stage, not a card per programme: the
             // groups are the same table read down, and a gap plus a double
             // border between them was four rounded corners saying "another
             // thing" when the reader is still reading one column of figures.
             // The band each group opens with is its separator.
             <section className="cc plate overflow-hidden rounded-card">
-              {programs.map((program) => (
-                <ProgramCard
-                  key={program.pid}
-                  program={program}
-                  devices={rackDevices}
-                  connectedIds={connectedIds}
-                />
-              ))}
+              {groups.map((group) =>
+                group.kind === 'route' ? (
+                  <ProgramCard
+                    key={group.key}
+                    program={group.program}
+                    devices={rackDevices}
+                    connectedIds={connectedIds}
+                  />
+                ) : (
+                  <ProgramPreview key={group.key} preview={group.preview} />
+                ),
+              )}
             </section>
           )}
 
-          {/* With nothing routed there is no work to show, but a sentence
+          {/* With nothing to show there is nothing to name, but a sentence
               telling the reader to pick a programme contradicts a selection
-              that already stands — it appears only when there is nothing to
-              name at all. */}
-          {programs.length === 0 && devices.length > 0 && selectedPids.length === 0 && (
+              that already stands — it appears only when there is neither. */}
+          {groups.length === 0 && devices.length > 0 && selectedPids.length === 0 && (
             <p className="pt-4 text-xs text-text-muted">{t('rack.pickProgram')}</p>
           )}
 
-          {/* The order is the work's, not a rule's: with nothing routed the
-              shelf is the page's only action, so it follows the strip; once
-              cards stand they lead, the feed group follows them, and the shelf
-              waits beneath both. */}
-          {programs.length === 0 ? (
-            <>
-              {shelf}
-              <FeedTargets />
-            </>
-          ) : (
-            <>
-              <FeedTargets />
-              {shelf}
-            </>
-          )}
+          {/* The outputs come before the inputs: the shelf is what the stage's
+              verbs land on, and feeding is the other end of the wire. */}
+          {shelf}
+          <FeedTargets />
         </div>
       </div>
     </div>

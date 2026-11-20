@@ -60,10 +60,10 @@ test('a resting window unmounts the pulsing ring rather than pausing it', async 
   await emit(page, 'session-activity', { pid: 1001, active: false });
   await expect(cardLamp).not.toHaveClass(/led-accent/);
 
-  // The selection is what the lamp reads — a programme without a card wears it
-  // on the strip above the rack, and it follows the programme, not the route.
+  // The selection is what the lamp reads — a programme without a route wears it
+  // on its preview band, and it follows the programme, not the route.
   await appRow(page, 'game.exe').click();
-  await expect(page.locator('main [data-selection-strip] [data-sounding-lamp]')).not.toHaveClass(
-    /led-accent/,
-  );
+  await expect(
+    page.locator('main [data-program-preview="game.exe"] [data-sounding-lamp]'),
+  ).not.toHaveClass(/led-accent/);
 });

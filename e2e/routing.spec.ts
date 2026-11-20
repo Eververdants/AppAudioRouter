@@ -42,7 +42,7 @@ test('an empty selection leaves the rack ready but idle', async ({ page }) => {
 test('plugging lands the route at once, with the undo offer beside it', async ({ page }) => {
   await openApp(page);
   await appRow(page, 'music.exe').click();
-  await expect(selectionStrip(page)).toContainText('music.exe');
+  await expect(page.locator('main [data-program-preview="music.exe"]')).toContainText('music.exe');
 
   await plug(page, 'TV');
 
@@ -64,17 +64,17 @@ test('plugging lands the route at once, with the undo offer beside it', async ({
 test('one programme per click: each selection gets its own route', async ({ page }) => {
   await openApp(page);
 
-  // The everyday path — Music to the TV, then Game to the Speakers — is two
+  // The everyday path — Music to the TV, then Game to the TV as well — is two
   // selections and two plugs, with no mode to leave and nothing to accumulate.
   await landRoute(page, 'music.exe', ['TV']);
 
   await appRow(page, 'game.exe').click();
-  await plug(page, 'Speakers');
+  await plug(page, 'TV');
 
   const applied = await callsFor(page, 'apply_route');
   expect(applied).toHaveLength(2);
   expect(applied[0]?.args).toMatchObject({ pid: 1001, deviceIds: ['tv'] });
-  expect(applied[1]?.args).toMatchObject({ pid: 1002, deviceIds: ['speakers'] });
+  expect(applied[1]?.args).toMatchObject({ pid: 1002, deviceIds: ['tv'] });
 });
 
 test('a second plug joins as a copy; the seat never moves on its own', async ({ page }) => {
@@ -172,19 +172,24 @@ test('the open socket of a copy moves the seat there', async ({ page }) => {
   await expect(pairRow(page, 'TV', 'music.exe').locator('[data-make-main]')).toBeVisible();
 });
 
-test('an unrouted programme can be pinned to the device it already follows', async ({ page }) => {
-  // An unrouted programme plays through the system default without any per-app
-  // assignment. Plugging it there is the intent to pin — the click is explicit,
-  // so the app asks the backend for it instead of deciding the user meant
-  // nothing.
+test('an unrouted programme names the output it is on, and is not offered it', async ({ page }) => {
+  // Windows is already playing this programme somewhere. The stage says where,
+  // and who is driving it; the shelf is the other places it could go. Offering
+  // its own output as a target would be a plug that lands nothing.
   await openApp(page);
   await appRow(page, 'music.exe').click();
 
-  await plug(page, 'Speakers');
+  const preview = page.locator('main [data-program-preview="music.exe"]');
+  await expect(preview).toContainText('Speakers');
+  await expect(preview).toContainText('Played by Windows');
+  await expect(page.locator('main [data-device-card="speakers"]')).toHaveCount(0);
+
+  // The other output is still reachable, and the click lands as always.
+  await plug(page, 'TV');
 
   const applied = await callsFor(page, 'apply_route');
   expect(applied).toHaveLength(1);
-  expect(applied[0]?.args.deviceIds).toEqual(['speakers']);
+  expect(applied[0]?.args.deviceIds).toEqual(['tv']);
 });
 
 test('the activity tab shows what the app did', async ({ page }) => {
