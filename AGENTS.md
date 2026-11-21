@@ -80,7 +80,7 @@ AppAudioRouter/
 │           │                    #   metering / mirror / shared / registry / manager / start / capture /
 │           │                    #   render / pump / mix / activation / inventory / primary_volume + tests/
 │           │                    #   （LATENCY_TARGET_MS 仍**声明在根文件**）
-│           ├── calibration.rs   # 校准向导的短音播放器（一次一声、按设备混音格式出包 → calibration-tone 事件）+ calibration/：
+│           ├── calibration.rs   # 校准向导的节拍播放器（稳定节拍 click 串、每轮首拍高音重音、按设备混音格式出包 → calibration-tone 事件）+ calibration/：
 │           │                    #   state（单跑闸门与世代计数）/ schedule / player / pump
 │           ├── levels.rs        # 每源电平表（只回 1 秒内的读数）
 │           └── notifications.rs # COM 通知线程 → audio-changed / session-activity 事件的模块根 + notifications/：
@@ -96,9 +96,9 @@ AppAudioRouter/
 │   │   │                           #   （芯片上的插上按钮）/ SelectionStrip（多选条）/ FeedTargets（程序输入组）/
 │   │   │                           #   grid（ROUTE_GRID 列网格 + StageRow 布局组件；网格串必须保持完整字面量，Tailwind 扫描依赖它）
 │   │   ├── ProgramRail.tsx         # 左栏程序列表（单击单选；行首勾选框/Ctrl+点击多选；底部「全部回默认」）
-│   │   ├── DelayCalibration.tsx    # 延迟校准向导（设置页「延迟补偿」区进入：轮流出声、听到就点一下、结果屏可改基准）
-│   │   │                           #   + calibration/：hooks/useCalibrationRun（轮次、runId/runToken 守卫、计窗、
-│   │   │                           #   中位数、基准、落地）/ useDialogKeys / MeasureScreen / ResultScreen /
+│   │   ├── DelayCalibration.tsx    # 延迟校准向导（设置页「延迟补偿」区进入：跟着节拍连续点按、换台不停、结果屏可改基准）
+│   │   │                           #   + calibration/：hooks/useCalibrationRun（逐台节拍轮次、runId/runToken 守卫、
+│   │   │                           #   计窗、中位数、基准、落地）/ useDialogKeys / MeasureScreen / ResultScreen /
 │   │   │                           #   SelectDevices / PickRow / constants / types / measure / runToken
 │   │   ├── Toast.tsx               # 瞬态提示：路由与送入的撤销入口，加上「你刚要做的事没做成」（全项目唯一）
 │   │   ├── SettingsPage.tsx        # 设置独立页面（标题栏里的一个位置，无返回按钮；左分区导航 + 右内容）+
