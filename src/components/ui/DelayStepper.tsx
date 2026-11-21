@@ -2,7 +2,7 @@ import { useRef, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ui/Icon';
 import { StepButton } from '@/components/ui/StepButton';
-import { formatDelaySigned } from '@/lib/delay';
+import { DELAY_MAX_MS, formatDelaySigned } from '@/lib/delay';
 import { useDelayValue } from '@/hooks/useDelayValue';
 
 /**
@@ -78,6 +78,15 @@ export function DelayStepper({
       inputMode="numeric"
       autoComplete="off"
       spellCheck={false}
+      // A bounded number with two step buttons is a spinbutton, even though the
+      // value is typed rather than only stepped: the role tells a screen reader
+      // the range and that the arrow keys move it. The bounds are the engine's,
+      // the same literals the store clamps to.
+      role="spinbutton"
+      aria-valuemin={-DELAY_MAX_MS}
+      aria-valuemax={DELAY_MAX_MS}
+      aria-valuenow={committed}
+      aria-valuetext={`${formatDelaySigned(committed)} ms`}
       value={shown}
       onChange={(e) => setDraft(e.target.value)}
       // Select-all on entry: the figure is short, and the first click into a
