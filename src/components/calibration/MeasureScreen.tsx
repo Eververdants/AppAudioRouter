@@ -1,21 +1,25 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { MIN_VALID, TAP_LATE_MS } from '@/components/calibration/constants';
+import { BEAT_LAND_MS, MIN_VALID, TAP_LATE_MS } from '@/components/calibration/constants';
 import { type ScoredTap } from '@/components/calibration/measure';
 import type { MeasureFailure, Step } from '@/components/calibration/types';
-import { FADE, MAIN_THREAD_TRANSFORM } from '@/lib/motion';
+import { FADE, MAIN_THREAD_TRANSFORM, RIPPLE, SPRING_GLIDE, beatTravel } from '@/lib/motion';
 
 /**
  * The measurement screen: one device sounding at a time, the whole panel the
- * tap zone, and the grid the tapper is riding drawn out where they can see
- * it.
+ * tap zone, and the grid drawn as a single string the user plays.
  *
- * The ring pulses once per click — timed to land with the sound, not with the
- * marker that precedes it — and each tap leaves a tick on the lane at the
- * offset it scored: filled when it counted, hollow when it answered nothing.
- * The dark needle is the running median, which is the number the result
- * screen will read. Nothing here needs explaining to be used: the protocol is
- * tap along, keep tapping when the device changes, watch the ticks land.
+ * The string is the metronome. Each click marker sends a dot crossing it from
+ * the right edge to the centre fret at the grid's own pace — constant
+ * velocity, landing on the sound rather than ahead of it — so the beat can be
+ * *seen* arriving, which is how a player locks on before the first tap. The
+ * tap is the pluck: a one-shot ripple at the fret, and the tick it scored
+ * hangs beneath the string at the offset it landed, filled when it counted
+ * and hollow when it answered nothing. The dark needle glides to the running
+ * median, which is the number the result screen will read. Nothing here needs
+ * explaining to be used: beats arrive on the string, taps land under it, and
+ * the tally counts.
  *
  * The tap itself is a `pointerdown` anywhere on the panel (and `Space`/`Enter`
  * through the dialog's key handler — the moment the press begins is what is
@@ -28,6 +32,8 @@ export function MeasureScreen({
   phaseTotal,
   extending,
   pulse,
+  beatAt,
+  beatGap,
   count,
   history,
   medianMs,
@@ -43,11 +49,16 @@ export function MeasureScreen({
   phaseIndex: number;
   phaseTotal: number;
   extending: boolean;
-  /** One up per click marker: the key that re-fires the ring's pulse. */
+  /** One up per click marker: the key each beat's dot and flash re-fires on. */
   pulse: number;
+  /** Page-clock instant of the latest marker — the dot's birth moment. */
+  beatAt: number | null;
+  /** The grid's spacing to the next beat: one period within a train, tail
+   *  plus lead across the silence between trains. */
+  beatGap: number;
   /** Valid taps counted for the device sounding now. */
   count: number;
-  /** Every tap so far, valid or not — the lane's ticks. */
+  /** Every tap so far, valid or not — the ticks hanging under the string. */
   history: ScoredTap[];
   /** The running median for the device sounding now, or null before one. */
   medianMs: number | null;
@@ -60,10 +71,32 @@ export function MeasureScreen({
   retryNoTaps: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const stringRef = useRef<HTMLDivElement | null>(null);
+  const [halfWidth, setHalfWidth] = useState(0);
+  useLayoutEffect(() => {
+    const width = stringRef.current?.getBoundingClientRect().width ?? 0;
+    setHalfWidth(width / 2);
+  }, []);
+  // One dot per marker, representing the beat after it: born at the marker
+  // (the write moment), crossing for the gap to the next beat plus the
+  // write-ahead, so it reaches the fret as the click becomes audible — and,
+  // across the silence between trains, together with the next train's accent.
+  const [dot, setDot] = useState<{ id: number; duration: number } | null>(null);
+  useEffect(() => {
+    if (pulse === 0 || beatAt === null) {
+      setDot(null);
+      return;
+    }
+    const duration = Math.max(0.05, (beatAt + beatGap + BEAT_LAND_MS - performance.now()) / 1000);
+    setDot({ id: pulse, duration });
+  }, [pulse, beatAt, beatGap]);
+
   const sign = new Intl.NumberFormat(i18n.language, { signDisplay: 'always' });
-  const deviceTicks = history.filter((tap_) => tap_.device === currentDevice).slice(-30);
+  const deviceTicks = history.filter((tap) => tap.device === currentDevice).slice(-30);
   const at = (offset: number) =>
     `${50 + (Math.max(-TAP_LATE_MS, Math.min(TAP_LATE_MS, offset)) / TAP_LATE_MS) * 50}%`;
+  const needleX = medianMs === null ? 0 : (medianMs / TAP_LATE_MS) * halfWidth;
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -81,11 +114,18 @@ export function MeasureScreen({
           />
         ))}
       </div>
-      <p className="mt-3 text-center text-sm font-medium text-text-primary">
+      <motion.p
+        key={currentDevice}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={FADE}
+        transformTemplate={MAIN_THREAD_TRANSFORM}
+        className="mt-3 text-center text-sm font-medium text-text-primary"
+      >
         {deviceName(currentDevice)}
-      </p>
+      </motion.p>
       {/* What a screen reader needs: which device is sounding, and how much
-          has been counted. The pulse and the lane say the rest visually. */}
+          has been counted. The string says the rest visually. */}
       <p aria-live="polite" className="sr-only">
         {extending
           ? t('calibration.extensionRound')
@@ -96,48 +136,57 @@ export function MeasureScreen({
 
       {failure === null ? (
         <>
-          <div className="mt-6 flex justify-center" aria-hidden>
-            <span className="relative block h-14 w-14">
-              {/* The beat, as the ear will hear it: a one-shot flash keyed by
-                  the marker count, fired a write-ahead after the marker so it
-                  lands on the sound rather than ahead of it. */}
+          <div ref={stringRef} className="relative mt-8 h-16" aria-hidden>
+            {/* The string: one hairline, the grid's whole stage. */}
+            <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-line" />
+            {/* The fret the beats land on, a pluck-point wide. */}
+            <span className="absolute left-1/2 top-1/2 h-4 w-2 -translate-x-1/2 -translate-y-1/2 border-x border-line-strong" />
+            {/* The beat arriving: born at the right edge on each marker,
+                crossing at the grid's own pace, landing on the sound. */}
+            {dot !== null && (
               <motion.span
-                key={pulse}
-                initial={pulse === 0 ? false : { scale: 0.66, opacity: 0.65 }}
-                animate={{ scale: 1.3, opacity: 0 }}
-                transition={{ duration: 0.34, ease: 'easeOut' }}
+                key={`dot-${dot.id}`}
+                initial={{ x: halfWidth, y: '-50%' }}
+                animate={{ x: 0, y: '-50%' }}
+                transition={beatTravel(dot.duration)}
                 transformTemplate={MAIN_THREAD_TRANSFORM}
-                className="absolute inset-0 rounded-full border-2 border-accent"
-              />
-              <span className="absolute inset-3 rounded-full border border-line-strong" />
-              <span className="absolute left-1/2 top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent" />
-            </span>
-          </div>
-          <p className="mt-4 text-center text-xs text-text-secondary">{t('calibration.tap')}</p>
-          <div className="well relative mt-4 h-12 rounded-ctl" aria-hidden>
-            <span className="absolute inset-y-2 left-1/2 w-px -translate-x-1/2 bg-line-strong" />
-            <span className="absolute left-2 top-1 font-mono text-micro tabular-nums text-text-muted">
-              −{TAP_LATE_MS}
-            </span>
-            <span className="absolute right-2 top-1 font-mono text-micro tabular-nums text-text-muted">
-              +{TAP_LATE_MS}
-            </span>
-            {medianMs !== null && (
-              <span
-                style={{ left: at(medianMs) }}
-                className="absolute top-1/2 h-6 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-text-primary"
+                className="absolute left-1/2 top-1/2 h-1.5 w-1.5 rounded-full bg-text-muted"
               />
             )}
+            {/* The beat landing: a flicker on the fret, once per click. */}
+            {pulse > 0 && (
+              <motion.span
+                key={`fret-${pulse}`}
+                initial={{ scale: 0.4, opacity: 0.9, x: '-50%', y: '-50%' }}
+                animate={{ scale: 1.5, opacity: 0, x: '-50%', y: '-50%' }}
+                transition={RIPPLE}
+                transformTemplate={MAIN_THREAD_TRANSFORM}
+                className="absolute left-1/2 top-1/2 h-6 w-6 rounded-full border border-accent"
+              />
+            )}
+            {/* The pluck: where the user's press met the beat. */}
             {deviceTicks.map((tick, i) => (
               <span
                 key={i}
-                style={{ left: at(tick.offset) }}
-                className={`absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 ${
+                style={{ left: at(tick.offset), top: '50%' }}
+                className={`absolute h-3 w-0.5 -translate-x-1/2 ${
                   tick.valid ? 'bg-text-muted' : 'bg-line-strong'
                 }`}
               />
             ))}
+            {/* The verdict so far: the median, gliding to where the ticks
+                agree. */}
+            {medianMs !== null && (
+              <motion.span
+                animate={{ x: needleX, y: 2 }}
+                initial={false}
+                transition={SPRING_GLIDE}
+                transformTemplate={MAIN_THREAD_TRANSFORM}
+                className="absolute left-1/2 top-1/2 h-4 w-0.5 bg-text-primary"
+              />
+            )}
           </div>
+          <p className="mt-4 text-center text-xs text-text-secondary">{t('calibration.tap')}</p>
           <p className="mt-2 text-center font-mono text-xs tabular-nums text-text-secondary">
             {t('calibration.tapTally', { n: count, need: MIN_VALID })}
             {' · '}

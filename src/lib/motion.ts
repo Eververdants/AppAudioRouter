@@ -22,6 +22,23 @@ export const SPRING_ROUTE: Transition = { type: 'spring', stiffness: 300, dampin
 export const FADE: Transition = { duration: 0.18, ease: 'easeOut' };
 
 /**
+ * One-shot judgement flashes: the pluck when a tap lands on the calibration
+ * string, the flicker when a beat does. A verdict fades out on a fixed clock —
+ * a spring here would bounce the wrong way for a ruling.
+ */
+export const RIPPLE: Transition = { duration: 0.3, ease: 'easeOut' };
+
+/**
+ * A beat marker crossing the calibration string: constant velocity, because a
+ * metronome that eases is lying about the grid. `ms` is the crossing time —
+ * the beat period plus the write-ahead the dot must outrun to land on the
+ * sound rather than ahead of it.
+ */
+export function beatTravel(ms: number): Transition {
+  return { duration: ms / 1000, ease: 'linear' };
+}
+
+/**
  * A programme tile swapping identities — in the rail or on a table row: the
  * old tile dips, then lifts away up, blurring as it goes; the new one arrives
  * from below and settles with a slight overshoot. The tile starts a hair

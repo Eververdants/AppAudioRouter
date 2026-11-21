@@ -66,8 +66,15 @@ export function useCalibrationRun({
   const [offsets, setOffsets] = useState<Record<string, number[]>>({});
   /** Every tap, valid or not, for the lane. */
   const [history, setHistory] = useState<ScoredTap[]>([]);
-  /** One up per click marker, driving the ring's pulse. */
+  /** One up per click marker, driving the string's beat dot and fret flash. */
   const [pulse, setPulse] = useState(0);
+  /** Page-clock instant of the latest click marker — when the beat's dot was
+   *  born, and the anchor its crossing time is computed from. */
+  const [beatAt, setBeatAt] = useState<number | null>(null);
+  /** The grid's spacing to the *next* beat: one period within a train, tail
+   *  plus lead across the silence between trains — the dot crossing to the
+   *  next train's accent lands with the click, not ahead of it. */
+  const [beatGap, setBeatGap] = useState(BEAT_PERIOD_MS);
   const [medians, setMedians] = useState<Record<string, number>>({});
   const [baselineId, setBaselineId] = useState<string | null>(null);
   const [failure, setFailure] = useState<MeasureFailure | null>(null);
@@ -208,6 +215,9 @@ export function useCalibrationRun({
     setExtending(false);
     setOffsets({});
     setHistory([]);
+    setPulse(0);
+    setBeatAt(null);
+    setBeatGap(BEAT_PERIOD_MS);
     setMedians({});
     setBaselineId(null);
     setStep('measure');
@@ -238,7 +248,12 @@ export function useCalibrationRun({
       const grid = scorer.current;
       if (device === null || grid === null) return;
       grid.pushBeat(device, performance.now());
+      const at = performance.now();
       setPulse((p) => p + 1);
+      setBeatAt(at);
+      setBeatGap(
+        payload.index === CLICKS_PER_PHASE - 1 ? PHASE_TAIL_MS + PHASE_LEAD_MS : BEAT_PERIOD_MS,
+      );
     }
   });
 
@@ -364,6 +379,8 @@ export function useCalibrationRun({
     currentDevice,
     extending,
     pulse,
+    beatAt,
+    beatGap,
     offsets,
     history,
     medians,

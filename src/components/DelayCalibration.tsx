@@ -73,6 +73,8 @@ export function DelayCalibration({
     currentDevice,
     extending,
     pulse,
+    beatAt,
+    beatGap,
     offsets,
     history,
     suspects,
@@ -89,7 +91,6 @@ export function DelayCalibration({
     cancelRun,
     apply,
   } = useCalibrationRun({ devices, selectedIds, onClose });
-
   // Every screen replaces the controls the focus was sitting on — 开始测量
   // unmounts, screens trade places — and a focused element that leaves the DOM
   // drops the caret to the document root, where the next `Tab` walks straight
@@ -196,6 +197,8 @@ export function DelayCalibration({
             phaseTotal={phaseTotal}
             extending={extending}
             pulse={pulse}
+            beatAt={beatAt}
+            beatGap={beatGap}
             count={offsets[currentDevice]?.length ?? 0}
             history={history}
             medianMs={medianOf(offsets[currentDevice])}

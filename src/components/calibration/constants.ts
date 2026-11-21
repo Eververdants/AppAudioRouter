@@ -37,6 +37,12 @@ export const PHASE_TAIL_MS = 400;
  *  and still land the six a median needs. */
 export const CLICKS_PER_PHASE = 9;
 
+/** How long after a marker its click becomes audible: the write-ahead this
+ *  player keeps (`PADDING_TARGET_MS` in `pump.rs`) plus a period's worth of
+ *  pacing slop. The travelling dot's crossing time adds this so it lands on
+ *  the sound instead of ahead of it. */
+export const BEAT_LAND_MS = 55;
+
 /** Valid taps a device needs before the wizard moves on. */
 export const MIN_VALID = 6;
 
