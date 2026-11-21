@@ -76,7 +76,7 @@ The rack is the whole app: the programs making sound in the list on the left, an
 1. **Play some sound in the program you want to route.** A program only appears in the list while it has an active audio session.
 2. **Pick it in the list** — the checkbox at the start of another row adds that program to the same change.
 3. **Click an output** — the **Add an output** chips stand at the foot of the selected program's own group, one per device it is not on yet. The first device is Windows' own; every one after it receives a copy with its own delay and volume.
-4. **Tune a copy if you need to** — its delay and share are the two figures on its row; drag, scroll or type them.
+4. **Tune a copy if you need to** — its delay and share are the two figures on its row. Step the delay with its minus/plus buttons or type the figure; the share scrubs, scrolls or takes a typed value.
 5. **To feed another program's input instead**, pick it under **Program inputs** — the wire lands on the spot, with undo in the toast.
 
 ## Requirements
