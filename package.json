@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2.10.0",
-    "framer-motion": "^11.15.0",
+    "framer-motion": "11.16.7",
     "i18next": "^26.4.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
