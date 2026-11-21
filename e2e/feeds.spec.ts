@@ -104,11 +104,12 @@ test('the wire a sibling process shows is its programme’s own, and its cut lan
     feeds: [['music.exe', 'game.exe']],
   });
 
-  // A feed is the program's, addressed at its lowest pid; the rack is being
-  // read through a sibling process of that program. The wire under game.exe is
-  // the same wire — so its cut addresses the wire, not the process on screen,
-  // which is the press that used to do nothing at all.
-  await railRow(page, 1003).locator('button').first().click();
+  // A feed is the program's, addressed at its lowest pid. The rail folds to
+  // one row per program, so the click lands on the program's own row — the
+  // wire under game.exe is still that wire, and the cut addresses the wire,
+  // not the process on screen, which is the press that used to do nothing at
+  // all.
+  await railRow(page, 1001).locator('button').first().click();
   const wire = feedTargetRow(page, 'game.exe').locator('[data-feed-wire="music.exe"]');
   await expect(wire).toBeVisible();
   await resetCalls(page);
