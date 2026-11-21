@@ -90,8 +90,8 @@ export function ProgramRail() {
   }, [sessions.length]);
 
   // `/` is the field's own door: nobody has to find a 32px strip with the
-  // pointer, and the hint printed in the field says the key exists. A
-  // keystroke in an editable target belongs to that target, never here.
+  // pointer to start typing. A keystroke in an editable target belongs to
+  // that target, never here.
   useEffect(() => {
     if (sessions.length === 0) return;
     const onKey = (event: KeyboardEvent) => {
@@ -167,7 +167,9 @@ export function ProgramRail() {
       {/* The rail's own header: what this column is, and the one verb that
           refreshes it. */}
       <div className="flex h-10 flex-none items-center justify-between gap-2 px-2">
-        <h2 className="min-w-0 truncate text-xs font-medium text-text-muted">{t('rail.title')}</h2>
+        <h2 className="min-w-0 truncate pl-2 text-xs font-medium text-text-muted">
+          {t('rail.title')}
+        </h2>
         <div className="flex flex-none items-center gap-2">
           <motion.button
             // Called through a lambda on purpose: `refreshSessions` takes an
@@ -204,15 +206,12 @@ export function ProgramRail() {
             transformTemplate={MAIN_THREAD_TRANSFORM}
             className="flex-none overflow-hidden"
           >
+            {/* One hairline and the words: no glyph before the placeholder,
+                no shortcut badge after it — a field that says "type here" is
+                self-explaining, and the rail is a column of names, not of
+                controls. The line takes the accent only when the field has
+                the key. */}
             <div className="relative px-2 pb-2">
-              {/* Centred on the field, not on the row: the row carries 8px of
-                  space below the hairline, so `top-1/2` put the glyph 4px low
-                  against the placeholder. 32px field → its centre is top-4. */}
-              <Icon
-                name="search"
-                size={13}
-                className="pointer-events-none absolute left-4 top-4 -translate-y-1/2 text-text-muted"
-              />
               <input
                 ref={searchRef}
                 type="text"
@@ -230,14 +229,7 @@ export function ProgramRail() {
                 aria-label={t('rail.search')}
                 className="peer h-8 w-full border-b border-line bg-transparent pl-8 pr-8 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted hover:border-line-strong focus:border-accent"
               />
-              {query === '' ? (
-                <kbd
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-micro text-text-muted opacity-70 transition-opacity peer-focus:opacity-0"
-                >
-                  /
-                </kbd>
-              ) : (
+              {query !== '' && (
                 <button
                   type="button"
                   onClick={() => {
