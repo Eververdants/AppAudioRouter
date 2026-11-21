@@ -5,6 +5,31 @@
 
 ---
 
+## ⚠️ 2026-11-21：延迟只有一个数，路由页与设置页共用一枚步进器（现行）
+
+- **延迟是设备属性，不是路由属性**：`deviceDelays` 是唯一的一层（Rust 的 `config/delays.rs` 也只存
+  `delays`）。路由页副本行与设置页「延迟补偿」行读写的是同一个值，**不存在"这条路由自己的覆盖"**。
+  ⚠️ 按路由覆盖层（`routeDelays` / `set_route_delay` / `get_route_delays`）已整条删除：它让校准写进设备的值
+  被一条静默的旧覆盖打败，页面上也永远有两个数字。旧 `device-delays.json` 里的 `overrides` 字段在加载时忽略
+  （`DelayMap` 不再有该字段），不要再加回来。份额不受影响——音量仍可按路由覆盖（见下）。
+- **一枚 `DelayStepper`，两种密度**（`ui/DelayStepper.tsx`）：`page` 是设置页原有的「− / 值 / +」三件套
+  （24px `.plate` + `ms` 在框内）；`row` 是舞台副本行——20px 幽灵 ±（`.hit` 给 24px 命中区）、
+  中间 56px 可键入字段、**行内不印 `ms`**（列头印「延迟 (ms)」/「Delay (ms)」）。两边同一个 `useDelayValue`，
+  同一套 Enter 写入 / Escape 弃稿 / ↑↓ 步进 / Shift 十步。
+  ⚠️ **别再退回拖拽读数**（旧 `ScrubReadout` 挂在延迟上）：拖拽是只有作者知道的手势，触屏和鼠标都不提示；
+  这里要的是看得见的 −/+ 和一条点线。份额**继续**用 `ScrubReadout`（5% 一步，± 会点二十下，旧结论仍然成立）。
+  ⚠️ 字段显示带符号的 `+140` / `−30`，解析走 `parseDelay`（U+2212、全角连字符、千分位逗号都归一）——
+  显示什么就必须能原样写回去，否则「看着 −250、按回车却没动」。
+- **延迟列宽 84 → 112px**，`ROUTE_GRID` 随之改；列头在控制组上方**居中**（不是右对齐——数字不在列右缘）。
+- **份额下方的 3px gauge 已删**：设定值已经是一个数字，再画一条同义的条是重复；层语义仍由
+  accent/灰 + 圆点 + `rack.layerRoute|layerDevice` 承担。别再给任何数值列加第二条"可视化"。
+- **测试钩子**：延迟步进器带 `data-delay-step="down|up"`（按钮）与 `data-delay-ms`（宿主，当前值），外层仍是
+  `data-row-value="delay"`（`title` = 实测）；e2e 用它们，别再用 `role="slider"` 找延迟（那是份额/主音量的形状）。
+- **设置页的 `DelayRow` 不再印「N 条路由在覆盖」**（没有覆盖层了）：设备名 + 同一枚步进器，别的都不加；
+  实测延迟仍是舞台副本行 `data-row-value="delay"` 的 `title`，不是设置页的一行字。
+
+---
+
 ## ⚠️ 2026-11-20：一块舞台 + 分段色带 + 角色词表格（现行）
 
 三轮走查把「一列程序卡」重排成**一张表**：整个路由页是一块 `.plate` 舞台，每个程序是舞台的一段。
@@ -19,7 +44,8 @@
   （`ScrubReadout`，每程序唯一的又一杠杆）；送入数 > 0 时色带右端写 `feeds n`。
   ⚠️ 「源增益住在选中条上」的旧口径作废——它现在住在色带上。
 - **角色词表格化**（b6aa1eb）：`ROUTE_GRID` 五列 `64px 角色 / 1fr 输出 / 84px 延迟 / 88px 份额 / 64px 动作`
-  （`rack/grid.ts`，列头、路由行、预览行三方共用——数值对齐是承诺）。第一列是**角色词**
+  （`rack/grid.ts`，列头、路由行、预览行三方共用——数值对齐是承诺）。
+  ⚠️ 2026-11-21 起延迟列是 **112px** 且装步进器（列头带单位、居中），见上一节。第一列是**角色词**
   （Main / Copy / System，muted `text-xs`）——不再是插孔座、不再是彩色点、不再是「Main」mono 徽章；
   「为什么这一行的方块不一样」这个问题再也没有人问。**行尾动作列**：副本行 ⇄（`data-make-main`，换主输出）
   + ✕（`data-unplug`）；主输出行只有 ✕；**单输出路由的 ✕ 是 `ConfirmButton`**（先问，它是整条路由唯一的出口）。
@@ -83,7 +109,7 @@
 - **单设备路由的停止按钮可见**：`ProgramCard` 单设备分支的 `ConfirmButton` 此前没传 `icon`——行尾渲染 24px 空圆按钮（整条路由唯一的撤销出口不可见）。现在穿与左栏 ✕ 同形的字形；两段确认语义不变（拔唯一一台 = 整条停，依旧先问）。
 - **无载体送入不再假成功**：`Toast` 的 feed 分支按 `feedCarrier` 分叉——无载体时发 `toast.feededNoCarrier` / `feededManyNoCarrier`（「已记下规则；还没接通——去设置」），不再用进行时成功句；`FeedTargets` 卡头下常驻一枚无载体提示行（warn LED + `rack.feedNoCarrierNotice` + 「去设置」跳 `setView('settings')`）。英文 `rack.feedState.no-carrier` 由 "No carrier" 改 "Not connected"（去行话）；`feeds.spec` 的文本钉同步。
 - **钢青蓝落地（角色色三枚全部画出来了）**：make-main 座（副本行首）静息 `border-type-mirror/50 text-type-mirror`，hover/focus 仍 accent——「交互语义只归 accent」的红线不动，座边与 ⇄ 画的是副本的**身份**。`Ring` 的 `copy` 音保留为通用 API（暂无调用点）。
-- **覆盖值有形状记号**：延迟/份额被路由覆盖时数值旁挂一枚 accent 星标（`OverrideMark`，aria-hidden）——层语义不再只靠色相（检测器证据：色相曾是唯一可见区分）；层词同时拼进 `ScrubReadout` 的 `label`（无障碍名），title 照旧。份额 gauge 未填充轨 0.18 → 0.30（旧值在卡底上几乎不可见）。
+- **覆盖值有形状记号**（2026-11-21 起只对份额——延迟没有覆盖层）：延迟/份额被路由覆盖时数值旁挂一枚 accent 星标（`OverrideMark`，aria-hidden）——层语义不再只靠色相（检测器证据：色相曾是唯一可见区分）；层词同时拼进 `ScrubReadout` 的 `label`（无障碍名），title 照旧。份额 gauge 未填充轨 0.18 → 0.30（旧值在卡底上几乎不可见）。
 - **送入动线**：`FeedTargets` 整卡提到托盘**之前**（送入是旗舰动词；本节「架尾」旧口径就此改写）；送入插孔静息字形由「+」改为「→|」（arrow-into）——它是唯一指向**输入**的动词，与设备插座的「+」可区分；选中集非空时预亮 `border-type-feed/50 text-type-feed`（与托盘插孔的 accent 预亮同一礼遇）。托盘标题随选中切换：`rack.otherOutputs`（无选中 = 未占用硬件）/ `rack.otherOutputsSelected`（有选中 = 选中集尚未覆盖的输出，含被别人占用的）。
 - **键盘/读屏**：左栏名字按钮挂 `aria-current`（subject 行）——选中 pane 是 aria-hidden 装饰，这里是选中态进无障碍树的门；`SelectionStrip` 三分支各带一枚常驻 sr-only `role="status"`（内容 = 当前选中句，跨分支持久才播报得出）；rail 第二行改 flex，PID 移出截断区（设备名截断时 PID 不再陪葬）。
 - zh `rack.sourceGainHint` 的「会话语义音量」改「会话音量」。
@@ -168,7 +194,7 @@
 
 - `xs 12→13`、`sm 13→14`、`base 14→15`、`lg 20→24`；`micro 10` 不动（改的是 `tailwind.config.ts` 令牌，不是调用点）。
 - `DeviceGlyph`（`lib/deviceIcon.tsx`）：按设备名启发式给硬件一枚 14px glyph（耳机/音箱/显示器/同轴/通用），托盘 chip、程序卡行、设置页 DelayRow 三处共用。
-- 份额行加 3px meter（设定值可视化，不是电平表；颜色随层：橙 = 路由覆盖、灰 = 设备层）。延迟是带符号值，不画。
+- 份额行加 3px meter（设定值可视化，不是电平表；颜色随层：橙 = 路由覆盖、灰 = 设备层）。延迟是带符号值，不画。**⚠️ 2026-11-21 已删：设定值已经是一个数字，第二条同义的条是重复。**
 
 ### e2e 钩子表变更
 
@@ -202,7 +228,7 @@
 - **左栏第二行写设备名**：已路由行 `out ×{{n}}` → 设备名（route 顺序主位在前，最多 2 个，更多 `+n`；名字查不到逐个跳过，
   全查不到回退 `outputsCount`）。`feeding n` 与 PID 后缀**保留**（PID 常驻是文档化决定，见 [state.md](./state.md)）。
   e2e 的 `out ×1` 钉已改为设备名钉。
-- **数值的层语义有了词**：delay / share 的 ScrubReadout `hint` 前拼 `rack.layerRoute` / `rack.layerDevice`
+- **数值的层语义有了词**（2026-11-21 起只对 share——延迟没有路由层）：delay / share 的 ScrubReadout `hint` 前拼 `rack.layerRoute` / `rack.layerDevice`
   （色仍是编码，词是解释）；DELAY / VOLUME 列头、`SOURCE GAIN` 标签各挂一句 title。
 - **ScrubReadout 的编辑提示线常驻**：`bg-text-muted/25` 静息、hover/focus 升 accent——hover-only 的 affordance
   对别的手不存在。
@@ -259,7 +285,7 @@
   - **插上**（`data-plug`，每张卡脚上一枚）：作用于**选中集**——每个选中程序接到该设备尾部，无路由则该设备即主输出。已插上的程序被跳过。这是唯一读选中集的动作。
   - **拔出**（`data-unplug`，每条插孔对行尾）：只作用于那一对。拔掉程序最后一台 = 整条路由停止（ConfirmButton 两段确认；走 `stopRoute` 释放固定端点），撤销可整条放回。
   - **换主输出**（副本行首那枚**开着的插孔座** `data-make-main`）：重排路由让 Windows 直放那台；主输出的座是亮核（`.jack-lit`），不是按钮。
-- **数值住在对行上**：主输出行 = 程序音量（`data-row-value="primary"`）；副本行 = 延迟 + 份额（`data-row-value="delay|share"`），**只在程序 ≥2 路输出时出现**。字色即层（灰 = 设备层，橙 = 路由覆盖，`ScrubReadout` 的 `neutral`）。实测延迟仍是副本行延迟的 `title` 读数。
+- **数值住在对行上**：主输出行 = 程序音量（`data-row-value="primary"`）；副本行 = 延迟 + 份额（`data-row-value="delay|share"`），**只在程序 ≥2 路输出时出现**。延迟是设备自己的数（`DelayStepper`，无层）；份额的字色仍是层（灰 = 设备层，accent = 路由覆盖，`ScrubReadout` 的 `neutral`）。实测延迟仍是副本行延迟的 `title` 读数。
 - **选中条**（架顶）：无选中 = 引导句；单选 = 程序名 + `.led` + **源增益**（每程序唯一的又一杠杆）；多选 = 「n 个程序——插上动作作用于全部」。
 - **程序输入组**（架尾）：候选目标程序一行一个（会话池 ∪ 窗口池，排除选中集），线（来源 + 三态词 + ✕）挂在行下；送入插孔作用于选中集，错误卡由 `beginErrorBatch` 合流。搜索框进窗口池，Escape 先清查询。
 - **载体不是输出**：其播放侧不出现在任何设备卡上（store 在 `plugDevice` 里同样拒绝）——它只以「程序输入组」的形式存在。
