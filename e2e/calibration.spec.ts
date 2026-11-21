@@ -109,25 +109,30 @@ async function installEar(page: Page): Promise<void> {
       const taps: EarTap[] = [];
       window.__AAR_EAR_TAPS__ = taps;
       const answer = (device: string, markerAt: number, reactionMs: number) => {
+        // Answer the schedule, not the delivery: a delayed marker must not
+        // drag the scripted ear along with it.
+        const wait = Math.max(0, markerAt + reactionMs - performance.now());
         window.setTimeout(() => {
           const zone = document.querySelector('[data-calibration-tap]');
           if (zone === null) return;
           const tapAt = performance.now();
           zone.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
           taps.push({ device, markerAt, tapAt });
-        }, reactionMs);
+        }, wait);
       };
       const onMarker = (raw: unknown) => {
-        const payload = (raw as { payload?: { phase?: string } }).payload;
+        const payload = (raw as { payload?: { phase?: string; at?: number } }).payload;
         // Only the click's first frame is worth answering: the end marker says
         // the bytes are written, not that there is anything left to hear.
         if (payload?.phase !== 'start') return;
         const runs = window.__AAR__?.calibrationRuns() ?? [];
         const run = runs[runs.length - 1];
         if (run === undefined || run.endedAt !== null) return;
+        // The marker's own write time, not the arrival: the ear answers the
+        // sound, and the sound belongs to the write.
         answer(
           run.device,
-          performance.now(),
+          payload.at ?? performance.now(),
           run.device === options.slow ? options.slowMs : options.fastMs,
         );
       };
@@ -145,6 +150,45 @@ async function installEar(page: Page): Promise<void> {
   );
 }
 
+/**
+ * The ear that answers the schedule, not the event: it reads the admitted run
+ * and taps each beat at the time the sound is due plus its reaction. This is
+ * what a person does — the beat is heard, not delivered — and it is the only
+ * way to model a webview queue that holds the markers behind the taps.
+ */
+async function installScheduledEar(page: Page): Promise<void> {
+  await page.evaluate(
+    (options: { fast: string; fastMs: number; slow: string; slowMs: number }) => {
+      const answered = new Set<number>();
+      const timer = window.setInterval(() => {
+        const runs = window.__AAR__?.calibrationRuns() ?? [];
+        for (const [index, run] of runs.entries()) {
+          if (run.endedAt !== null || answered.has(index)) continue;
+          answered.add(index);
+          const reaction = run.device === options.slow ? options.slowMs : options.fastMs;
+          const period = run.gapMs + 90;
+          const taps = (window.__AAR_EAR_TAPS__ ??= []);
+          for (let beat = 0; beat < run.reps; beat += 1) {
+            const at = run.startedAt + run.leadMs + run.gapMs + beat * period + reaction;
+            const markerAt = at - reaction;
+            const wait = Math.max(0, at - performance.now());
+            window.setTimeout(() => {
+              const zone = document.querySelector('[data-calibration-tap]');
+              const tapAt = performance.now();
+              zone?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+              taps.push({ device: run.device, markerAt, tapAt });
+            }, wait);
+          }
+        }
+        if (runs.length > 0 && runs.every((run) => run.endedAt !== null)) {
+          window.clearInterval(timer);
+        }
+      }, 50);
+    },
+    { fast: FAST, fastMs: FAST_REACTION_MS, slow: SLOW, slowMs: SLOW_REACTION_MS },
+  );
+}
+
 /** The presses the ear made, read back out of the page. */
 async function earTaps(page: Page): Promise<EarTap[]> {
   return page.evaluate(() => window.__AAR_EAR_TAPS__ ?? []);
@@ -157,6 +201,28 @@ function median(values: number[]): number {
   if (middle === undefined) throw new Error('no tap was recorded for that device');
   return middle;
 }
+
+test('a marker that waits in the webview queue is still scored at its write time', async ({
+  page,
+}) => {
+  // The first train's events can sit in the webview's queue. The beat is the
+  // backend's write time, not the arrival: at 250 ms of queue the fast device's
+  // taps would read -190 ms — outside the -150 ms window — while the slow
+  // device's own latency would hide the same delay. The ear answers the
+  // schedule, as a person answers the sound, not the event.
+  await openApp(page);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Delay compensation', exact: true }).click();
+  await page.evaluate(() => window.__AAR__?.setToneDeliveryDelay(250));
+  await installScheduledEar(page);
+  const dialog = await openWizard(page);
+  await pickBothDevices(dialog);
+  await dialog.getByRole('button', { name: 'Start measuring' }).click();
+  // The result, not a transient count: under load the measure screen can pass
+  // from 0 to 2 valid taps between polls, and the point here is that both
+  // trains were measured at all.
+  await expect(dialog).toContainText('Aligned on', { timeout: 120_000 });
+});
 
 test('the tap button is the only place a pointer answers a beat', async ({ page }) => {
   // The first train opens with a lead of silence: a press there has no beat to

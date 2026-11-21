@@ -167,6 +167,13 @@ export async function setRouteVolume(
   await invoke('set_route_volume', { exeName, deviceId, percent });
 }
 
+/** The backend's calibration clock, in milliseconds since its first use. The
+ *  wizard syncs to it once per run so a marker's write time — not the moment
+ *  the event reached the webview — is what a tap is scored against. */
+export async function calibrationClock(): Promise<number> {
+  return invoke<number>('calibration_clock');
+}
+
 /** Play the delay wizard's test tone on one device: `reps` short bursts, each
  * bracketed by `calibration-tone` events. The wizard drives one beat train per
  * call — a fixed gap (`gapMs`) between clicks is the protocol, the grid the

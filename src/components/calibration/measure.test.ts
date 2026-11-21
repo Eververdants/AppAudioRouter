@@ -176,4 +176,24 @@ describe('TapScorer', () => {
     expect(grid.countFor('a')).toBe(2);
     expect(grid.history[1]).toMatchObject({ offset: 80, valid: true });
   });
+
+  it('holds a tap past the late window of the last delivered beat for the next marker', () => {
+    // The user answered the next device's first click, but its marker is still
+    // in the webview's queue. The nearest beat on the grid is the previous
+    // train's last one, far behind: scoring the tap against it throws the tap
+    // away and leaves the cursor there, so every later tap cascades the same
+    // way. Hold it instead; the marker that lands next is the beat it answers.
+    const grid = scorer();
+    playBeats(grid, train('a', 1000, 9));
+    for (let beat = 0; beat < 9; beat += 1) grid.pushTap(1000 + beat * PERIOD + 80);
+    expect(grid.countFor('a')).toBe(9);
+
+    const nextFirst = 1000 + 8 * PERIOD + 1900;
+    grid.pushTap(nextFirst + 240);
+    expect(grid.countFor('b')).toBe(0);
+
+    grid.pushBeat('b', nextFirst);
+    expect(grid.countFor('b')).toBe(1);
+    expect(grid.offsetsByDevice()['b']).toEqual([240]);
+  });
 });

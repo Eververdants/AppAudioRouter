@@ -58,6 +58,7 @@ export function bridgeCore(initial: BridgeState): void {
       refusals: [] as BridgeCalibrationBooks['refusals'],
       busy: false,
       active: null as { cancelRequested: boolean } | null,
+      deliveryDelayMs: 0,
       /** `CalibrationState::cancelled_run`: the run the last named cancel aimed
        *  at, which is the only start that mark may refuse. */
       cancelledRun: NO_RUN_TOKEN,
@@ -192,6 +193,9 @@ export function bridgeCore(initial: BridgeState): void {
     calibrationRuns: () => state.calibration.runs,
     calibrationTones: () => state.calibration.tones,
     calibrationRefusals: () => state.calibration.refusals,
+    setToneDeliveryDelay: (ms: number) => {
+      state.calibration.deliveryDelayMs = Math.max(0, ms);
+    },
     holdCalibrationStarts: (hold: boolean) => {
       const books = state.calibration;
       books.held = hold;

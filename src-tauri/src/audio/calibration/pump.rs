@@ -138,9 +138,14 @@ pub(super) fn pump(
                         // window never got leaves the wizard scoring the next
                         // tap against the previous beat, so the failure is
                         // logged rather than swallowed.
+                        // `at` is the backend's write time, not a courtesy:
+                        // the frontend converts it into its own clock, so the
+                        // beat does not move under the tap while the event waits
+                        // in the webview's queue.
+                        let at = super::clock_ms();
                         if let Err(e) = app.emit(
                             "calibration-tone",
-                            json!({ "index": rep, "phase": "start" }),
+                            json!({ "index": rep, "phase": "start", "at": at }),
                         ) {
                             warn!("could not deliver the tone start marker: {e}");
                         }
@@ -164,9 +169,10 @@ pub(super) fn pump(
                         end_marked = true;
                         // The end marker rides on the click's last write, so
                         // the two markers bracket exactly the click.
-                        if let Err(e) =
-                            app.emit("calibration-tone", json!({ "index": rep, "phase": "end" }))
-                        {
+                        if let Err(e) = app.emit(
+                            "calibration-tone",
+                            json!({ "index": rep, "phase": "end", "at": super::clock_ms() }),
+                        ) {
                             warn!("could not deliver the tone end marker: {e}");
                         }
                     }

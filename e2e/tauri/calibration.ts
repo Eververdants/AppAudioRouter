@@ -16,6 +16,11 @@ import type { BridgeCalibrationRun, BridgeDevice } from './types';
 export function registerCalibrationCommands(): void {
   const { state, handlers, deliver } = window.__AAR_BRIDGE__;
 
+  // `commands::calibration::calibration_clock`: the fake's clock is the page's
+  // own, so the offset the wizard measures is ~0 and a marker's `at` can be
+  // the scheduled deadline it was written at.
+  handlers.set('calibration_clock', () => performance.now());
+
   const {
     TONE_BURST_MS,
     TONE_REPS_DEFAULT,
@@ -178,11 +183,25 @@ export function registerCalibrationCommands(): void {
           // throw that reached this loop would strand the run — the burst would
           // never resolve, and the wizard would sit on the measure screen with
           // neither a sound nor an error to explain it.
-          try {
-            deliver('calibration-tone', { index: marker.index, phase: marker.phase });
-          } catch (error) {
-            console.error('[calibration] a tone subscriber failed', error);
-          }
+          const payload = {
+            index: marker.index,
+            phase: marker.phase,
+            // The write time, not the delivery time: the real pump stamps
+            // the first frame; the fake's schedule knows the same instant.
+            at: run.startedAt + marker.at,
+          };
+          const send = () => {
+            try {
+              deliver('calibration-tone', payload);
+            } catch (error) {
+              console.error('[calibration] a tone subscriber failed', error);
+            }
+          };
+          // The webview's event queue can hold a marker; `at` must not move
+          // with it. The spec turns this up to prove the point.
+          const delay = books.deliveryDelayMs;
+          if (delay > 0) window.setTimeout(send, delay);
+          else send();
           next += 1;
         }
         if (next >= markers.length && elapsed >= totalMs) {

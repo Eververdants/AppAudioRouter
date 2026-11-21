@@ -266,6 +266,7 @@ fn main() {
             commands::tuning::get_device_delays,
             commands::calibration::calibration_start,
             commands::calibration::calibration_cancel,
+            commands::calibration::calibration_clock,
             commands::memory::get_remembered_routes,
             commands::memory::clear_route,
             commands::tuning::set_device_volume,

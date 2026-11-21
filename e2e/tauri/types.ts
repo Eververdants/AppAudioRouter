@@ -132,6 +132,9 @@ export interface BridgeCalibrationBooks {
    *  that found no burst playing waits for the start it can only have been
    *  answering. */
   staleGeneration: number;
+  /** How late the fake delivers a marker after writing it, in ms — the webview
+   *  queue's delay, which the backend's own timestamp must survive. */
+  deliveryDelayMs: number;
   /** `CalibrationState::generation`: how many cancels the player has taken. */
   cancelGeneration: number;
   /** Starts the worker has not polled yet — see `holdCalibrationStarts`. */
@@ -252,6 +255,9 @@ export interface BridgeHandle {
    *  between the wizard's `invoke` and the player's `begin` until the spec opens
    *  the gate — the state the real backend is in while the command is in flight. */
   holdCalibrationStarts: (hold: boolean) => void;
+  /** Deliver tone markers this many ms after their write, to model a busy
+   *  webview queue. The marker's own `at` still names the write. */
+  setToneDeliveryDelay: (ms: number) => void;
 }
 
 /** The IPC surface `@tauri-apps/api/core` looks for on the global. The package

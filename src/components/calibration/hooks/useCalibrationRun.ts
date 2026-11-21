@@ -23,7 +23,7 @@ import { mintRunToken } from '@/components/calibration/runToken';
 import type { MeasureFailure, Step, ToneMarker } from '@/components/calibration/types';
 import { useBackendEvent } from '@/hooks/useBackendEvent';
 import { LATENCY_TARGET_MS } from '@/lib/delay';
-import { calibrationCancel, calibrationStart } from '@/lib/invoke';
+import { calibrationCancel, calibrationClock, calibrationStart } from '@/lib/invoke';
 import type { AudioDevice } from '@/lib/types';
 import { useRouterStore } from '@/stores/routerStore';
 
@@ -99,6 +99,40 @@ export function useCalibrationRun({
   /** The grid the taps are scored on: one per run, continuous across trains. */
   const scorer = useRef<TapScorer | null>(null);
   const currentDeviceRef = useRef<string | null>(null);
+  /** The page clock minus the backend clock: `marker.at + clockOffset` is the
+   *  instant the click was written, in `performance.now()`'s clock. */
+  const clockOffset = useRef(0);
+  /** Whether the offset above is real; false falls back to the arrival time. */
+  const clockSynced = useRef(false);
+
+  /**
+   * Measure the offset between the backend's clock and the page's.
+   *
+   * A marker's `at` is when the click's first frame was written; its arrival is
+   * later by however long the webview's queue was. Timing the beat by arrival
+   * made the first train's markers late enough to put a fast device's taps
+   * before the beat, outside the early window, while a Bluetooth device's own
+   * latency hid the same delay. A round trip is enough for a local IPC clock:
+   * the midpoint estimate carries half the round trip, a millisecond or two.
+   *
+   * Failure is not fatal: the arrival time is the old behaviour, and the taps
+   * still score (with the old skew). The wizard never blocks on it for long.
+   */
+  const syncClock = useCallback(async () => {
+    clockSynced.current = false;
+    try {
+      const before = performance.now();
+      const backend = await calibrationClock();
+      const after = performance.now();
+      const offset = (before + after) / 2 - backend;
+      if (Number.isFinite(offset)) {
+        clockOffset.current = offset;
+        clockSynced.current = true;
+      }
+    } catch {
+      /* no clock command (an older backend): fall back to arrival times */
+    }
+  }, []);
 
   /**
    * Plays one train per device until every session device has MIN_VALID taps
@@ -120,6 +154,11 @@ export function useCalibrationRun({
     async (myRun: number, myToken: number, restrict: string[] | null) => {
       const alive = () => runId.current === myRun;
       try {
+        // The first train waits for the clock: its markers are the ones the
+        // queue is most likely to delay, and a beat timed by arrival is not the
+        // beat the user heard.
+        await syncClock();
+        if (!alive()) return;
         const batch = restrict ?? selectedRef.current;
         const noTaps: string[] = [];
         setPhaseTotal(batch.length);
@@ -200,7 +239,7 @@ export function useCalibrationRun({
         if (alive()) measuring.current = false;
       }
     },
-    [addLog, t],
+    [addLog, syncClock, t],
   );
 
   const beginMeasure = useCallback(() => {
@@ -251,8 +290,13 @@ export function useCalibrationRun({
       const device = currentDeviceRef.current;
       const grid = scorer.current;
       if (device === null || grid === null) return;
-      grid.pushBeat(device, performance.now());
-      const at = performance.now();
+      // The backend's write time, converted into the page's clock. The arrival
+      // time is only the fallback for a backend that did not stamp the marker.
+      const at =
+        clockSynced.current && payload.at !== undefined && Number.isFinite(payload.at)
+          ? payload.at + clockOffset.current
+          : performance.now();
+      grid.pushBeat(device, at);
       setPulse((p) => p + 1);
       setBeatAt(at);
       setBeatGap(

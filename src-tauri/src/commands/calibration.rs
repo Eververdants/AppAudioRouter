@@ -89,6 +89,19 @@ pub async fn calibration_start(
     .map_err(|e| e.to_string())
 }
 
+/// The clock the `calibration-tone` markers are stamped with, in milliseconds
+/// since the process first asked for it.
+///
+/// The frontend calls this once per run and keeps the offset between the two
+/// clocks; a marker's `at` is then converted into the page's clock instead of
+/// being replaced by its arrival time. Event-queue delays are real — the first
+/// train of a run can arrive late enough to read a fast device's taps as early —
+/// and a beat time that waited in a queue is not the beat the user heard.
+#[tauri::command]
+pub fn calibration_clock() -> f64 {
+    audio::calibration::clock_ms()
+}
+
 /// Ask the running calibration to stop. The start command resolves with an
 /// error shortly after; the frontend that called cancel simply ignores it.
 ///

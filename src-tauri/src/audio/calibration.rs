@@ -5,13 +5,17 @@
 //! The backend's job is only to make the beat predictable and to mark it. Each
 //! click is bracketed by two `calibration-tone` events — `start` when the
 //! click's first frame is written into the endpoint, `end` when the last one
-//! is — and the frontend timestamps those arrivals and the user's taps against
-//! its own clock. A tap's *offset* is its distance from the beat it answers;
-//! everything the measurements share — the personal tap bias, the write-ahead
-//! padding this player keeps, the event delivery — is common to every device
-//! and cancels when one device's median offset is subtracted from another's.
-//! That difference is the whole product: the wizard writes compensation
-//! values, never absolutes.
+//! is — and both carry the backend's own write time (`at`). The frontend syncs
+//! its clock to this process clock once per run (`calibration_clock`) and
+//! scores the user's taps against the write, not against when the event
+//! happened to reach the webview: an event queue that holds the first train's
+//! markers can put a fast device's taps "before" the beat and outside the early
+//! window, while a Bluetooth device's own latency hides the same delay.
+//! A tap's *offset* is its distance from the beat it answers; everything the
+//! measurements share — the personal tap bias, the write-ahead padding this
+//! player keeps — is common to every device and cancels when one device's
+//! median offset is subtracted from another's. That difference is the whole
+//! product: the wizard writes compensation values, never absolutes.
 //!
 //! The train is a **metronome**, and the steadiness is the protocol, not a
 //! simplification. The old scheme drew a random gap before every burst so the
@@ -62,6 +66,30 @@ mod player;
 mod pump;
 mod schedule;
 mod state;
+
+use std::sync::OnceLock;
+use std::time::Instant;
+
+/// The process clock every `calibration-tone` marker is stamped with, in
+/// milliseconds since the first call.
+///
+/// The marker carries this instead of leaving the frontend to time its arrival:
+/// a Tauri event waits in the webview's queue, and on the first train that wait
+/// can be long enough to put a fast device's taps "before" the beat and outside
+/// the early window — while a Bluetooth device's own latency hides the same
+/// delay. One origin for the command the frontend syncs against and the pump
+/// that stamps the write, so the two numbers are the same clock.
+static CLOCK_ORIGIN: OnceLock<Instant> = OnceLock::new();
+
+/// Milliseconds since the process clock's first use — the number the frontend
+/// converts into its own clock with a round-trip offset (`calibration_clock`).
+pub fn clock_ms() -> f64 {
+    CLOCK_ORIGIN
+        .get_or_init(Instant::now)
+        .elapsed()
+        .as_secs_f64()
+        * 1000.0
+}
 
 // The paths the rest of the crate names, re-exported so they keep resolving as
 // `audio::calibration::X`. The submodules themselves stay private: the gate and

@@ -166,6 +166,14 @@ export class TapScorer {
         }
       }
       if (best === null) return null;
+      const nearest = this.beats[best] as { device: string; at: number };
+      // Past the late window of the nearest beat already on the grid: this tap
+      // cannot be answering that one. The beat it does answer may still be in
+      // flight — an event queue, or the first beat after a train change — so
+      // hold it for the next marker instead of pinning it to a distant beat and
+      // throwing it away. A tap too early for a beat already on the grid is
+      // still scored against it (and invalid): its beat is known.
+      if (at > nearest.at && at - nearest.at > this.lateMs) return null;
       return this.accept(best as number, at);
     }
     // Locked: the tap answers one of the next beats, counted forward — never

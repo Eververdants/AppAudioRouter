@@ -5,6 +5,10 @@ export type Step = 'select' | 'measure' | 'result';
 export interface ToneMarker {
   index: number;
   phase: 'start' | 'end';
+  /** When the backend wrote the click's first (or last) frame, in the backend
+   *  clock the wizard synced to. Absent only from an older backend or a test
+   *  fake, where the arrival time is the fallback. */
+  at?: number;
 }
 
 /** Why the run stopped short of a result, when it did. */
