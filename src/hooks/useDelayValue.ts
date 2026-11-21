@@ -9,8 +9,9 @@ interface Draft {
 }
 
 /**
- * Editing state for one device's delay compensation, shared by the controls
- * that expose it (the capsule on the router stage and the settings rows).
+ * Editing state for one device's delay compensation, shared by the two controls
+ * that expose it: the router stage's copy row and the settings page's device
+ * row. Both mount `DelayStepper`, and both write the device's one value.
  *
  * The field keeps a local draft while it is being typed in and commits on blur
  * (persist + notify the engine); the store applies the change optimistically and
