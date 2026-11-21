@@ -19,8 +19,6 @@
     "retry": "Retry",
     "pid": "PID {{pid}}",
     "outputsCount": "out ×{{n}}",
-    "ringSounding": "Making sound",
-    "ringSilent": "Not making sound",
     "feedsCount": "feeding {{n}}",
     "selectHint": "Add to selection",
     "stopRoute": "Stop and return to the system default",

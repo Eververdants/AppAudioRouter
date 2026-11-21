@@ -23,7 +23,6 @@ const TONE_CLASS: Record<RingTone, string> = {
 export function Ring({
   tone = 'idle',
   size = 16,
-  live = false,
   className = '',
   title,
 }: {
@@ -32,17 +31,13 @@ export function Ring({
   tone?: RingTone;
   /** Outer diameter, in px. */
   size?: number;
-  /** Sound is coming out of this one right now. */
-  live?: boolean;
   className?: string;
   /** Pointer-only hint. The ring is aria-hidden — the row it sits in carries
    *  the accessible name — so this exists for the eye that cannot yet tell a
    *  status lamp from a radio dial. */
   title?: string;
 }) {
-  const classes = ['con-ring', TONE_CLASS[tone], live ? 'con-ring-live' : '', className]
-    .filter(Boolean)
-    .join(' ');
+  const classes = ['con-ring', TONE_CLASS[tone], className].filter(Boolean).join(' ');
   return (
     <span
       aria-hidden="true"

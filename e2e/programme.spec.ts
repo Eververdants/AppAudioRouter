@@ -22,9 +22,9 @@ import {
 
 test('a programme still sounds when a sibling process makes the sound', async ({ page }) => {
   // Every reader asks per program: the process rendering audio is often not
-  // the one the list addresses, and a row saying 未在播放 while its sibling
-  // pulses reads as the route having failed. The list folds to one row per
-  // program, so the row that lights is the program's own.
+  // the one the list addresses, and a programme shown silent while its sibling
+  // sounds reads as the route having failed. The list folds to one row per
+  // program, so the lamp that lights is the program's own.
   await openApp(page, {
     sessions: [
       { pid: 1001, exe_name: 'music.exe' },
@@ -33,10 +33,13 @@ test('a programme still sounds when a sibling process makes the sound', async ({
   });
 
   await emit(page, 'session-activity', { pid: 1003, active: true });
-  await expect(railRow(page, 1001).locator('.con-ring')).toHaveClass(/con-ring-live/);
 
-  // The stage's preview reads the same answer for the programme it names.
+  // The stage's preview reads the same answer for the programme it names: the
+  // band's lamp is where "this programme is sounding" is worn.
   await appRow(page, 'music.exe').click();
+  await expect(
+    page.locator('main [data-program-preview="music.exe"] [data-sounding-lamp]'),
+  ).toHaveClass(/led-accent/);
   await expect(page.locator('main [data-program-preview="music.exe"]')).toContainText('music.exe');
 });
 

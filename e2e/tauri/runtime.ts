@@ -180,13 +180,6 @@ export function bridgeCore(initial: BridgeState): void {
     setSessions: (sessions: BridgeSession[]) => {
       state.sessions = sessions;
     },
-    setFocused: (focused: boolean) => {
-      // The app's liveness gate re-reads `document.hasFocus()` when the shell
-      // says the window gained or lost focus, so this is the window's own
-      // blur — not a stub of the hook.
-      window.__AAR_WINDOW_FOCUSED__ = focused;
-      window.dispatchEvent(new Event(focused ? 'focus' : 'blur'));
-    },
     setDevices: (devices: BridgeDevice[]) => {
       state.devices = devices;
     },

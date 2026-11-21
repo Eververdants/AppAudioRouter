@@ -19,8 +19,6 @@
     "retry": "重试",
     "pid": "PID {{pid}}",
     "outputsCount": "输出 ×{{n}}",
-    "ringSounding": "正在出声",
-    "ringSilent": "未在出声",
     "feedsCount": "送入 {{n}}",
     "selectHint": "加入选中",
     "stopRoute": "停止并回到系统默认",

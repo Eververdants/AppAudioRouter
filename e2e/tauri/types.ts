@@ -232,9 +232,6 @@ export interface BridgeHandle {
   setSessions: (sessions: BridgeSession[]) => void;
   setDevices: (devices: BridgeDevice[]) => void;
   setFailing: (commands: FailingCommands) => void;
-  /** Say whether the window holds the OS focus, the way the shell would, and
-   *  hand the app the matching event. */
-  setFocused: (focused: boolean) => void;
   /** Forget the recorded calls, so a later assertion sees only new ones. */
   resetCalls: () => void;
   /** Every calibration run the tone player admitted, in order. */
@@ -282,9 +279,5 @@ declare global {
      *  any command domain reads it — every init script of one page runs in the
      *  order it was added, so this is always there by the time a domain asks. */
     __AAR_BRIDGE__: BridgeBoot;
-    /** The shell's answer to `document.hasFocus()`, pinned so a spec does not
-     *  depend on which parallel worker happened to hold focus. `setFocused`
-     *  moves it for the specs that are about the gate itself. */
-    __AAR_WINDOW_FOCUSED__?: boolean;
   }
 }

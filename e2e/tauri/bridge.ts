@@ -36,21 +36,11 @@ import type { BridgeState } from './types';
 
 /** Installs the fake runtime into every page this context opens. */
 export async function installBridge(page: Page, state: BridgeState): Promise<void> {
-  // The liveness gate reads `document.hasFocus()`, which in a headless browser
-  // belongs to whichever parallel worker last held focus — a coin flip unrelated
-  // to what a spec asserts. The gate's three conditions stay the app's business;
-  // here the focus half is pinned so the flow tests only depend on the events
-  // they themselves emit.
-  //
-  // The language is pinned for the same reason: the app picks it from
+  // The language is pinned for the specs' sake: the app picks it from
   // `navigator.language`, so every string these specs match on would come out in
   // the machine's own language — a zh-CN box would fail the whole suite on text
   // that has nothing to do with what any of them tests.
   await page.addInitScript(() => {
-    window.__AAR_WINDOW_FOCUSED__ = true;
-    Object.defineProperty(document, 'hasFocus', {
-      value: () => window.__AAR_WINDOW_FOCUSED__ !== false,
-    });
     try {
       // Key shared with `src/i18n/index.ts`; unreadable storage (the about:blank
       // this also runs on) just falls back to the system language.

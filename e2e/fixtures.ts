@@ -54,18 +54,6 @@ export async function setFailing(page: Page, commands: string[]): Promise<void> 
   await page.evaluate((next) => window.__AAR__?.setFailing(next), commands);
 }
 
-/**
- * Take the window out of the OS focus — or hand it back — the way the shell
- * would, event included.
- *
- * The sound-flow gate is the app's only reason to stop painting, and it reads
- * the focus from the document, which the bridge holds open for parallel
- * workers. This is the one door through which a spec can close it.
- */
-export async function setWindowFocused(page: Page, focused: boolean): Promise<void> {
-  await page.evaluate((next) => window.__AAR__?.setFocused(next), focused);
-}
-
 export async function resetCalls(page: Page): Promise<void> {
   await page.evaluate(() => window.__AAR__?.resetCalls());
 }
@@ -101,9 +89,8 @@ export function appRow(page: Page, exeName: string) {
 /**
  * One whole row of the app list, by process.
  *
- * `appRow` is the name button a click needs; the ring the row wears sits
- * beside it, and two processes of one executable share a name — so anything
- * reading a row's own state addresses it by pid.
+ * `appRow` is the name button a click needs; two processes of one executable
+ * share a name — so anything reading a row's own state addresses it by pid.
  */
 export function railRow(page: Page, pid: number) {
   return page.locator(`aside [data-rail-row="${pid}"]`);

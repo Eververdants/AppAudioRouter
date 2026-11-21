@@ -5,9 +5,7 @@ import type { AudioSession } from '@/lib/types';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { Icon } from '@/components/ui/Icon';
 import { ProcessIcon } from '@/components/ui/ProcessIcon';
-import { Ring } from '@/components/ui/Ring';
 import { Spinner } from '@/components/ui/Spinner';
-import { useLiveness } from '@/hooks/useLiveness';
 import { useProgramRoutes } from '@/hooks/useProgramRoutes';
 import { FADE, MAIN_THREAD_TRANSFORM, SPRING_GLIDE, SPRING_TAP } from '@/lib/motion';
 import { isEditableTarget } from '@/lib/productionGuards';
@@ -53,11 +51,6 @@ export function ProgramRail() {
   const defaultDeviceId = useRouterStore((s) => s.defaultDeviceId);
   const refreshSessions = useRouterStore((s) => s.refreshSessions);
   const refreshing = useRouterStore((s) => s.sessionsRefreshing);
-
-  // The one loop this list is allowed to run — a ring pulsing because a
-  // programme is making sound — waits on somebody being able to see it. A
-  // background window owes nobody a repaint.
-  const liveness = useLiveness();
 
   const sessionsError = useRouterStore((s) => s.sessionsError);
   const stopAllRoutes = useRouterStore((s) => s.stopAllRoutes);
@@ -358,7 +351,6 @@ export function ProgramRail() {
                 // finds no entry and returns, leaving the route running under
                 // the process it names.
                 stopOwner={ownerByPid[program.pid] ?? program.pid}
-                liveness={liveness}
               />
             );
           })}
@@ -385,11 +377,9 @@ export function ProgramRail() {
 const NO_TARGETS: string[] = [];
 
 /**
- * One programme row, remembered: a play/pause flip anywhere in the system
- * rebuilds the store's sounding tables, and without this the whole list —
- * every row re-measuring itself for its layout travel — repainted for each
- * one. The row subscribes to its own programme's voice instead, as one boolean,
- * so a flip repaints only the rows of the programme that moved.
+ * One programme row, remembered: store ticks that change nothing here — a
+ * meter moving somewhere else, another programme's refresh — must not make
+ * every row re-measure itself for its layout travel.
  */
 const RailRow = memo(function RailRow({
   program,
@@ -400,7 +390,6 @@ const RailRow = memo(function RailRow({
   isSelected,
   isSubject,
   stopOwner,
-  liveness,
 }: {
   /** The folded row: one program, addressed by its lowest live process. */
   program: ProgramRow;
@@ -415,20 +404,12 @@ const RailRow = memo(function RailRow({
   isSelected: boolean;
   isSubject: boolean;
   stopOwner: number;
-  liveness: boolean;
 }) {
   const { t } = useTranslation();
   const selectProcess = useRouterStore((s) => s.selectProcess);
   const toggleProcessSelection = useRouterStore((s) => s.toggleProcessSelection);
   const stopRoute = useRouterStore((s) => s.stopRoute);
   const joined = isSelected && !isSubject;
-  // The ring reports the same fact it reports everywhere else — this
-  // programme is making sound — so an unrouted programme pulses too;
-  // its tone, not its pulse, is what says whether its audio has a
-  // route. Read per programme, because the process rendering the sound is
-  // often not the one this row addresses. `useLiveness` is the loop's
-  // only other gate.
-  const sounding = useRouterStore((s) => s.soundingExes[program.key] === true) && liveness;
   // The window names the program something a person can read; the exe is the
   // identity this app remembers and routes by, so it stays on the record line
   // whenever it says something the name does not. "Music" over
@@ -625,21 +606,9 @@ const RailRow = memo(function RailRow({
           {isSelected && <Icon name="check" size={10} strokeWidth={2.25} />}
         </button>
 
-        {/* The lamp, at the row's far end where status columns live: it
-            reports this programme is making sound, and its tone says whether
-            that sound has a route. Leading with it used to make every row
-            read as a radio selector — a lamp belongs beside the ✕, not
-            beside the name. */}
-        <Ring
-          size={12}
-          tone={targets.length > 0 ? 'main' : 'idle'}
-          live={sounding}
-          title={sounding ? t('rail.ringSounding') : t('rail.ringSilent')}
-        />
-
         {/* The stop slot is always here, even on a row with nothing to stop:
-            the ring beside it is a column, and a column that shifts left by a
-            button's width the moment a route lands is not one. */}
+            a column that shifts left by a button's width the moment a route
+            lands is not one. */}
         <span
           className={`flex h-6 w-6 flex-none items-center justify-center ${
             targets.length > 0
