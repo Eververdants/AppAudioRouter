@@ -206,12 +206,15 @@ export function ProgramRail() {
             transformTemplate={MAIN_THREAD_TRANSFORM}
             className="flex-none overflow-hidden"
           >
-            {/* One hairline and the words: no glyph before the placeholder,
-                no shortcut badge after it — a field that says "type here" is
-                self-explaining, and the rail is a column of names, not of
-                controls. The line takes the accent only when the field has
-                the key. */}
+            {/* The field's own glyph from the one icon set, on the hairline
+                field: the line still says "type here", and the mark says
+                what the words are for before they are read. */}
             <div className="relative px-2 pb-2">
+              <Icon
+                name="search"
+                size={13}
+                className="pointer-events-none absolute left-4 top-4 -translate-y-1/2 text-text-muted"
+              />
               <input
                 ref={searchRef}
                 type="text"
