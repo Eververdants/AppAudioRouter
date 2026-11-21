@@ -114,35 +114,29 @@ export function FeedTargets() {
       <section className="cc plate overflow-hidden rounded-card">
         {/* The group's name, and the one control it needs: a field for the
             app that is not making sound. It sits in the header because a
-            search box of its own row made four programmes look like a form. */}
+            search box of its own row made four programmes look like a form.
+            The same hairline as the app list's field — no recess, no glyph. */}
         <div className="groove-b flex h-10 items-center gap-3 px-4">
           <span className="flex-none text-xs font-medium text-text-muted">
             {t('rack.feedTitle')}
           </span>
-          <div className="relative ml-auto w-[220px] min-w-0">
-            <Icon
-              name="search"
-              size={12}
-              className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-text-muted"
-            />
-            <input
-              type="text"
-              value={query}
-              onChange={(event) => setQuery(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                // Escape clears the query first — the toast layer's own Escape
-                // stands down for it the same way the old picker's did.
-                if (event.key === 'Escape' && query !== '') {
-                  setQuery('');
-                  event.stopPropagation();
-                }
-              }}
-              placeholder={t('rack.feedSearch')}
-              aria-label={t('rack.feedSearch')}
-              title={t('rack.feedHint')}
-              className="well h-7 w-full rounded-ctl pl-7 pr-2 text-xs text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
-            />
-          </div>
+          <input
+            type="text"
+            value={query}
+            onChange={(event) => setQuery(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              // Escape clears the query first — the toast layer's own Escape
+              // stands down for it the same way the old picker's did.
+              if (event.key === 'Escape' && query !== '') {
+                setQuery('');
+                event.stopPropagation();
+              }
+            }}
+            placeholder={t('rack.feedSearch')}
+            aria-label={t('rack.feedSearch')}
+            title={t('rack.feedHint')}
+            className="ml-auto h-7 w-[220px] min-w-0 border-b border-line bg-transparent pl-0 pr-1 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted hover:border-line-strong focus:border-accent"
+          />
         </div>
 
         {/* The carrier, named where the wire would land: a rule recorded with

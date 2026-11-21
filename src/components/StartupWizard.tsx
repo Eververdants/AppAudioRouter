@@ -422,17 +422,6 @@ function WelcomeStep() {
   const { t } = useTranslation();
   return (
     <div>
-      {/* The mark the whole interface is made of, at brand size: the outer
- ring says what the app is, the core says sound is its business. */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={FADE}
-        transformTemplate={MAIN_THREAD_TRANSFORM}
-        className="mb-6"
-      >
-        <Ring size={40} tone="main" />
-      </motion.div>
       <h1 className="text-lg font-semibold tracking-tight text-text-primary">
         {t('wizard.welcomeTitle', { product: t('productName') })}
       </h1>

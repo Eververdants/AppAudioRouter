@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
+import { Icon } from '@/components/ui/Icon';
 import { useDialogKeys } from '@/components/calibration/hooks/useDialogKeys';
 import { diagnosePath, exportDiagnosis, getOsSupport, revealInExplorer } from '@/lib/invoke';
 import type { OsSupport, PathStage } from '@/lib/types';
@@ -305,9 +306,9 @@ export function DiagnosticsSheet() {
               onClick={closeDiagnostics}
               aria-label={t('diag.close')}
               title={t('diag.close')}
-              className="pressable flex h-8 w-8 flex-none items-center justify-center rounded-ctl text-xs text-text-muted outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:bg-surface-hover focus-visible:text-text-primary"
+              className="pressable flex h-8 w-8 flex-none items-center justify-center rounded-ctl text-text-muted outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:bg-surface-hover focus-visible:text-text-primary"
             >
-              ✕
+              <Icon name="close" size={12} />
             </button>
           </div>
         </div>
