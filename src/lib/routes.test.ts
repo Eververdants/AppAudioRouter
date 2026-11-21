@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AudioSession } from '@/lib/types';
-import { programEntryOf, programOwners, programRoutes } from './routes';
+import { programEntryOf, programOwners, programRows, programRoutes } from './routes';
 
 const BROWSER_TAB: AudioSession = { pid: 2002, exe_name: 'browser.exe' };
 const BROWSER_MAIN: AudioSession = { pid: 2001, exe_name: 'browser.exe' };
@@ -120,5 +120,67 @@ describe('programRoutes', () => {
       2001: ['speakers'],
       2002: ['speakers'],
     });
+  });
+});
+
+describe('programRows', () => {
+  it('folds the processes of one program into one row', () => {
+    // One route is one program's, so the list draws what routing addresses:
+    // the executable, whatever number of processes hold sessions on it.
+    const rows = programRows([
+      { pid: 2001, exe_name: 'browser.exe' },
+      { pid: 2002, exe_name: 'browser.exe' },
+      { pid: 2003, exe_name: 'other.exe' },
+    ]);
+    expect(rows).toEqual([
+      { key: 'browser.exe', exe: 'browser.exe', pid: 2001, name: null, members: 2 },
+      { key: 'other.exe', exe: 'other.exe', pid: 2003, name: null, members: 1 },
+    ]);
+  });
+
+  it('addresses the row by the lowest pid, whatever order the list came in', () => {
+    // The lowest pid is the address every per-app write uses; picking the one
+    // the walk happened to meet first would move the row's own actions between
+    // two refreshes of the same state.
+    const rows = programRows([
+      { pid: 2002, exe_name: 'browser.exe' },
+      { pid: 2001, exe_name: 'browser.exe' },
+    ]);
+    expect(rows.map((row) => row.pid)).toEqual([2001]);
+  });
+
+  it('spells the executable the way its lowest process spells it', () => {
+    // The same image can arrive spelled two ways across its processes; the
+    // row stands for the program, and the program's address is its lowest
+    // process, so the spelling follows that one.
+    const rows = programRows([
+      { pid: 2002, exe_name: 'browser.exe' },
+      { pid: 2001, exe_name: 'Browser.exe' },
+    ]);
+    expect(rows.map((row) => row.exe)).toEqual(['Browser.exe']);
+    expect(rows.map((row) => row.key)).toEqual(['browser.exe']);
+  });
+
+  it('names the program by the first window title its processes carry', () => {
+    // The process that owns a window speaks for the program; a process with
+    // only a file description does not displace it. A program no process
+    // titles falls back to nothing, and the row prints the executable itself.
+    const rows = programRows([
+      { pid: 2001, exe_name: 'browser.exe' },
+      { pid: 2002, exe_name: 'browser.exe', display_name: 'A quiet tab' },
+      { pid: 2003, exe_name: 'browser.exe', display_name: 'Another tab' },
+    ]);
+    expect(rows.map((row) => row.name)).toEqual(['A quiet tab']);
+    expect(programRows([{ pid: 1, exe_name: 'music.exe' }]).map((r) => r.name)).toEqual([null]);
+  });
+
+  it('keeps the order of its input, so a filtered list folds in place', () => {
+    // The caller filters and sorts before it folds; the fold must not
+    // reshuffle what it is handed.
+    const rows = programRows([
+      { pid: 2003, exe_name: 'other.exe' },
+      { pid: 2001, exe_name: 'browser.exe' },
+    ]);
+    expect(rows.map((row) => row.key)).toEqual(['other.exe', 'browser.exe']);
   });
 });

@@ -11,17 +11,27 @@ import { useLiveness } from '@/hooks/useLiveness';
 import { useProgramRoutes } from '@/hooks/useProgramRoutes';
 import { FADE, MAIN_THREAD_TRANSFORM, SPRING_GLIDE, SPRING_TAP } from '@/lib/motion';
 import { isEditableTarget } from '@/lib/productionGuards';
-import { heardDevices, programEntryOf, programOwners } from '@/lib/routes';
+import {
+  heardDevices,
+  programEntryOf,
+  programOwners,
+  programRows,
+  type ProgramRow,
+} from '@/lib/routes';
 import { useRouterStore } from '@/stores/routerStore';
 
 /**
  * The app list: every programme making sound, and where each one is playing.
  *
- * A plain click selects the one programme the rack's plug buttons will act on —
- * the everyday path, one program at a time — and the row's checkbox (or
- * Ctrl+click) adds to the selection, which is how a plug reaches several
- * programmes at once. The list answers "who is here and where do they play";
- * the rack answers "what is plugged where".
+ * One row per **programme** — the executable, not each of its processes —
+ * because the route is the programme's: Windows keeps one per-app assignment
+ * per image, so a browser's five processes were five identical rows that moved
+ * together, and a list that drew them separately was promising five routable
+ * things where there is one. A plain click selects the one programme the
+ * rack's plug buttons will act on — the everyday path, one program at a time —
+ * and the row's checkbox (or Ctrl+click) adds to the selection, which is how a
+ * plug reaches several programmes at once. The list answers "who is here and
+ * where do they play"; the rack answers "what is plugged where".
  */
 export function ProgramRail() {
   const { t } = useTranslation();
@@ -31,14 +41,14 @@ export function ProgramRail() {
   const selectedPids = useRouterStore((s) => s.selectedPids);
   const routedPids = useRouterStore((s) => s.routedPids);
   const feeds = useRouterStore((s) => s.feeds);
-  // The route each row reads, keyed by its own pid: a program's sibling
-  // processes carry the same route as the one holding it, so a browser window
-  // whose route lives on another process still says where its sound goes —
-  // and offers the way out.
+  // The route each row reads, keyed by its lowest pid: a program's sibling
+  // processes carry the same route as the one holding it, so the row of a
+  // browser whose route lives on another process still says where its sound
+  // goes — and offers the way out.
   const routesByPid = useProgramRoutes();
   // Which process holds each program's route, folded once for the whole list:
-  // a row's ✕ has to address the holder, and the row can be any process of the
-  // program.
+  // a row's ✕ has to address the holder, not whichever process the fold put
+  // on the row.
   const ownerByPid = useMemo(() => programOwners(sessions, routedPids), [sessions, routedPids]);
   const defaultDeviceId = useRouterStore((s) => s.defaultDeviceId);
   const refreshSessions = useRouterStore((s) => s.refreshSessions);
@@ -101,21 +111,33 @@ export function ProgramRail() {
     return () => window.removeEventListener('keydown', onKey);
   }, [sessions.length]);
 
-  /** The rows on screen: filtered by what was typed, routed programmes first.
-   *  A stable sort keeps the enumeration order within each group, so rows do
-   *  not reshuffle among themselves while audio comes and goes. */
-  const visibleSessions = useMemo(() => {
+  /**
+   * The rows on screen: filtered by what was typed, routed programmes first.
+   *
+   * The list folds to one row per **program** before anything is drawn: the
+   * route is the executable's (the audio service keeps one per-app assignment
+   * per image), so a browser's five processes are one routable thing and the
+   * rows used to say otherwise — five identical names, and plugging one moved
+   * all five. The fold happens after the filter and before the sort, so a
+   * keystroke still finds a program by any of its processes' pids, and the
+   * row's identity is the executable: a sibling leaving updates the row rather
+   * than emptying a slot.
+   *
+   * A stable sort keeps the enumeration order within each group, so rows do
+   * not reshuffle among themselves while audio comes and goes.
+   */
+  const visiblePrograms = useMemo(() => {
     const q = filter.trim().toLowerCase();
     // The record line prints the PID, so the field has to answer it: typing
-    // the figure the row shows is how two windows of one program are told
-    // apart, and a search that ignored it would refuse the one identifier the
-    // list puts in front of the reader.
+    // the figure the row shows is how a program is found by the one process
+    // the reader knows, and a search that ignored it would refuse the one
+    // identifier the list puts in front of the reader.
     const matches = (s: AudioSession) =>
       s.exe_name.toLowerCase().includes(q) ||
       (s.display_name ?? '').toLowerCase().includes(q) ||
       String(s.pid).includes(q);
     const filtered = q ? sessions.filter(matches) : sessions;
-    return [...filtered].sort(
+    return programRows(filtered).sort(
       (a, b) => (routesByPid[b.pid]?.length ?? 0) - (routesByPid[a.pid]?.length ?? 0),
     );
   }, [sessions, filter, routesByPid]);
@@ -255,7 +277,7 @@ export function ProgramRail() {
             card had left, which is most of the rail when the list holds two
             apps. Absolute here it weighs nothing and simply cross-fades. */}
         <AnimatePresence initial={false}>
-          {visibleSessions.length === 0 && (
+          {visiblePrograms.length === 0 && (
             <motion.div
               key="empty"
               initial={{ opacity: 0 }}
@@ -313,29 +335,29 @@ export function ProgramRail() {
             worth watching, so each row fades where it stands and *travels* to
             its new place rather than being redrawn there. */}
         <AnimatePresence initial={false}>
-          {visibleSessions.map((session) => {
-            const isSelected = selectedPids.includes(session.pid);
+          {visiblePrograms.map((program) => {
+            const isSelected = selectedPids.includes(program.pid);
             // How many wires leave this program, read through its owner: the
             // route and the feed map are both keyed by the holder pid.
-            const feedOwner = programEntryOf(sessions, feeds, session.pid);
+            const feedOwner = programEntryOf(sessions, feeds, program.pid);
             const feedCount = feedOwner === undefined ? 0 : (feeds[feedOwner]?.length ?? 0);
             return (
               <RailRow
-                key={session.pid}
-                session={session}
-                targets={routesByPid[session.pid] ?? NO_TARGETS}
-                targetNames={(routesByPid[session.pid] ?? NO_TARGETS).map(
+                key={program.key}
+                program={program}
+                targets={routesByPid[program.pid] ?? NO_TARGETS}
+                targetNames={(routesByPid[program.pid] ?? NO_TARGETS).map(
                   (id) => nameById.get(id) ?? null,
                 )}
-                direct={heardAway(session.pid)}
+                direct={heardAway(program.pid)}
                 feedCount={feedCount}
                 isSelected={isSelected}
-                isSubject={selectedPids[0] === session.pid}
+                isSubject={selectedPids[0] === program.pid}
                 // The route is the program's, held under whichever process it
                 // was applied to. Stop that one: `stopRoute` of a sibling pid
                 // finds no entry and returns, leaving the route running under
                 // the process it names.
-                stopOwner={ownerByPid[session.pid] ?? session.pid}
+                stopOwner={ownerByPid[program.pid] ?? program.pid}
                 liveness={liveness}
               />
             );
@@ -370,7 +392,7 @@ const NO_TARGETS: string[] = [];
  * so a flip repaints only the rows of the programme that moved.
  */
 const RailRow = memo(function RailRow({
-  session,
+  program,
   targets,
   targetNames,
   direct,
@@ -380,7 +402,8 @@ const RailRow = memo(function RailRow({
   stopOwner,
   liveness,
 }: {
-  session: AudioSession;
+  /** The folded row: one program, addressed by its lowest live process. */
+  program: ProgramRow;
   targets: string[];
   /** The targets' display names, in the route's own order (the main output
    *  leads); null where a device has left the list. */
@@ -399,27 +422,25 @@ const RailRow = memo(function RailRow({
   const toggleProcessSelection = useRouterStore((s) => s.toggleProcessSelection);
   const stopRoute = useRouterStore((s) => s.stopRoute);
   const joined = isSelected && !isSubject;
-  const exeKey = session.exe_name.toLowerCase();
   // The ring reports the same fact it reports everywhere else — this
   // programme is making sound — so an unrouted programme pulses too;
   // its tone, not its pulse, is what says whether its audio has a
   // route. Read per programme, because the process rendering the sound is
-  // often a sibling of the one this row shows. `useLiveness` is the loop's
+  // often not the one this row addresses. `useLiveness` is the loop's
   // only other gate.
-  const sounding = useRouterStore((s) => s.soundingExes[exeKey] === true) && liveness;
+  const sounding = useRouterStore((s) => s.soundingExes[program.key] === true) && liveness;
   // The window names the program something a person can read; the exe is the
   // identity this app remembers and routes by, so it stays on the record line
   // whenever it says something the name does not. "Music" over
   // "music.exe" is not two facts — it is one fact spelled twice, and it used to
-  // spend the whole line doing it, pushing the PID (the one thing that tells two
-  // windows of the same program apart) off the end.
-  const name = session.display_name ?? session.exe_name;
-  const exeStem = session.exe_name.replace(/\.exe$/i, '');
+  // spend the whole line doing it, pushing the PID (the address the route is
+  // written under) off the end.
+  const name = program.name ?? program.exe;
+  const exeStem = program.exe.replace(/\.exe$/i, '');
   const exeDiffers =
-    session.display_name !== undefined &&
-    session.display_name !== null &&
-    session.display_name.toLowerCase() !== session.exe_name.toLowerCase() &&
-    session.display_name.toLowerCase() !== exeStem.toLowerCase();
+    program.name !== null &&
+    program.name.toLowerCase() !== program.exe.toLowerCase() &&
+    program.name.toLowerCase() !== exeStem.toLowerCase();
   // The names the second line can honestly print: a device that has left the
   // list contributes nothing rather than a GUID — and when none of them can be
   // named, the count stands in below.
@@ -449,16 +470,16 @@ const RailRow = memo(function RailRow({
     }
   } else {
     if (direct !== null) parts.push({ key: 'direct', text: direct });
-    if (exeDiffers) parts.push({ key: 'exe', text: session.exe_name, mono: true });
+    if (exeDiffers) parts.push({ key: 'exe', text: program.exe, mono: true });
   }
 
   return (
     <motion.div
       layout
-      data-rail-row={session.pid}
+      data-rail-row={program.pid}
       // The identity, for anything addressing the row by the program rather
       // than by the words the window happens to be calling it.
-      data-exe={session.exe_name}
+      data-exe={program.exe}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -509,9 +530,9 @@ const RailRow = memo(function RailRow({
             // does; either gesture is fine, both are explicit. Nothing
             // here depends on the user knowing a modifier exists.
             if (event.ctrlKey || event.metaKey) {
-              toggleProcessSelection(session.pid);
+              toggleProcessSelection(program.pid);
             } else {
-              selectProcess(session.pid);
+              selectProcess(program.pid);
             }
           }}
           // The selection pane is aria-hidden decoration, so this button is
@@ -526,24 +547,24 @@ const RailRow = memo(function RailRow({
         >
           {/* The executable's own icon, in a slot that is its size
             whether the pixels have arrived or not. */}
-          <ProcessIcon exeName={session.exe_name} name={name} size={16} />
+          <ProcessIcon exeName={program.exe} name={name} size={16} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium text-text-primary">{name}</span>
             {/* One identity, and a light count of where the sound goes — the
               device names live on the rack, so the row carries only the numbers
               (plus the one fact the rack cannot show: an unrouted programme
-              heard somewhere other than the default). The PID is the one thing
-              that tells two windows of the same program apart, so it stays. */}
+              heard somewhere other than the default). The PID is the address
+              the route is written under, so it stays. */}
             <span
-              title={`${session.exe_name} · ${t('rail.pid', { pid: session.pid })}${direct !== null ? ` → ${direct}` : ''}`}
+              title={`${program.exe} · ${t('rail.pid', { pid: program.pid })}${direct !== null ? ` → ${direct}` : ''}`}
               className="flex min-w-0 items-center text-xs text-text-muted"
             >
               {/* The line is a flex row, not one truncating string: the PID is
-                  the one thing that tells two windows of the same program
-                  apart, so it never pays for the device names' width — it sits
-                  outside the truncating span, and the names clip first. The
-                  separator before it is outside too, so a name that clips
-                  cannot eat the rule and leave "HDMI output · … PID". */}
+                  the address the route is written under, so it never pays for
+                  the device names' width — it sits outside the truncating
+                  span, and the names clip first. The separator before it is
+                  outside too, so a name that clips cannot eat the rule and
+                  leave "HDMI output · … PID". */}
               {parts.length > 0 && (
                 <>
                   <span className="min-w-0 truncate">
@@ -565,10 +586,11 @@ const RailRow = memo(function RailRow({
                   </span>
                 </>
               )}
-              {/* The PID is print, not prose: micro mono, so it identifies the
-                  process without paying for the device name's width. */}
+              {/* The PID is print, not prose: micro mono, so it names the
+                  process the route is addressed under without paying for the
+                  device name's width. */}
               <span className="flex-none font-mono text-micro tabular-nums">
-                {t('rail.pid', { pid: session.pid })}
+                {t('rail.pid', { pid: program.pid })}
               </span>
             </span>
           </span>
@@ -589,7 +611,7 @@ const RailRow = memo(function RailRow({
           data-select-toggle
           title={t('rail.selectHint')}
           aria-label={t('rail.selectHint')}
-          onClick={() => toggleProcessSelection(session.pid)}
+          onClick={() => toggleProcessSelection(program.pid)}
           className={`hit pressable order-first flex h-4 w-4 flex-none items-center justify-center rounded-ctl border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
             isSelected
               ? 'border-accent bg-accent text-accent-ink'

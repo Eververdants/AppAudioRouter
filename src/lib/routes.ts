@@ -66,6 +66,69 @@ export function programOwners<T>(
 }
 
 /**
+ * The app list's rows: one per **program**, folded from the processes that
+ * hold sessions.
+ *
+ * One route is one program's — the audio service keeps the per-app assignment
+ * per executable, so every process of it moves together whatever row the user
+ * pressed. Drawing a row per process made that fact a surprise: two windows of
+ * one browser looked like two independently routable programs, and routing one
+ * "changed all of them". The list therefore folds to what Windows actually
+ * addresses — the executable — and the fold's shape is what the rack already
+ * draws: one group per program, held by its lowest pid.
+ *
+ * `key` is the row's identity (the lower-cased executable, like every other
+ * exe key in this app): a sibling leaving or joining updates the row instead of
+ * removing and re-adding it. `pid` is the lowest live one — the address every
+ * per-app write uses, and the pid the row's own actions carry. `name` is the
+ * first window title the fold meets (the process that owns a window speaks for
+ * the program), falling back to nothing so the row can print the executable
+ * itself. `members` counts the processes the fold saw.
+ *
+ * The input's order is the output's order: callers that filter sort first, and
+ * the fold preserves what remains.
+ */
+export interface ProgramRow {
+  key: string;
+  /** The executable as the lowest pid's own process spells it. */
+  exe: string;
+  pid: number;
+  /** The first window title seen across the program's processes, if any. */
+  name: string | null;
+  /** How many processes of this program hold sessions right now. */
+  members: number;
+}
+
+export function programRows(sessions: AudioSession[]): ProgramRow[] {
+  const byExe = new Map<string, ProgramRow>();
+  for (const session of sessions) {
+    const key = session.exe_name.toLowerCase();
+    const known = byExe.get(key);
+    if (known === undefined) {
+      byExe.set(key, {
+        key,
+        exe: session.exe_name,
+        pid: session.pid,
+        name: session.display_name ?? null,
+        members: 1,
+      });
+      continue;
+    }
+    known.members += 1;
+    // The lowest pid carries its own spelling: the address the audio service
+    // is written at should not depend on which sibling the walk met first.
+    if (session.pid < known.pid) {
+      known.pid = session.pid;
+      known.exe = session.exe_name;
+    }
+    if (known.name === null && session.display_name != null) {
+      known.name = session.display_name;
+    }
+  }
+  return [...byExe.values()];
+}
+
+/**
  * Where a program's sound is actually going right now, as its sessions report
  * it: the endpoints it holds a session on, sounding one first.
  *
