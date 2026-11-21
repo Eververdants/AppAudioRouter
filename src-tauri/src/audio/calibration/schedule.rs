@@ -1,38 +1,51 @@
 //! What the pump writes next, and in what order.
 //!
-//! The run is one segment list in frames — settle, then per rep a gap, a burst
-//! and a tail ([`build_schedule`]) — and the burst itself is a single rendered
-//! sine wave ([`render_tone_frames`]) that every rep replays. Nothing here touches
-//! a device: these are the numbers that decide what the measurement sounds like,
-//! which is why the bounds that only shape a sequence (lead, tail, gap, pitch,
-//! amplitude, fade, write-ahead padding) live in this file and not with the I/O.
+//! The run is one segment list in frames — a lead, then per beat a gap and a
+//! click ([`build_schedule`]), and one tail after the last click. The beat
+//! period is `gap + TONE_BURST_MS`: the caller draws a steady metronome by the
+//! gap it sends, and every click replays one of two rendered waveforms — the
+//! train's ordinary click, or the higher accent that marks a train's first
+//! beat ([`render_tone_frames`]). Nothing here touches a device: these are the
+//! numbers that decide what the measurement sounds like, which is why the
+//! bounds that only shape a sequence (lead, tail, gap, pitch, amplitude, fade,
+//! write-ahead padding) live in this file and not with the I/O.
 //!
-//! The gaps are drawn per rep from [`GapRng`] so the rhythm cannot be
-//! anticipated, and the lead/tail bounds are the clamps a caller-supplied value
-//! is forced through before it reaches [`super::player`].
+//! The gap is **fixed, not drawn**: a steady beat is the point of this
+//! measurement. The tapper locks onto the grid and stays on it across device
+//! changes, so an anticipated click is not a bias — it is the protocol.
 
 use super::TONE_BURST_MS;
 
-/// Hard bounds for caller-supplied lead and tail: short enough to keep the
-/// pace snappy and the gaps obviously audible, long enough that a burst is
-/// never clipped and the rhythm cannot be guessed from a constant.
+/// Hard bounds for caller-supplied lead, gap and tail: short enough to keep
+/// the pace moving, long enough that a click is never clipped and a beat
+/// period stays one a person can tap along with.
 pub(super) const LEAD_MS_MIN: usize = 100;
 pub(super) const LEAD_MS_MAX: usize = 2_000;
+/// Bounds on the caller-supplied gap between one click's start and the next
+/// burst of silence. The audible beat period is `gap + TONE_BURST_MS`, so a
+/// gap of 610 ms draws a 700 ms beat — roughly 86 BPM, comfortably inside the
+/// half-period headroom a long-latency device (a Bluetooth codec above all)
+/// needs before a tap lands nearer the *next* beat than the one it answers.
+pub(super) const GAP_MS_MIN: usize = 350;
+pub(super) const GAP_MS_MAX: usize = 1_500;
 pub(super) const TAIL_MS_MIN: usize = 100;
 pub(super) const TAIL_MS_MAX: usize = 2_000;
-/// Pitch of the burst: comfortably audible on every consumer device.
-const TONE_HZ: f32 = 880.0;
-/// Peak amplitude of the burst: clearly audible without startle, and quiet
+/// Pitch of the train's ordinary click: comfortably audible on every consumer
+/// device.
+pub(super) const TONE_HZ: f32 = 880.0;
+/// Pitch of a train's first beat. The accent is how the ear hears a device
+/// change without the wizard printing a word about it: every train opens on
+/// it, the rest of the train stays at [`TONE_HZ`].
+pub(super) const TONE_ACCENT_HZ: f32 = 1_320.0;
+/// Peak amplitude of a click: clearly audible without startle, and quiet
 /// enough that it rides on top of whatever a routed program is playing.
 const TONE_AMPLITUDE: f32 = 0.3;
-/// Cosine ramp at each end of the burst, so it never clicks.
-const TONE_FADE_MS: usize = 20;
-/// Gap between bursts, drawn per rep from this span: a fixed rhythm invites
-/// anticipating the burst, and an anticipated press biases the measurement.
-const GAP_MIN_MS: usize = 500;
-const GAP_MAX_MS: usize = 1_200;
+/// Cosine ramp at each end of the click, so it never clicks in the wrong
+/// sense. A 90 ms click keeps 60 ms of full tone after the fades — short
+/// enough that the ear hears one attack to tap against.
+const TONE_FADE_MS: usize = 15;
 /// Buffer level the pump keeps. The marker-to-audible offset includes whatever
-/// silence sat ahead of the burst when it was written; keeping that level fixed
+/// silence sat ahead of the click when it was written; keeping that level fixed
 /// makes the offset a per-device constant, which is all the arithmetic needs.
 pub(super) const PADDING_TARGET_MS: usize = 50;
 
@@ -42,45 +55,23 @@ pub(super) enum Segment {
     Tone(usize),
 }
 
-/// A deterministic small PRNG for the gap lengths. Randomness here only has to
-/// defeat rhythm-guessing, not an adversary; seeding from the clock keeps the
-/// module free of a `rand` dependency.
-struct GapRng(u64);
-
-impl GapRng {
-    fn next(&mut self) -> usize {
-        // xorshift64*, fine for jitter.
-        let mut x = self.0;
-        x ^= x >> 12;
-        x ^= x << 25;
-        x ^= x >> 27;
-        self.0 = x;
-        let scaled = (x.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 33) as usize;
-        GAP_MIN_MS + scaled % (GAP_MAX_MS - GAP_MIN_MS + 1)
-    }
-}
-
-/// The whole run as one segment list, in frames: settle, then per rep a gap,
-/// a burst, and a tail that lets the burst finish audibly.
+/// The whole run as one segment list, in frames: a lead of silence, then per
+/// beat a gap and a click, then one tail that lets the last click finish
+/// audibly. The schedule carries no randomness — the grid is the protocol.
 pub(super) fn build_schedule(
     sample_rate: u32,
     reps: usize,
     lead_ms: usize,
+    gap_ms: usize,
     tail_ms: usize,
 ) -> Vec<Segment> {
     let frames = |ms: usize| ms * sample_rate as usize / 1000;
-    let mut rng = GapRng(
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.subsec_nanos() as u64 | 1)
-            .unwrap_or(0x9E37_79B9_7F4A_7C15),
-    );
     let mut segments = vec![Segment::Silence(frames(lead_ms))];
     for _ in 0..reps {
-        segments.push(Segment::Silence(frames(rng.next())));
+        segments.push(Segment::Silence(frames(gap_ms)));
         segments.push(Segment::Tone(frames(TONE_BURST_MS)));
-        segments.push(Segment::Silence(frames(tail_ms)));
     }
+    segments.push(Segment::Silence(frames(tail_ms)));
     segments
 }
 
@@ -90,28 +81,30 @@ pub(super) fn segment_len(segment: &Segment) -> usize {
     }
 }
 
-/// The length of the first burst, which is what `render_tone_frames` filled.
-/// Every burst in the schedule is the same length.
+/// The length of the first click, which is what `render_tone_frames` filled.
+/// Every click in the schedule is the same length.
 pub(super) fn burst_frames(schedule: &[Segment]) -> usize {
-    // One lead segment, then per rep (gap, tone, tail): the first tone sits at
-    // index 1 + 0 * 3 + 1.
+    // One lead segment, then per beat (gap, tone): the first click sits at
+    // index 1 + 0 * 2 + 1.
     match schedule.get(2) {
         Some(Segment::Tone(total)) => *total,
         _ => 0,
     }
 }
 
-/// The burst as interleaved float32 frames: a sine with cosine ramps at both
-/// ends, identical on every channel.
+/// One click as interleaved float32 frames: a sine with cosine ramps at both
+/// ends, identical on every channel. `hz` picks the ordinary click or the
+/// accent that opens a train.
 pub(super) fn render_tone_frames(
     total_frames: usize,
     sample_rate: u32,
     channels: usize,
+    hz: f32,
 ) -> Vec<f32> {
     let fade_frames = (TONE_FADE_MS * sample_rate as usize / 1000).max(1);
     let mut samples = Vec::with_capacity(total_frames * channels);
     let mut phase = 0.0f32;
-    let step = core::f32::consts::TAU * TONE_HZ / sample_rate as f32;
+    let step = core::f32::consts::TAU * hz / sample_rate as f32;
     for frame in 0..total_frames {
         let env_in = if frame < fade_frames {
             0.5 - 0.5 * (core::f32::consts::PI * frame as f32 / fade_frames as f32).cos()
@@ -131,4 +124,57 @@ pub(super) fn render_tone_frames(
         }
     }
     samples
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The schedule's shape: a lead, then per beat a gap and a click, then one
+    /// tail. The beat period is the caller's gap plus the click — that sum is
+    /// the grid the tapper locks onto, so the segments have to reproduce it
+    /// exactly, with no randomness to smooth over.
+    #[test]
+    fn the_schedule_is_a_lead_then_per_beat_a_gap_and_a_click_then_one_tail() {
+        const RATE: u32 = 48_000;
+        let schedule = build_schedule(RATE, 3, 900, 610, 400);
+        let frames = |ms: usize| ms * RATE as usize / 1000;
+
+        assert_eq!(schedule.len(), 1 + 3 * 2 + 1);
+        assert!(matches!(schedule[0], Segment::Silence(total) if total == frames(900)));
+        for beat in 0..3 {
+            let gap = &schedule[1 + beat * 2];
+            let tone = &schedule[2 + beat * 2];
+            assert!(matches!(gap, Segment::Silence(total) if *total == frames(610)));
+            assert!(matches!(tone, Segment::Tone(total) if *total == frames(TONE_BURST_MS)));
+        }
+        let tail = &schedule[schedule.len() - 1];
+        assert!(matches!(tail, Segment::Silence(total) if *total == frames(400)));
+        // The beat period: gap + click, identically on every beat.
+        for beat in 0..3 {
+            let period = segment_len(&schedule[1 + beat * 2]) + segment_len(&schedule[2 + beat * 2]);
+            assert_eq!(period, frames(610 + TONE_BURST_MS));
+        }
+    }
+
+    /// The first click of a train is the accent: higher pitch, same length —
+    /// the length is what `burst_frames` reads and what both waveforms render.
+    #[test]
+    fn the_accent_and_the_ordinary_click_share_the_burst_length() {
+        const RATE: u32 = 48_000;
+        const CHANNELS: usize = 2;
+        let schedule = build_schedule(RATE, 2, 900, 610, 400);
+        let total = burst_frames(&schedule);
+        assert_eq!(total, RATE as usize * TONE_BURST_MS / 1000);
+
+        let accent = render_tone_frames(total, RATE, CHANNELS, TONE_ACCENT_HZ);
+        let click = render_tone_frames(total, RATE, CHANNELS, TONE_HZ);
+        assert_eq!(accent.len(), total * CHANNELS);
+        assert_eq!(click.len(), total * CHANNELS);
+        // Same envelope, different pitch: mid-click the two waveforms disagree.
+        assert_ne!(
+            &accent[total * CHANNELS / 2..total * CHANNELS / 2 + CHANNELS],
+            &click[total * CHANNELS / 2..total * CHANNELS / 2 + CHANNELS]
+        );
+    }
 }

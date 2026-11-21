@@ -1,12 +1,16 @@
 //! The render loop: feeding the device from the schedule, paced to a fixed
 //! padding target.
 //!
-//! [`pump`] is the only place a burst's frames reach an endpoint, and the only
+//! [`pump`] is the only place a click's frames reach an endpoint, and the only
 //! place the two `calibration-tone` markers are emitted — `start` on the first
-//! write of a burst, `end` on its last one, so the pair brackets exactly the tone
-//! the frontend times. Its pacing is the engine's own shape (event-driven shared
-//! client, topped up towards [`PADDING_TARGET_MS`]) so a burst experiences the
-//! same write-ahead depth a real copy would.
+//! write of a click, `end` on its last one, so the pair brackets exactly the
+//! click the frontend times. Its pacing is the engine's own shape
+//! (event-driven shared client, topped up towards [`PADDING_TARGET_MS`]) so a
+//! click experiences the same write-ahead depth a real copy would.
+//!
+//! The train's first beat replays the accent waveform; every later beat
+//! replays the ordinary click. Same length, different pitch — the ear's
+//! marker for "this train just started".
 //!
 //! Every wait here is woken by the device's render event or bounded by
 //! [`WAIT_BACKSTOP_MS`], which exists so a cancelled run cannot linger between
@@ -47,6 +51,7 @@ pub(super) fn pump(
     client: &IAudioClient,
     render: &IAudioRenderClient,
     schedule: &[Segment],
+    accent: &[f32],
     burst: &[f32],
     channels: usize,
     sample_rate: u32,
@@ -122,13 +127,16 @@ pub(super) fn pump(
                     }
                 }
                 Segment::Tone(_) => {
+                    // The train's first beat is the accent; every later beat is
+                    // the ordinary click.
+                    let click = if rep == 0 { accent } else { burst };
                     if !start_marked {
                         start_marked = true;
                         // The start marker rides on the first write of the
-                        // burst: from here the tone is on its way to the DAC.
+                        // click: from here the beat is on its way to the DAC.
                         // It is the measurement, not a courtesy: a marker the
                         // window never got leaves the wizard scoring the next
-                        // tap against the previous burst, so the failure is
+                        // tap against the previous beat, so the failure is
                         // logged rather than swallowed.
                         if let Err(e) = app.emit(
                             "calibration-tone",
@@ -146,7 +154,7 @@ pub(super) fn pump(
                         let dst =
                             core::slice::from_raw_parts_mut(dst.cast::<f32>(), take * channels);
                         dst.copy_from_slice(
-                            &burst[seg_frame * channels..(seg_frame + take) * channels],
+                            &click[seg_frame * channels..(seg_frame + take) * channels],
                         );
                         render
                             .ReleaseBuffer(take as u32, 0)
@@ -154,8 +162,8 @@ pub(super) fn pump(
                     }
                     if seg_frame + take >= segment_len(&schedule[seg_idx]) && !end_marked {
                         end_marked = true;
-                        // The end marker rides on the burst's last write, so
-                        // the two markers bracket exactly the burst.
+                        // The end marker rides on the click's last write, so
+                        // the two markers bracket exactly the click.
                         if let Err(e) =
                             app.emit("calibration-tone", json!({ "index": rep, "phase": "end" }))
                         {

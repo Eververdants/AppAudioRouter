@@ -4,10 +4,10 @@
 //! blocking thread; it owns the COM apartment for that thread and nothing else.
 //! [`play_test_tone_inner`] then asks the endpoint for its own mix format, opens
 //! an event-driven shared stream sized like the engine's mirror clients, and lets
-//! [`super::pump`] feed it — one burst at a time, because [`super::state`] admitted
+//! [`super::pump`] feed it — one train at a time, because [`super::state`] admitted
 //! only one run.
 //!
-//! The format decision is the delicate part. A burst is synthesized as float32, so
+//! The format decision is the delicate part. A click is synthesized as float32, so
 //! [`mix_layout`] reads the real channel count and encoding out of the mix format's
 //! bytes — `nBlockAlign / 4` would call 16-bit stereo mono, and float32 written into
 //! a PCM buffer is noise, not a tone — and [`init_attempts`] only offers the plain
@@ -36,8 +36,8 @@ use crate::audio::AudioError;
 
 use super::pump::pump;
 use super::schedule::{
-    build_schedule, burst_frames, render_tone_frames, LEAD_MS_MAX, LEAD_MS_MIN, TAIL_MS_MAX,
-    TAIL_MS_MIN,
+    build_schedule, burst_frames, render_tone_frames, GAP_MS_MAX, GAP_MS_MIN, LEAD_MS_MAX,
+    LEAD_MS_MIN, TAIL_MS_MAX, TAIL_MS_MIN, TONE_ACCENT_HZ, TONE_HZ,
 };
 use super::state::EventHandle;
 use super::TONE_REPS_MAX;
@@ -55,17 +55,20 @@ const FLAGS_WITH_CONVERSION: u32 = AUDCLNT_STREAMFLAGS_EVENTCALLBACK
 const WAVE_FORMAT_IEEE_FLOAT: u16 = 0x0003;
 const WAVE_FORMAT_EXTENSIBLE: u16 = 0xFFFE;
 
-/// Play `reps` bursts on `device_id`, bracketing each with events.
+/// Play one beat train on `device_id`, bracketing each click with events.
 ///
-/// `lead_ms` is the silence before the first burst, `tail_ms` the silence
-/// after each one; caller-supplied values are clamped to sane bounds. The run
-/// plays only while `cancel_epoch` still holds the `admitted_epoch` it was
-/// admitted under. Returns when the sequence is done, or an error when the
-/// device could not be opened, fails mid-stream, or the run was cancelled.
+/// `lead_ms` is the silence before the first click, `gap_ms` the silence
+/// before every click — the beat period is `gap_ms + TONE_BURST_MS`, the grid
+/// the tapper locks onto — and `tail_ms` the silence after the last one.
+/// Caller-supplied values are clamped to sane bounds. The run plays only while
+/// `cancel_epoch` still holds the `admitted_epoch` it was admitted under.
+/// Returns when the sequence is done, or an error when the device could not be
+/// opened, fails mid-stream, or the run was cancelled.
 pub fn play_test_tone(
     device_id: &str,
     reps: usize,
     lead_ms: usize,
+    gap_ms: usize,
     tail_ms: usize,
     app: &AppHandle,
     cancel_epoch: &AtomicU64,
@@ -73,12 +76,14 @@ pub fn play_test_tone(
 ) -> Result<(), AudioError> {
     let reps = reps.clamp(1, TONE_REPS_MAX);
     let lead_ms = lead_ms.clamp(LEAD_MS_MIN, LEAD_MS_MAX);
+    let gap_ms = gap_ms.clamp(GAP_MS_MIN, GAP_MS_MAX);
     let tail_ms = tail_ms.clamp(TAIL_MS_MIN, TAIL_MS_MAX);
     let com_owned = crate::audio::init_com()?;
     let result = play_test_tone_inner(
         device_id,
         reps,
         lead_ms,
+        gap_ms,
         tail_ms,
         app,
         cancel_epoch,
@@ -147,6 +152,7 @@ fn play_test_tone_inner(
     device_id: &str,
     reps: usize,
     lead_ms: usize,
+    gap_ms: usize,
     tail_ms: usize,
     app: &AppHandle,
     cancel_epoch: &AtomicU64,
@@ -271,9 +277,12 @@ fn play_test_tone_inner(
         ));
     }
 
-    let schedule = build_schedule(sample_rate, reps, lead_ms, tail_ms);
-    // One burst is all the audio this run plays — every rep is the same burst.
-    let burst = render_tone_frames(burst_frames(&schedule), sample_rate, channels);
+    let schedule = build_schedule(sample_rate, reps, lead_ms, gap_ms, tail_ms);
+    // Two waveforms, one length: the accent that opens the train and the
+    // ordinary click every later beat replays.
+    let total = burst_frames(&schedule);
+    let accent = render_tone_frames(total, sample_rate, channels, TONE_ACCENT_HZ);
+    let burst = render_tone_frames(total, sample_rate, channels, TONE_HZ);
 
     // SAFETY: Start on a fully initialized client.
     unsafe {
@@ -285,6 +294,7 @@ fn play_test_tone_inner(
         &client,
         &render,
         &schedule,
+        &accent,
         &burst,
         channels,
         sample_rate,

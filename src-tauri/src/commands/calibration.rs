@@ -1,8 +1,8 @@
-//! The delay wizard's test tone.
+//! The delay wizard's beat train.
 //!
 //! One run at a time, on a blocking thread of its own, cancellable, and bounded:
-//! the start command resolves when the whole sequence has played, so the
-//! frontend's promise is "this burst is done" and the `calibration-tone` event
+//! the start command resolves when the whole train has played, so the
+//! frontend's promise is "this train is done" and the `calibration-tone` event
 //! pair is the timeline. The run token is the point of the two commands — it is
 //! what lets a start that lands *after* the user's cancel be refused instead of
 //! played into a dialog that is already gone.
@@ -16,14 +16,16 @@ use tauri::{AppHandle, State};
 
 use crate::audio;
 
-/// Play the delay-wizard's test tone on one device: `reps` short bursts with
-/// pauses between them, each burst bracketed by a `calibration-tone` event
-/// pair (`start` when its first frame is written, `end` when its last one is).
+/// Play the delay wizard's beat train on one device: `reps` clicks at a fixed
+/// beat period (`gap_ms + TONE_BURST_MS`), each click bracketed by a
+/// `calibration-tone` event pair (`start` when its first frame is written,
+/// `end` when its last one is), and the train's first click on the higher
+/// accent.
 ///
-/// The wizard's round-robin drives one burst per call (`reps = 1`), drawing a
-/// fresh random `lead_ms` each time so the pace stays unpredictable across the
-/// whole session, and a short `tail_ms` between calls; the defaults describe a
-/// standalone single-device sequence. Values are clamped inside the player.
+/// The wizard drives one train per call — a device's beats, then the next
+/// device's train — and keeps its own beat numbering running across calls, so
+/// the fixed gap the caller sends is the protocol, not a simplification.
+/// Values are clamped inside the player.
 ///
 /// `run` names the wizard's run, and it is what lets a start that arrives *after*
 /// the user's cancel be refused instead of played: the cancel lands on the IPC
@@ -34,8 +36,8 @@ use crate::audio;
 /// [`audio::calibration::CalibrationState::begin`]; see
 /// [`audio::calibration::NO_RUN_TOKEN`].
 ///
-/// Resolves when the whole sequence has played, so the frontend treats the
-/// command's promise as "this burst is done" and the events as the timeline
+/// Resolves when the whole train has played, so the frontend treats the
+/// command's promise as "this train is done" and the events as the timeline
 /// itself. Only one run exists at a time; `calibration_cancel` ends the
 /// current one within a backstop interval.
 #[tauri::command]
@@ -43,13 +45,14 @@ pub async fn calibration_start(
     device_id: String,
     reps: Option<usize>,
     lead_ms: Option<usize>,
+    gap_ms: Option<usize>,
     tail_ms: Option<usize>,
     run: Option<u64>,
     app: AppHandle,
     state: State<'_, audio::calibration::CalibrationState>,
 ) -> Result<(), String> {
     info!(
-        "cmd: calibration_start device={device_id} reps={reps:?} lead={lead_ms:?} tail={tail_ms:?} run={run:?}"
+        "cmd: calibration_start device={device_id} reps={reps:?} lead={lead_ms:?} gap={gap_ms:?} tail={tail_ms:?} run={run:?}"
     );
     audio::routing::validate_device_id(&device_id).map_err(|e| e.to_string())?;
     let run = run.unwrap_or(audio::calibration::NO_RUN_TOKEN);
@@ -74,6 +77,7 @@ pub async fn calibration_start(
             &device_id,
             reps.unwrap_or(audio::calibration::TONE_REPS_DEFAULT),
             lead_ms.unwrap_or(audio::calibration::LEAD_MS_DEFAULT),
+            gap_ms.unwrap_or(audio::calibration::GAP_MS_DEFAULT),
             tail_ms.unwrap_or(audio::calibration::TAIL_MS_DEFAULT),
             &app,
             &cancel_epoch,

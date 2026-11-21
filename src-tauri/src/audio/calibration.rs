@@ -1,33 +1,41 @@
 //!
-//! The measurement side of the delay-calibration wizard: play a few short tone
-//! bursts on one device and let the user time them with a held button.
+//! The measurement side of the delay-calibration wizard: play a steady beat
+//! train on one device and let the user tap along with it.
 //!
-//! The backend's job is only to make the bursts predictable and to mark them.
-//! Each burst is bracketed by two `calibration-tone` events — `start` when the
-//! first tone frame is written into the endpoint, `end` when the last one is —
-//! and the frontend timestamps those arrivals and the user's press/release
-//! against its own clock. The *offset* between the two midpoints is what a
-//! device's inherent latency (endpoint pipeline plus whatever the hardware, a
-//! Bluetooth codec above all, adds) contributes to; everything the two
-//! measurements share — the human reaction time, the write-ahead padding this
-//! player keeps, the event delivery — is common to every device and cancels
-//! when one device's offset is subtracted from another's. That difference is
-//! the whole product: the wizard writes compensation values, never absolutes.
+//! The backend's job is only to make the beat predictable and to mark it. Each
+//! click is bracketed by two `calibration-tone` events — `start` when the
+//! click's first frame is written into the endpoint, `end` when the last one
+//! is — and the frontend timestamps those arrivals and the user's taps against
+//! its own clock. A tap's *offset* is its distance from the beat it answers;
+//! everything the measurements share — the personal tap bias, the write-ahead
+//! padding this player keeps, the event delivery — is common to every device
+//! and cancels when one device's median offset is subtracted from another's.
+//! That difference is the whole product: the wizard writes compensation
+//! values, never absolutes.
+//!
+//! The train is a **metronome**, and the steadiness is the protocol, not a
+//! simplification. The old scheme drew a random gap before every burst so the
+//! tapper could not anticipate it; this one draws a fixed beat (the caller's
+//! gap plus the click length) so the tapper *can* — anticipating the grid is
+//! how a person keeps tapping across the silence between two devices' trains.
+//! Each train opens on a higher accent click, which is how the ear hears the
+//! device change without a word printed about it. The frontend keeps the beat
+//! numbering running across trains, so a tap is scored against the beat it
+//! continues — a long-latency device cannot slide its tapper onto the wrong
+//! beat, and the half-period headroom a 700 ms beat leaves covers every
+//! consumer codec's latency plus the bias.
 //!
 //! Playback is the same shape as a mirror's render loop (event-driven shared
 //! client, buffer topped up towards a fixed padding target) so the conversion
-//! path and the pacing jitter a burst experiences match what a real copy would.
+//! path and the pacing jitter a click experiences match what a real copy would.
 //!
-//! The run is parameterized (`reps`, `lead_ms`, `tail_ms`) because the wizard
-//! interleaves devices: instead of one long per-device sequence it drives one
-//! short burst per call, rotating through the devices round by round. That
-//! rotation keeps whatever drifts in the user's reaction time over a session
-//! (warming up, tiring) common to every device, instead of biasing whichever
-//! one happened to be measured first. Between calls the frontend draws a fresh
-//! random lead, so the pace stays unpredictable across the whole session; the
-//! short tail between calls is safe because the pump paces its writes at the
-//! fixed padding target — by the time a schedule ends, the burst is already
-//! audible and only padding-depth silence remains in the buffer.
+//! The run is parameterized (`reps`, `lead_ms`, `gap_ms`, `tail_ms`): the
+//! wizard drives one train per call — a handful of beats on one device, then
+//! the next device's train — and re-runs a device that came up short of taps.
+//! The tail lets the last click finish audibly before the schedule ends; the
+//! short tail is safe because the pump paces its writes at the fixed padding
+//! target — by the time a schedule ends, the click is already audible and only
+//! padding-depth silence remains in the buffer.
 //!
 //! This file is the module root; the code lives in the submodules below, one
 //! per seam the descriptions above already draw:
@@ -35,13 +43,13 @@
 //! - [`state`] — the one run at a time and the bookkeeping it leaves behind:
 //!   who may begin, what a cancel marks, and the guards that hand the busy flag
 //!   and the render event back.
-//! - [`schedule`] — what gets played when: the segment list, the gap drawn per
-//!   rep, the burst's own waveform, and the bounds a caller's lead and tail are
-//!   clamped through.
+//! - [`schedule`] — what gets played when: the segment list, the fixed beat
+//!   the caller's gap draws, the two click waveforms (ordinary + accent), and
+//!   the bounds a caller's lead, gap and tail are clamped through.
 //! - [`player`] — the device I/O: the apartment, the endpoint, the mix format
-//!   read for its channel count and encoding, and the stream one burst is
+//!   read for its channel count and encoding, and the stream one train is
 //!   written through.
-//! - [`pump`] — the render loop that feeds that stream and brackets each burst
+//! - [`pump`] — the render loop that feeds that stream and brackets each click
 //!   with the `calibration-tone` `start`/`end` pair the frontend times.
 //!
 //! The constants below are the contract with the frontend — how long a burst
@@ -72,21 +80,26 @@ pub use self::state::{cancel_live_run, CalibrationState, Refusal};
 #[allow(unused_imports)]
 pub use self::state::BusyGuard;
 
-/// How long one burst sounds, in milliseconds. Long enough to press and hold
-/// comfortably, short enough that three of them with pauses stay quick.
-pub const TONE_BURST_MS: usize = 800;
-/// Bursts per run when the caller does not choose. Three presses average out
-/// the reaction jitter; the frontend discards a press whose hold duration does
-/// not match the burst.
-pub const TONE_REPS_DEFAULT: usize = 3;
-/// Upper bound on caller-supplied bursts: the wizard's round-robin re-enters
-/// this command once per burst, so one call must never turn into a marathon.
-pub const TONE_REPS_MAX: usize = 6;
-/// Silence before the first burst, and after each one. The tail lets a burst
-/// finish audibly before the schedule ends. The wizard's round-robin passes a
-/// shorter tail per call and randomizes the lead itself (see the module doc);
-/// these defaults describe a standalone single-device sequence.
+/// How long one click sounds, in milliseconds. A click, not a tone: short
+/// enough that the ear hears one attack to tap against, long enough to
+/// survive a Bluetooth codec's frame packing without smearing.
+pub const TONE_BURST_MS: usize = 90;
+/// Beats per train when the caller does not choose. Six taps are all the
+/// median needs; nine beats leave room for the ones a tapper drops while
+/// locking on.
+pub const TONE_REPS_DEFAULT: usize = 8;
+/// Upper bound on caller-supplied beats: one call is one train, and a train
+/// must never turn into a marathon.
+pub const TONE_REPS_MAX: usize = 12;
+/// Silence before a train's first click, and after its last one. The tail
+/// lets the last click finish audibly before the schedule ends. The wizard
+/// passes shorter values per call (see the module doc); these defaults
+/// describe a standalone single-device train.
 pub const LEAD_MS_DEFAULT: usize = 500;
+/// Silence before every click when the caller does not choose. With the 90 ms
+/// click this draws a 700 ms beat — roughly 86 BPM, the train the wizard's
+/// protocol is built around.
+pub const GAP_MS_DEFAULT: usize = 610;
 pub const TAIL_MS_DEFAULT: usize = 900;
 
 /// The run token a caller that names no run uses.
