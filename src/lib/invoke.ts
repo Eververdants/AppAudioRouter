@@ -184,24 +184,27 @@ export async function setRouteVolume(
 }
 
 /** Play the delay wizard's test tone on one device: `reps` short bursts, each
- * bracketed by `calibration-tone` events. The wizard's round-robin passes one
- * burst per call, a fresh random `leadMs` each time so the pace stays
- * unpredictable, and a short `tailMs` between calls; omitted values fall back
- * to the backend defaults. Resolves when the sequence is done.
+ * bracketed by `calibration-tone` events. The wizard drives one beat train per
+ * call — a fixed gap (`gapMs`) between clicks is the protocol, the grid the
+ * tapper locks onto across devices — and re-runs a device that came up short;
+ * omitted values fall back to the backend defaults. Resolves when the train is
+ * done.
  *
  * `run` stamps the wizard's run identity, and it is what lets a start that
  * arrives *after* that run's `calibrationCancel` be refused instead of sounding
  * into a dialog the user already left. Omitted, the backend falls back to its
  * coarser rule (a cancel that finds no burst playing refuses whatever start
- * arrives next). Rejects with `audio/calibration/state.rs`'s own words either way. */
+ * arrives next). Rejects with `audio/calibration/state.rs`'s own words either
+ * way. */
 export async function calibrationStart(
   deviceId: string,
-  opts?: { reps?: number; leadMs?: number; tailMs?: number; run?: number },
+  opts?: { reps?: number; leadMs?: number; gapMs?: number; tailMs?: number; run?: number },
 ): Promise<void> {
   await invoke('calibration_start', {
     deviceId,
     reps: opts?.reps,
     leadMs: opts?.leadMs,
+    gapMs: opts?.gapMs,
     tailMs: opts?.tailMs,
     run: opts?.run,
   });

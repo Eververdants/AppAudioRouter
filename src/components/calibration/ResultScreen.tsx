@@ -17,6 +17,7 @@ import { FADE, MAIN_THREAD_TRANSFORM } from '@/lib/motion';
 export function ResultScreen({
   computed,
   baselineId,
+  suspects,
   deviceName,
   applying,
   applyFailed,
@@ -27,6 +28,8 @@ export function ResultScreen({
 }: {
   computed: ComputedDelays;
   baselineId: string;
+  /** Devices whose median reads as a wrong-beat lock: reported, not written. */
+  suspects: string[];
   deviceName: (id: string) => string;
   applying: boolean;
   applyFailed: boolean;
@@ -79,6 +82,14 @@ export function ResultScreen({
         ))}
       </div>
       <p className="mt-2 text-xs leading-relaxed text-text-muted">{t('calibration.rebaseHint')}</p>
+      {suspects.map((id) => (
+        <p
+          key={id}
+          className="well mt-2 rounded-ctl px-3 py-2 text-xs leading-relaxed text-text-secondary"
+        >
+          {t('calibration.suspect', { device: deviceName(id) })}
+        </p>
+      ))}
       {computed.lagging.map(({ id, diff, late }) => (
         <p
           key={id}

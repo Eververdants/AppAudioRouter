@@ -11,8 +11,9 @@ export interface ToneMarker {
 export interface MeasureFailure {
   /** The backend's complaint, when the run itself failed. */
   message: string | null;
-  /** Devices that played through with no usable tap; they get a re-run. */
-  noPresses: string[];
+  /** Devices that played through their trains with not one valid tap; they
+   *  get a re-run. */
+  noTaps: string[];
 }
 
 /**

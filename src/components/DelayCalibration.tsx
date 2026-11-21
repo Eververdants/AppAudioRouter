@@ -6,21 +6,26 @@ import { ResultScreen } from '@/components/calibration/ResultScreen';
 import { SelectDevices } from '@/components/calibration/SelectDevices';
 import { useCalibrationRun } from '@/components/calibration/hooks/useCalibrationRun';
 import { useDialogKeys } from '@/components/calibration/hooks/useDialogKeys';
+import { median } from '@/components/calibration/measure';
 import { MAIN_THREAD_TRANSFORM, SPRING_GLIDE } from '@/lib/motion';
 import type { AudioDevice } from '@/lib/types';
 import { useRouterStore } from '@/stores/routerStore';
 
 /**
- * The delay wizard: measure each device's real, audible latency by playing
- * short tones and letting the user tap the button once for every tone heard,
- * then write the difference between the slowest device and the rest as the
- * copies' compensation.
+ * The delay wizard: measure each device's real, audible latency by playing a
+ * steady beat train on it and letting the user tap along, then write the
+ * difference between the slowest device and the rest as the copies'
+ * compensation.
  *
- * The devices interleave: the wizard drives one burst per call and rotates
- * through them round by round, so the human reaction time sits inside every
- * measurement equally and whatever drifts over the session (warming up,
- * tiring) lands on every device alike instead of biasing whichever was
- * measured first. Nothing about a device's type is guessed. The slowest
+ * The protocol is a rhythm game's, and the reasons are the rhythm games':
+ * a steady grid turns a reaction test into entrainment. The user locks onto
+ * the beat during the first device's train and never stops — one grid runs
+ * across every train, each tap answers the beat it continues rather than the
+ * beat it is nearest, so a slow device (a Bluetooth codec above all) cannot
+ * slide its tapper onto the next beat and flip the sign of the difference the
+ * alignment is built from. What drifts over the session sits inside every
+ * tap alike, and the median of each device's taps is what the differences
+ * are read from. Nothing about a device's type is guessed. The slowest
  * measured device becomes the alignment baseline (the role the engine
  * requires of the primary: the OS plays it directly, and software delay can
  * only hold the others back), and each other device receives
@@ -29,13 +34,15 @@ import { useRouterStore } from '@/stores/routerStore';
  * other, so that is arithmetic, never a re-measure.
  *
  * What stays in this file is the dialog itself: the surface that says
- * `aria-modal` and really takes the keyboard in, the three screens it hands to
- * the run's current step, which devices were checked before the run started,
- * and the names every screen speaks in. The measurement — the round-robin loop,
- * the taps it scores, the medians and the write — is `hooks/useCalibrationRun`;
- * the keys the dialog holds are `hooks/useDialogKeys`; the screens are
- * `SelectDevices`, `MeasureScreen` and `ResultScreen`, and the numbers the loop
- * is built from are in `constants.ts` beside them.
+ * `aria-modal` and really takes the keyboard — and is, during a run, the tap
+ * zone, so a beat can be answered from wherever the pointer happens to be —
+ * the three screens it hands to the run's current step, which devices were
+ * checked before the run started, and the names every screen speaks in. The
+ * measurement — the device-by-device trains, the taps they score, the
+ * medians and the write — is `hooks/useCalibrationRun`; the keys the dialog
+ * holds are `hooks/useDialogKeys`; the screens are `SelectDevices`,
+ * `MeasureScreen` and `ResultScreen`, and the numbers the run is built from
+ * are in `constants.ts` beside them.
  */
 export function DelayCalibration({
   devices,
@@ -54,20 +61,21 @@ export function DelayCalibration({
 
   /** The dialog surface, so the keyboard lands inside a modal rather than
    *  behind it: the page under this is unreachable while it runs, and the walk
-   *  is a timed one — every second spent hunting for the button is a burst not
-   *  heard. */
+   *  is a timed one — every second spent hunting for a control is a beat not
+   *  tapped. */
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  /** The tap target, so the measurement screen starts with the key on it. */
-  const tapRef = useRef<HTMLButtonElement | null>(null);
 
   const {
     step,
     setStep,
-    round,
-    extending,
+    phaseIndex,
+    phaseTotal,
     currentDevice,
-    tapped,
-    sloppy,
+    extending,
+    pulse,
+    offsets,
+    history,
+    suspects,
     failure,
     baselineId,
     setBaselineId,
@@ -76,22 +84,20 @@ export function DelayCalibration({
     applying,
     computed,
     beginMeasure,
-    retryNoPresses,
+    retryNoTaps,
     tap,
     cancelRun,
     apply,
   } = useCalibrationRun({ devices, selectedIds, onClose });
 
   // Every screen replaces the controls the focus was sitting on — 开始测量
-  // unmounts, the failure panel and the tap button trade places — and a focused
-  // element that leaves the DOM drops the caret to the document root, where the
-  // next `Tab` walks straight out of a dialog that says `aria-modal`. So the
-  // key is handed back to the dialog on each change of screen, and straight to
-  // the tap button when a round is actually being answered (which is also what
-  // makes `Space`/`Enter` tap, as the wizard promises).
+  // unmounts, screens trade places — and a focused element that leaves the DOM
+  // drops the caret to the document root, where the next `Tab` walks straight
+  // out of a dialog that says `aria-modal`. So the key is handed back to the
+  // dialog on each change of screen; while a run is being answered, the dialog
+  // also holds `Space`/`Enter` as taps, which is what makes them count.
   useEffect(() => {
-    if (step === 'measure' && failure === null) tapRef.current?.focus();
-    else dialogRef.current?.focus();
+    dialogRef.current?.focus();
   }, [step, failure]);
 
   const deviceName = useCallback(
@@ -126,6 +132,18 @@ export function DelayCalibration({
     setSelectedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   };
 
+  // While a run is being answered, the panel itself is the tap zone: a beat
+  // answered from anywhere is the point, and hunting for a control is a beat
+  // missed. Controls on the panel (the 取消 button, the retry) keep their own
+  // presses — a tap that stops the run would be a strange way to stop it.
+  const answerBeat = (target: EventTarget | null): boolean => {
+    if (step !== 'measure' || failure !== null) return false;
+    if (target instanceof HTMLElement && target.closest('button, a, input, select, textarea')) {
+      return false;
+    }
+    return true;
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6 outline-none"
@@ -134,6 +152,13 @@ export function DelayCalibration({
       aria-labelledby="delay-calibration-title"
       ref={dialogRef}
       tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.repeat) return;
+        if ((e.key === ' ' || e.key === 'Enter') && answerBeat(e.target)) {
+          e.preventDefault();
+          tap();
+        }
+      }}
     >
       <motion.div
         initial={{ opacity: 0, y: 12, scale: 0.98 }}
@@ -141,6 +166,10 @@ export function DelayCalibration({
         transition={SPRING_GLIDE}
         transformTemplate={MAIN_THREAD_TRANSFORM}
         className="plate float w-full max-w-md rounded-panel p-6"
+        aria-label={step === 'measure' && failure === null ? t('calibration.tap') : undefined}
+        onPointerDown={(e) => {
+          if (answerBeat(e.target)) tap();
+        }}
       >
         <h2
           id="delay-calibration-title"
@@ -163,19 +192,20 @@ export function DelayCalibration({
         {step === 'measure' && currentDevice !== null && (
           <MeasureScreen
             currentDevice={currentDevice}
+            phaseIndex={phaseIndex}
+            phaseTotal={phaseTotal}
             extending={extending}
-            round={round}
+            pulse={pulse}
+            count={offsets[currentDevice]?.length ?? 0}
+            history={history}
+            medianMs={medianOf(offsets[currentDevice])}
             failure={failure}
-            tapped={tapped}
-            sloppy={sloppy}
             deviceName={deviceName}
             formatList={formatList}
-            tap={tap}
-            tapRef={tapRef}
             cancelRun={cancelRun}
             setStep={setStep}
             beginMeasure={beginMeasure}
-            retryNoPresses={retryNoPresses}
+            retryNoTaps={retryNoTaps}
           />
         )}
 
@@ -183,6 +213,7 @@ export function DelayCalibration({
           <ResultScreen
             computed={computed}
             baselineId={baselineId}
+            suspects={suspects}
             deviceName={deviceName}
             applying={applying}
             applyFailed={applyFailed}
@@ -195,4 +226,10 @@ export function DelayCalibration({
       </motion.div>
     </div>
   );
+}
+
+/** The median of a device's valid taps so far, or null before one exists. */
+function medianOf(values: number[] | undefined): number | null {
+  if (values === undefined || values.length === 0) return null;
+  return median(values);
 }

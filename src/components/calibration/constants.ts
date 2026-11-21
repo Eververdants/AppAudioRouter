@@ -1,44 +1,65 @@
 /**
- * How close to the tone a tap has to land: this much anticipation before it and
- * this much of a slow reaction after it are still a person answering a sound.
+ * The beat the wizard draws, and the taps it keeps.
  *
- * A tap is scored once, against the one burst that is sounding — the wizard
- * plays one at a time — so the window can be generous without admitting a press
- * that answers nothing. What it must not do is punish reaction time: the number
- * a device ends up with is its tap minus the tone's start, and the reaction that
- * sits inside it is the same for every device, so it cancels in every difference
- * the alignment is built from. The strict bracketing the held press needed
- * (match the burst's length or be discarded) is gone for exactly this reason:
- * two timings per tone is a dexterity test, and the second one adds nothing the
- * first does not already say.
+ * The protocol is a rhythm game's: one steady grid runs across the whole
+ * measurement — nine clicks on a device, then the next device's train, with
+ * the tapper never stopping — and a device's number is the median distance
+ * between its taps and the beats they answered. The steadiness is the point:
+ * an anticipated click is not a bias to defeat, it is how a person keeps
+ * tapping across the silence between trains, and the personal bias that
+ * sits inside every tap is common to every device and cancels in every
+ * difference.
  */
+
+/** One click's length, in ms. Mirrors `TONE_BURST_MS` in
+ *  `audio/calibration.rs` — the number the two markers bracket. */
+export const TONE_BURST_MS = 90;
+
+/** The audible beat period, in ms — roughly 86 BPM. Half of it is the
+ *  headroom a tap may drift past the beat it answers before proximity alone
+ *  would call it the next beat; a Bluetooth codec's latency plus a person's
+ *  tap bias stays inside that with room to spare. The backend is sent the
+ *  gap below, not this period. */
+export const BEAT_PERIOD_MS = 700;
+
+/** Silence before every click, as the backend measures it: the beat period
+ *  minus the click. Mirrors `GAP_MS_DEFAULT` in `audio/calibration.rs`. */
+export const PHASE_GAP_MS = BEAT_PERIOD_MS - TONE_BURST_MS;
+
+/** Silence before a train's first click, so the device switch has a breath
+ *  and the accent click arrives on a grid the tapper already holds. */
+export const PHASE_LEAD_MS = 900;
+
+/** Silence after a train's last click, before the next train's lead. */
+export const PHASE_TAIL_MS = 400;
+
+/** Clicks per train. Nine beats give a fresh lock room to drop a few taps
+ *  and still land the six a median needs. */
+export const CLICKS_PER_PHASE = 9;
+
+/** Valid taps a device needs before the wizard moves on. */
+export const MIN_VALID = 6;
+
+/** Extra trains a short device plays before its silence becomes a failure. */
+export const MAX_EXTENSIONS = 1;
+
+/** How far from its beat a tap may land and still count: this much
+ *  anticipation before the click and this much of a slow ear after it are
+ *  still a person tapping a beat they hear. Outside the window, the tap
+ *  answers nothing — it draws a hollow tick and costs nothing. */
 export const TAP_EARLY_MS = 150;
-export const TAP_LATE_MS = 900;
+export const TAP_LATE_MS = 350;
 
-/** Valid presses a device needs before the wizard stops sampling it. */
-export const MIN_VALID = 3;
-
-/** Rounds every selected device plays before the extension rounds begin. */
-export const MIN_ROUNDS = 3;
-
-/** Hard cap on rounds per run, extensions included. */
-export const MAX_ROUNDS = 6;
-
-/** Lead silence before a round-robin burst, drawn per call from this span.
- * The backend randomizes the gap within a run; drawing the lead per call
- * keeps the pace unpredictable across the whole session. */
-export const LEAD_MIN_MS = 300;
-export const LEAD_SPREAD_MS = 600;
-
-/** Tail between round-robin calls. The pump paces its writes at the padding
- * target, so a burst is already audible when a schedule ends — a long tail
- * would only be dead time between calls. */
-export const CALL_TAIL_MS = 300;
+/** A device's median this far *before* its beats is the signature of a
+ *  wrong-beat lock (a tap read as the next beat flips the reading to
+ *  `true − period`). The result screen says so instead of writing the
+ *  nonsense into the delays. */
+export const SUSPECT_MS = 250;
 
 /** What `Tab` may land on inside the dialog, in DOM order.
  *  `aria-modal` hides the page behind this dialog from assistive tech, but it
  *  does nothing to the tab order: without a trap the walk simply continues into
  *  the settings page and the stage under it, and a timed measurement spent
- *  hunting for a control the dialog is covering is a burst not heard. */
+ *  hunting for a control the dialog is covering is a beat not heard. */
 export const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
