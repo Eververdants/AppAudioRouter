@@ -68,6 +68,10 @@ export function useCalibrationRun({
   const [history, setHistory] = useState<ScoredTap[]>([]);
   /** One up per click marker, driving the string's beat dot and fret flash. */
   const [pulse, setPulse] = useState(0);
+  /** One up per *press*, valid or not — the immediate pluck at the fret. A tap
+   *  held for a beat that has not landed yet has no tick to draw; without this
+   *  the first presses of a train (and the lead before it) read as dead. */
+  const [tapPulse, setTapPulse] = useState(0);
   /** Page-clock instant of the latest click marker — when the beat's dot was
    *  born, and the anchor its crossing time is computed from. */
   const [beatAt, setBeatAt] = useState<number | null>(null);
@@ -268,6 +272,10 @@ export function useCalibrationRun({
     if (!measuring.current) return;
     const grid = scorer.current;
     if (grid === null) return;
+    // The press is acknowledged before it is scored: a tap that lands before
+    // its beat is held (and a tap outside the window is invalid), but either
+    // way the hand gets an answer now.
+    setTapPulse((p) => p + 1);
     grid.pushTap(performance.now());
     syncFromScorer();
   }, [syncFromScorer]);
@@ -379,6 +387,7 @@ export function useCalibrationRun({
     currentDevice,
     extending,
     pulse,
+    tapPulse,
     beatAt,
     beatGap,
     offsets,

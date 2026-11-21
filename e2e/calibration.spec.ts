@@ -61,9 +61,6 @@ const TAIL_MS = 400;
  *  compensation rather than a clamped zero. */
 const FAST_REACTION_MS = 60;
 const SLOW_REACTION_MS = 240;
-/** `calibration.tap`: the control name the wizard gives its tap zone. */
-const TAP_LABEL = 'Tap along with the beat';
-
 /** One press the scripted ear made, and the marker it answered. */
 interface EarTap {
   device: string;
@@ -97,7 +94,6 @@ interface EarOptions {
   slow: string;
   fastMs: number;
   slowMs: number;
-  tapLabel: string;
 }
 
 /**
@@ -114,10 +110,8 @@ async function installEar(page: Page): Promise<void> {
       window.__AAR_EAR_TAPS__ = taps;
       const answer = (device: string, markerAt: number, reactionMs: number) => {
         window.setTimeout(() => {
-          const dialog = document.querySelector('[role="dialog"]');
-          // The tap zone is the panel: the plate the screens hand to the run.
-          const zone = dialog?.querySelector(`[aria-label="${options.tapLabel}"]`);
-          if (zone === null || zone === undefined) return;
+          const zone = document.querySelector('[data-calibration-tap]');
+          if (zone === null) return;
           const tapAt = performance.now();
           zone.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
           taps.push({ device, markerAt, tapAt });
@@ -147,7 +141,6 @@ async function installEar(page: Page): Promise<void> {
       slow: SLOW,
       fastMs: FAST_REACTION_MS,
       slowMs: SLOW_REACTION_MS,
-      tapLabel: TAP_LABEL,
     } satisfies EarOptions,
   );
 }
@@ -164,6 +157,31 @@ function median(values: number[]): number {
   if (middle === undefined) throw new Error('no tap was recorded for that device');
   return middle;
 }
+
+test('the tap button is the only place a pointer answers a beat', async ({ page }) => {
+  // The first train opens with a lead of silence: a press there has no beat to
+  // score against yet, but it must not read as a dead control. The door is one
+  // large button, and the card around it is not a hidden second one.
+  await openApp(page);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Delay compensation', exact: true }).click();
+  const dialog = await openWizard(page);
+  await pickBothDevices(dialog);
+  await dialog.getByRole('button', { name: 'Start measuring' }).click();
+  await expect(dialog).toContainText(/Calibrating: (Speakers|TV)/);
+
+  // A click on the dark margin is not a tap: the button says where to click.
+  await dialog.click({ position: { x: 20, y: 20 } });
+  await expect(dialog.locator('[data-tap-pluck]')).toHaveCount(0);
+
+  // The button answers on the press, before any beat has landed: the pluck is
+  // the immediate acknowledgment, and the score follows when a beat can take it.
+  await dialog.locator('[data-calibration-tap]').click();
+  await expect(dialog.locator('[data-tap-pluck]')).toHaveCount(1);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+});
 
 test('the wizard measures both devices and writes the compensation between them', async ({
   page,
@@ -211,6 +229,9 @@ test('the wizard measures both devices and writes the compensation between them'
 
   // A tap is counted, and the screen says so under the lane.
   await expect(dialog).toContainText(`1 / ${READINGS} beats`, { timeout: 30_000 });
+  // Enough is a state, not a running total: the train keeps its nine beats for
+  // the median, but the tally must read six, never nine.
+  await expect(dialog).toContainText(`${READINGS} / ${READINGS} beats`, { timeout: 30_000 });
 
   await expect(dialog).toContainText('Aligned on TV', { timeout: 120_000 });
 

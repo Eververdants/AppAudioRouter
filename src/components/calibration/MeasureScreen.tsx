@@ -7,8 +7,8 @@ import type { MeasureFailure, Step } from '@/components/calibration/types';
 import { FADE, MAIN_THREAD_TRANSFORM, RIPPLE, SPRING_GLIDE, beatTravel } from '@/lib/motion';
 
 /**
- * The measurement screen: one device sounding at a time, the whole panel the
- * tap zone, and the grid drawn as a single string the user plays.
+ * The measurement screen: one device sounding at a time, one large tap button
+ * under the string, and the grid drawn as a single string the user plays.
  *
  * The string is the metronome. Each click marker sends a dot crossing it from
  * the right edge to the centre fret at the grid's own pace — constant
@@ -21,10 +21,15 @@ import { FADE, MAIN_THREAD_TRANSFORM, RIPPLE, SPRING_GLIDE, beatTravel } from '@
  * explaining to be used: beats arrive on the string, taps land under it, and
  * the tally counts.
  *
- * The tap itself is a `pointerdown` anywhere on the panel (and `Space`/`Enter`
- * through the dialog's key handler — the moment the press begins is what is
- * scored, and waiting for the release would add it to every reading). A press
- * that answers no beat is said by its hollow tick, not by a sentence.
+ * The tap is one large button under the string — the only place a beat is
+ * answered with the pointer, because an invisible tap zone on the card made
+ * "where do I click" a guess. `Space`/`Enter` through the dialog reach the same
+ * tap; the moment the press begins is what is scored, and waiting for the
+ * release would add it to every reading. Every press plucks the string
+ * immediately, even one whose beat has not landed yet: a press that only
+ * *later* earns a hollow tick still has to be seen as a press, or the silence
+ * before a train's first beat reads as a dead card. A tap that answers no beat
+ * is said by its hollow tick, not by a sentence.
  */
 export function MeasureScreen({
   currentDevice,
@@ -32,6 +37,7 @@ export function MeasureScreen({
   phaseTotal,
   extending,
   pulse,
+  tapPulse,
   beatAt,
   beatGap,
   count,
@@ -40,6 +46,7 @@ export function MeasureScreen({
   failure,
   deviceName,
   formatList,
+  onTap,
   cancelRun,
   setStep,
   beginMeasure,
@@ -51,6 +58,8 @@ export function MeasureScreen({
   extending: boolean;
   /** One up per click marker: the key each beat's dot and flash re-fires on. */
   pulse: number;
+  /** One up per press, valid or not: the immediate pluck at the fret. */
+  tapPulse: number;
   /** Page-clock instant of the latest marker — the dot's birth moment. */
   beatAt: number | null;
   /** The grid's spacing to the next beat: one period within a train, tail
@@ -65,6 +74,8 @@ export function MeasureScreen({
   failure: MeasureFailure | null;
   deviceName: (id: string) => string;
   formatList: (ids: string[]) => string;
+  /** One beat answered: the button's press, or the dialog's keys. */
+  onTap: () => void;
   cancelRun: () => void;
   setStep: (step: Step) => void;
   beginMeasure: () => void;
@@ -92,6 +103,11 @@ export function MeasureScreen({
   }, [pulse, beatAt, beatGap]);
 
   const sign = new Intl.NumberFormat(i18n.language, { signDisplay: 'always' });
+  // The tally is a promise of "enough", not a running total: a train has nine
+  // beats and the median keeps them all, so a literal count keeps climbing to
+  // 9/6 after the sixth valid tap and reads as an overflow. The screen says
+  // "six, enough" while the arithmetic underneath keeps every tap.
+  const shownCount = Math.min(count, MIN_VALID);
   const deviceTicks = history.filter((tap) => tap.device === currentDevice).slice(-30);
   const at = (offset: number) =>
     `${50 + (Math.max(-TAP_LATE_MS, Math.min(TAP_LATE_MS, offset)) / TAP_LATE_MS) * 50}%`;
@@ -131,7 +147,7 @@ export function MeasureScreen({
           ? t('calibration.extensionRound')
           : t('calibration.calibratingNow', { name: deviceName(currentDevice) })}
         {', '}
-        {t('calibration.tapTally', { n: count, need: MIN_VALID })}
+        {t('calibration.tapTally', { n: shownCount, need: MIN_VALID })}
       </p>
 
       {failure === null ? (
@@ -164,6 +180,22 @@ export function MeasureScreen({
                 className="absolute left-1/2 top-1/2 h-6 w-6 rounded-full border border-accent"
               />
             )}
+            {/* The press, acknowledged before it is scored: a tap held for a
+                beat that has not landed yet has no tick to draw, and the lead
+                before a train's first beat would otherwise read as a dead
+                card. One-shot, keyed by the press count. */}
+            {tapPulse > 0 && (
+              <motion.span
+                key={`pluck-${tapPulse}`}
+                data-tap-pluck
+                aria-hidden="true"
+                initial={{ opacity: 0.85, scaleY: 0.5, x: '-50%', y: '-50%' }}
+                animate={{ opacity: 0, scaleY: 1.5, x: '-50%', y: '-50%' }}
+                transition={FADE}
+                transformTemplate={MAIN_THREAD_TRANSFORM}
+                className="absolute left-1/2 top-1/2 h-5 w-0.5 bg-text-primary"
+              />
+            )}
             {/* The pluck: where the user's press met the beat. */}
             {deviceTicks.map((tick, i) => (
               <span
@@ -186,9 +218,25 @@ export function MeasureScreen({
               />
             )}
           </div>
-          <p className="mt-4 text-center text-xs text-text-secondary">{t('calibration.tap')}</p>
+          {/* The tap target, said out loud: one large button is the only place
+              a pointer answers a beat. Press, not click — the press is the
+              timing, and a release that drifts is still a beat answered. */}
+          <button
+            type="button"
+            data-calibration-tap
+            onPointerDown={(e) => {
+              if (e.button === 0) onTap();
+            }}
+            onClick={(e) => {
+              if (e.detail === 0) onTap();
+            }}
+            aria-label={t('calibration.tap')}
+            className="pressable btn-primary mt-4 flex h-14 w-full items-center justify-center rounded-ctl text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          >
+            {t('calibration.tap')}
+          </button>
           <p className="mt-2 text-center font-mono text-xs tabular-nums text-text-secondary">
-            {t('calibration.tapTally', { n: count, need: MIN_VALID })}
+            {t('calibration.tapTally', { n: shownCount, need: MIN_VALID })}
             {' · '}
             {medianMs === null ? '—' : t('calibration.median', { ms: sign.format(medianMs) })}
           </p>

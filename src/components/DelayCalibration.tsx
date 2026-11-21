@@ -34,10 +34,10 @@ import { useRouterStore } from '@/stores/routerStore';
  * other, so that is arithmetic, never a re-measure.
  *
  * What stays in this file is the dialog itself: the surface that says
- * `aria-modal` and really takes the keyboard — and is, during a run, the tap
- * zone, so a beat can be answered from wherever the pointer happens to be —
- * the three screens it hands to the run's current step, which devices were
- * checked before the run started, and the names every screen speaks in. The
+ * `aria-modal` and really takes the keyboard — the three screens it hands to
+ * the run's current step, which devices were checked before the run started,
+ * and the names every screen speaks in. The measure screen puts the one tap
+ * button under its string; the dialog keeps `Space`/`Enter` as the same tap. The
  * measurement — the device-by-device trains, the taps they score, the
  * medians and the write — is `hooks/useCalibrationRun`; the keys the dialog
  * holds are `hooks/useDialogKeys`; the screens are `SelectDevices`,
@@ -73,6 +73,7 @@ export function DelayCalibration({
     currentDevice,
     extending,
     pulse,
+    tapPulse,
     beatAt,
     beatGap,
     offsets,
@@ -133,10 +134,11 @@ export function DelayCalibration({
     setSelectedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   };
 
-  // While a run is being answered, the panel itself is the tap zone: a beat
-  // answered from anywhere is the point, and hunting for a control is a beat
-  // missed. Controls on the panel (the 取消 button, the retry) keep their own
-  // presses — a tap that stops the run would be a strange way to stop it.
+  // While a run is being answered, `Space`/`Enter` answer a beat from anywhere
+  // in the dialog except a control. The pointer's door is the one large button
+  // on the measure screen: an invisible tap zone made "where do I click" a
+  // guess, and a miss read as a dead control. Controls keep their own presses —
+  // a tap that stops the run would be a strange way to stop it.
   const answerBeat = (target: EventTarget | null): boolean => {
     if (step !== 'measure' || failure !== null) return false;
     if (target instanceof HTMLElement && target.closest('button, a, input, select, textarea')) {
@@ -167,10 +169,6 @@ export function DelayCalibration({
         transition={SPRING_GLIDE}
         transformTemplate={MAIN_THREAD_TRANSFORM}
         className="plate float w-full max-w-md rounded-panel p-6"
-        aria-label={step === 'measure' && failure === null ? t('calibration.tap') : undefined}
-        onPointerDown={(e) => {
-          if (answerBeat(e.target)) tap();
-        }}
       >
         <h2
           id="delay-calibration-title"
@@ -197,6 +195,7 @@ export function DelayCalibration({
             phaseTotal={phaseTotal}
             extending={extending}
             pulse={pulse}
+            tapPulse={tapPulse}
             beatAt={beatAt}
             beatGap={beatGap}
             count={offsets[currentDevice]?.length ?? 0}
@@ -205,6 +204,7 @@ export function DelayCalibration({
             failure={failure}
             deviceName={deviceName}
             formatList={formatList}
+            onTap={tap}
             cancelRun={cancelRun}
             setStep={setStep}
             beginMeasure={beginMeasure}
