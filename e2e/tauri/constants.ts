@@ -27,23 +27,26 @@ export function bridgeConstants(): void {
   // bounds on the module's own root file, `LEAD_MS_*`/`TAIL_MS_*`'s min/max and the gap
   // drawn before every burst
   // in `schedule.rs`, and the pump's backstop in `pump.rs`.
-  /** `TONE_BURST_MS`: how long one burst sounds. */
-  const TONE_BURST_MS = 800;
+  /** `TONE_BURST_MS`: how long one click sounds. */
+  const TONE_BURST_MS = 90;
   /** `TONE_REPS_DEFAULT` / `TONE_REPS_MAX`. */
-  const TONE_REPS_DEFAULT = 3;
-  const TONE_REPS_MAX = 6;
-  /** `LEAD_MS_DEFAULT` and the clamp bounds for caller-supplied lead and tail. */
+  const TONE_REPS_DEFAULT = 8;
+  const TONE_REPS_MAX = 12;
+  /** `LEAD_MS_DEFAULT` / `GAP_MS_DEFAULT` / `TAIL_MS_DEFAULT`, and the clamp
+   *  bounds for caller-supplied lead, gap and tail. */
   const LEAD_MS_DEFAULT = 500;
+  const GAP_MS_DEFAULT = 610;
   const TAIL_MS_DEFAULT = 900;
   const LEAD_MS_MIN = 100;
   const LEAD_MS_MAX = 2000;
+  /** `GAP_MS_MIN` / `GAP_MS_MAX`: the bounds on the caller-supplied gap. The
+   *  beat the train draws is `gap + TONE_BURST_MS`; the wizard sends the gap
+   *  that draws a 700 ms beat, and the grid it holds across devices is the
+   *  whole protocol. */
+  const GAP_MS_MIN = 350;
+  const GAP_MS_MAX = 1500;
   const TAIL_MS_MIN = 100;
   const TAIL_MS_MAX = 2000;
-  /** `GAP_MIN_MS` / `GAP_MAX_MS`: the silence drawn before every burst. A fixed
-   *  rhythm would let the tapper anticipate the sound and bias the measurement,
-   *  which is the whole thing the wizard is measuring. */
-  const GAP_MIN_MS = 500;
-  const GAP_MAX_MS = 1200;
   /** `WAIT_BACKSTOP_MS`: how long a cancelled run may linger. The real pump
    *  wakes on the device's render event and at worst on this backstop, checking
    *  the cancel flag on both exits; the fake has no render event, so this is the
@@ -80,13 +83,14 @@ export function bridgeConstants(): void {
     TONE_REPS_DEFAULT,
     TONE_REPS_MAX,
     LEAD_MS_DEFAULT,
+    GAP_MS_DEFAULT,
     TAIL_MS_DEFAULT,
     LEAD_MS_MIN,
     LEAD_MS_MAX,
+    GAP_MS_MIN,
+    GAP_MS_MAX,
     TAIL_MS_MIN,
     TAIL_MS_MAX,
-    GAP_MIN_MS,
-    GAP_MAX_MS,
     WAIT_BACKSTOP_MS,
     NO_RUN_TOKEN,
     SUPERSEDED_MESSAGE,

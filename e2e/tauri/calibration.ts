@@ -21,13 +21,14 @@ export function registerCalibrationCommands(): void {
     TONE_REPS_DEFAULT,
     TONE_REPS_MAX,
     LEAD_MS_DEFAULT,
+    GAP_MS_DEFAULT,
     TAIL_MS_DEFAULT,
     LEAD_MS_MIN,
     LEAD_MS_MAX,
+    GAP_MS_MIN,
+    GAP_MS_MAX,
     TAIL_MS_MIN,
     TAIL_MS_MAX,
-    GAP_MIN_MS,
-    GAP_MAX_MS,
     WAIT_BACKSTOP_MS,
     NO_RUN_TOKEN,
     SUPERSEDED_MESSAGE,
@@ -77,11 +78,13 @@ export function registerCalibrationCommands(): void {
    *
    * This is `calibration::play_test_tone`'s shape, not a friendlier stand-in:
    * the id is validated first, then `begin` admits one run at a time, then the
-   * schedule is silence-lead, and per burst a drawn gap, the burst, and a tail —
-   * with `start` riding on the burst's first frame and `end` on its last, and
-   * the promise kept until the whole schedule has been written. The fake has no
-   * speaker, so a tap is the ear: what the markers say is exactly what the real
-   * player says about the bytes it wrote.
+   * schedule is silence-lead, and per beat the caller's gap and the click —
+   * the beat period is `gap + TONE_BURST_MS`, fixed, because the grid the
+   * tapper holds across devices is the protocol — with one tail after the
+   * last click, `start` riding on the click's first frame and `end` on its
+   * last, and the promise kept until the whole schedule has been written. The
+   * fake has no speaker, so a tap is the ear: what the markers say is exactly
+   * what the real player says about the bytes it wrote.
    */
   const admitCalibration = (payload: Record<string, unknown>): Promise<void> => {
     const books = state.calibration;
@@ -108,19 +111,20 @@ export function registerCalibrationCommands(): void {
 
     const reps = clampInt(payload.reps, TONE_REPS_DEFAULT, 1, TONE_REPS_MAX);
     const leadMs = clampInt(payload.leadMs, LEAD_MS_DEFAULT, LEAD_MS_MIN, LEAD_MS_MAX);
+    const gapMs = clampInt(payload.gapMs, GAP_MS_DEFAULT, GAP_MS_MIN, GAP_MS_MAX);
     const tailMs = clampInt(payload.tailMs, TAIL_MS_DEFAULT, TAIL_MS_MIN, TAIL_MS_MAX);
 
-    // Marker deadlines, in ms from the run's start: every burst is bracketed by
-    // a pair, and the run ends after the last tail.
+    // Marker deadlines, in ms from the run's start: lead, then per beat a gap
+    // and a click bracketed by a pair, then one tail after the last click.
     const markers: { at: number; index: number; phase: 'start' | 'end' }[] = [];
     let cursor = leadMs;
     for (let rep = 0; rep < reps; rep += 1) {
-      cursor += GAP_MIN_MS + Math.floor(Math.random() * (GAP_MAX_MS - GAP_MIN_MS + 1));
+      cursor += gapMs;
       markers.push({ at: cursor, index: rep, phase: 'start' });
       cursor += TONE_BURST_MS;
       markers.push({ at: cursor, index: rep, phase: 'end' });
-      cursor += tailMs;
     }
+    cursor += tailMs;
     const totalMs = cursor;
 
     const run: BridgeCalibrationRun = {
@@ -128,6 +132,7 @@ export function registerCalibrationCommands(): void {
       token,
       reps,
       leadMs,
+      gapMs,
       tailMs,
       startedAt: performance.now(),
       endedAt: null,

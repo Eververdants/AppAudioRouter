@@ -7,32 +7,36 @@ import type { BridgeCalibrationRefusal } from './tauri/bridge';
  * The delay-calibration wizard, measured against the fake tone player.
  *
  * The wizard is the app's one place where a *person* is part of the pipeline:
- * the backend writes a burst into one endpoint, brackets it with two
- * `calibration-tone` markers (`start` on the burst's first frame, `end` on its
- * last), and resolves only once the schedule has been written; the user taps
- * when they hear it, and a device's number is `tap − start`. Everything the two
- * devices share — reaction time, the write-ahead padding, event delivery —
- * cancels in the difference, and that difference is the whole product.
+ * the backend writes a beat train into one endpoint — a click every
+ * `gap + TONE_BURST_MS`, the train's first click on the accent — bracketing
+ * every click with two `calibration-tone` markers (`start` on its first frame,
+ * `end` on its last), and resolves only once the schedule has been written.
+ * The user taps along with the beat and keeps tapping while the next device's
+ * train takes over — one grid across the whole run — and a device's number is
+ * the median distance between its taps and the beats they answered. Everything
+ * the devices share — the personal tap bias, the write-ahead padding, event
+ * delivery — cancels in the difference, and that difference is the whole
+ * product.
  *
  * So the fake models the player's own rules rather than a friendlier stand-in:
- * one burst per call, the caller's lead and tail clamped to the bounds
- * `calibration/schedule.rs` clamps to, a gap drawn from the same span before every burst,
+ * one train per call, the caller's lead, gap and tail clamped to the bounds
+ * `calibration/schedule.rs` clamps to, a fixed beat drawn by the caller's gap,
  * a marker pair bracketing exactly `TONE_BURST_MS`, a busy flag that admits one
  * run, and a cancel that makes the in-flight run reject with the player's own
  * words. It also models `CalibrationState::begin`'s two staleness marks — a
  * cancel naming a run refuses that run's start with `"calibration superseded"`,
- * an unnamed one that finds no burst sounding refuses whatever start lands next —
- * and holds the admission gate open so a spec can put a cancel inside the window
- * the run token exists for. Its clock is real, which is what makes this spec slow
- * (~20 s) and honest: there is no way to measure a latency without waiting for
- * one.
+ * an unnamed one that finds no train sounding refuses whatever start lands
+ * next — and holds the admission gate open so a spec can put a cancel inside
+ * the window the run token exists for. Its clock is real, which is what makes
+ * this spec slow (~15 s) and honest: there is no way to measure a latency
+ * without waiting for one.
  *
  * The ear is scripted, and it lives inside the page for that reason: a tap has
- * to land inside a 900 ms window, and routing it through the test runner would
- * put a variable-sized round trip inside the measurement itself. It subscribes
- * through the same door the app does — a callback id handed to
- * `plugin:event|listen` — and presses the wizard's own button with a real
- * `pointerdown`.
+ * to land inside a 350 ms window around its beat, and routing it through the
+ * test runner would put a variable-sized round trip inside the measurement
+ * itself. It subscribes through the same door the app does — a callback id
+ * handed to `plugin:event|listen` — and answers every click's `start` marker
+ * with a real `pointerdown` on the wizard's tap zone, which is the whole panel.
  */
 
 test.describe.configure({ timeout: 180_000 });
@@ -41,24 +45,24 @@ test.describe.configure({ timeout: 180_000 });
 const FAST = 'speakers';
 const SLOW = 'tv';
 /** `TONE_BURST_MS` in `calibration.rs`: what the two markers bracket. */
-const TONE_BURST_MS = 800;
+const TONE_BURST_MS = 90;
 /** `MIN_VALID` in `src/components/calibration/constants.ts`: readings a device has to collect. */
-const READINGS = 3;
-/** `MIN_ROUNDS`: every chosen device plays this many rounds before extensions. */
-const MIN_ROUNDS = 3;
-/** `LEAD_MIN_MS` / `LEAD_SPREAD_MS` and `CALL_TAIL_MS`: the wizard's own numbers. */
-const LEAD_MIN_MS = 300;
-const LEAD_MAX_MS = 300 + 600;
-const CALL_TAIL_MS = 300;
+const READINGS = 6;
+/** `CLICKS_PER_PHASE`: beats per train. */
+const CLICKS = 9;
+/** `PHASE_LEAD_MS` / `PHASE_GAP_MS` / `PHASE_TAIL_MS`: the wizard's own numbers. */
+const LEAD_MS = 900;
+const GAP_MS = 610;
+const TAIL_MS = 400;
 /** The scripted reactions, both well inside the window a tap is scored in
- *  (−150 ms to +900 ms around a burst's `start`). 360 ms apart is more than the
- *  page clock can jitter and more than the engine's base pipeline, so the slower
- *  device is unambiguously the baseline and the other takes a real compensation
- *  rather than a clamped zero. */
-const FAST_REACTION_MS = 40;
-const SLOW_REACTION_MS = 400;
-/** `calibration.tap`: the button the wizard asks the user to press. */
-const TAP_LABEL = 'Tap when you hear a tone';
+ *  (−150 ms to +350 ms around its beat's `start`). 180 ms apart is more than
+ *  the page clock can jitter and more than the engine's base pipeline, so the
+ *  slower device is unambiguously the baseline and the other takes a real
+ *  compensation rather than a clamped zero. */
+const FAST_REACTION_MS = 60;
+const SLOW_REACTION_MS = 240;
+/** `calibration.tap`: the control name the wizard gives its tap zone. */
+const TAP_LABEL = 'Tap along with the beat';
 
 /** One press the scripted ear made, and the marker it answered. */
 interface EarTap {
@@ -97,9 +101,11 @@ interface EarOptions {
 }
 
 /**
- * Install the ear: answer every burst's `start` marker with a press of the
- * wizard's own tap button, `fastMs` after it on one device and `slowMs` after it
- * on the other.
+ * Install the ear: answer every click's `start` marker with a press of the
+ * wizard's tap zone — the whole panel — `fastMs` after it while one device's
+ * train plays and `slowMs` after it while the other's does. The ear taps every
+ * beat of every train, which is the protocol: the grid never restarts, so the
+ * beats each tap answers are the ones it continues.
  */
 async function installEar(page: Page): Promise<void> {
   await page.evaluate(
@@ -108,21 +114,19 @@ async function installEar(page: Page): Promise<void> {
       window.__AAR_EAR_TAPS__ = taps;
       const answer = (device: string, markerAt: number, reactionMs: number) => {
         window.setTimeout(() => {
-          const button = document.querySelector<HTMLButtonElement>(
-            `[aria-label="${options.tapLabel}"]`,
-          );
-          if (button === null) return;
+          const dialog = document.querySelector('[role="dialog"]');
+          // The tap zone is the panel: the plate the screens hand to the run.
+          const zone = dialog?.querySelector(`[aria-label="${options.tapLabel}"]`);
+          if (zone === null || zone === undefined) return;
           const tapAt = performance.now();
-          button.dispatchEvent(
-            new PointerEvent('pointerdown', { bubbles: true, cancelable: true }),
-          );
+          zone.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
           taps.push({ device, markerAt, tapAt });
         }, reactionMs);
       };
       const onMarker = (raw: unknown) => {
         const payload = (raw as { payload?: { phase?: string } }).payload;
-        // Only the burst's first frame is worth answering: the end marker says the
-        // bytes are written, not that there is anything left to hear.
+        // Only the click's first frame is worth answering: the end marker says
+        // the bytes are written, not that there is anything left to hear.
         if (payload?.phase !== 'start') return;
         const runs = window.__AAR__?.calibrationRuns() ?? [];
         const run = runs[runs.length - 1];
@@ -165,7 +169,7 @@ test('the wizard measures both devices and writes the compensation between them'
   page,
 }) => {
   // A stalled measurement is otherwise unreadable, because the tone player runs
-  // on page timers: the one thing that can stop it mid-burst is an uncaught
+  // on page timers: the one thing that can stop it mid-train is an uncaught
   // error in the page — in practice a vite full reload landing on top of a
   // running measurement. Say so in the log instead of leaving it as a timeout.
   page.on('pageerror', (error) => {
@@ -178,7 +182,7 @@ test('the wizard measures both devices and writes the compensation between them'
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Delay compensation', exact: true }).click();
 
-  // ---- leaving mid-burst stops the sound
+  // ---- leaving mid-train stops the sound
   let dialog = await openWizard(page);
   await pickBothDevices(dialog);
   await dialog.getByRole('button', { name: 'Start measuring' }).click();
@@ -205,52 +209,59 @@ test('the wizard measures both devices and writes the compensation between them'
   await pickBothDevices(dialog);
   await dialog.getByRole('button', { name: 'Start measuring' }).click();
 
-  // A tap is counted, and the screen says so under the button.
-  await expect(dialog).toContainText(`${READINGS - 2} / ${READINGS} taps counted`, {
-    timeout: 30_000,
-  });
+  // A tap is counted, and the screen says so under the lane.
+  await expect(dialog).toContainText(`1 / ${READINGS} beats`, { timeout: 30_000 });
 
   await expect(dialog).toContainText('Aligned on TV', { timeout: 120_000 });
 
-  // The sequence behind that screen: three rounds, both devices in each, one
-  // burst per call, the caller's own lead and tail. The count of runs is also
-  // the proof that every burst was answered — an extension round only happens
-  // while some device is still short of readings.
+  // The sequence behind that screen: one train per device, in the order the
+  // selection screen checked them, no extension — every beat was answered, so
+  // every device cleared its readings inside its first train. The count of runs
+  // is also the proof that the grid ran on across trains without a re-run.
   const runs = (await calibrationRuns(page)).slice(1);
-  expect(runs).toHaveLength(MIN_ROUNDS * 2);
+  expect(runs).toHaveLength(2);
   for (const run of runs) {
     expect(run?.cancelled).toBe(false);
-    expect(run?.reps).toBe(1);
-    expect(run?.tailMs).toBe(CALL_TAIL_MS);
-    expect(run?.leadMs).toBeGreaterThanOrEqual(LEAD_MIN_MS);
-    expect(run?.leadMs).toBeLessThan(LEAD_MAX_MS);
+    expect(run?.reps).toBe(CLICKS);
+    expect(run?.leadMs).toBe(LEAD_MS);
+    expect(run?.gapMs).toBe(GAP_MS);
+    expect(run?.tailMs).toBe(TAIL_MS);
     expect([FAST, SLOW]).toContain(run?.device);
   }
-  for (let round = 0; round < MIN_ROUNDS; round += 1) {
-    const devices = runs.slice(round * 2, round * 2 + 2).map((run) => run?.device);
-    expect(new Set(devices).size).toBe(2);
-  }
+  expect(runs[0]?.device).toBe(FAST);
+  expect(runs[1]?.device).toBe(SLOW);
 
-  // Each burst was bracketed by exactly one pair of markers, numbered 0 — one
-  // burst per call — and the pair spans the burst. A player that emitted both
-  // markers at once, or only one, fails here; so would one that let a second run
-  // start while the first was still writing, because the markers would
-  // interleave and stop pairing up per run.
+  // Every click was bracketed by exactly one pair of markers, numbered 0…8 —
+  // nine beats per train — and the pair spans the click. A player that emitted
+  // both markers at once, or only one, fails here; so would one that let a
+  // second run start while the first was still writing, because the markers
+  // would interleave and stop pairing up per run.
   const tones = (await calibrationTones(page)).filter((tone) => tone.run >= 1);
-  expect(tones).toHaveLength(runs.length * 2);
+  expect(tones).toHaveLength(runs.length * CLICKS * 2);
   for (const [index, run] of runs.entries()) {
-    const pair = tones.filter((tone) => tone.run === index + 1);
-    expect(pair.map((tone) => tone.phase)).toEqual(['start', 'end']);
-    expect(pair[0]?.index).toBe(0);
-    expect(pair[0]?.device).toBe(run?.device);
-    const bracket = (pair[1]?.at ?? 0) - (pair[0]?.at ?? 0);
-    // A deadline can only be crossed late, and only by a page timer's overshoot.
-    expect(bracket).toBeGreaterThanOrEqual(TONE_BURST_MS - 100);
-    expect(bracket).toBeLessThanOrEqual(TONE_BURST_MS + 300);
+    const pairs = tones.filter((tone) => tone.run === index + 1);
+    expect(pairs).toHaveLength(CLICKS * 2);
+    for (let beat = 0; beat < CLICKS; beat += 1) {
+      const pair = pairs.filter((tone) => tone.index === beat);
+      expect(pair.map((tone) => tone.phase)).toEqual(['start', 'end']);
+      expect(pair[0]?.device).toBe(run?.device);
+      const bracket = (pair[1]?.at ?? 0) - (pair[0]?.at ?? 0);
+      // A deadline can only be crossed late, and only by a page timer's overshoot.
+      expect(bracket).toBeGreaterThanOrEqual(TONE_BURST_MS - 50);
+      expect(bracket).toBeLessThanOrEqual(TONE_BURST_MS + 300);
+    }
+    // The beat the grid drew: the gap between one click's start marker and the
+    // next is the caller's own period, exactly — the steadiness is the protocol.
+    for (let beat = 0; beat < CLICKS - 1; beat += 1) {
+      const starts = pairs.filter((tone) => tone.phase === 'start').map((tone) => tone.at);
+      const period = (starts[beat + 1] as number) - (starts[beat] as number);
+      expect(period).toBeGreaterThanOrEqual(GAP_MS + TONE_BURST_MS - 50);
+      expect(period).toBeLessThanOrEqual(GAP_MS + TONE_BURST_MS + 300);
+    }
   }
 
   const taps = await earTaps(page);
-  expect(taps).toHaveLength(runs.length);
+  expect(taps).toHaveLength(runs.length * CLICKS);
 
   // The result screen: the slower device is the baseline and keeps 0, the other
   // is held back by the measured difference minus the engine's base pipeline —
@@ -334,15 +345,15 @@ test('a start that lands after the wizard cancelled is refused, and the wizard s
   const dialog = await openWizard(page);
   await pickBothDevices(dialog);
 
-  // The burst is asked for and not yet admitted: this is the window in which the
-  // user's 取消 reaches the player *first*.
+  // The train is asked for and not yet admitted: this is the window in which
+  // the user's 取消 reaches the player *first*.
   await holdStarts(page, true);
   await dialog.getByRole('button', { name: 'Start measuring' }).click();
   await expect(dialog).toContainText(/Calibrating: (Speakers|TV)/);
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
 
   // The cancel named the run its start carries — that is all `begin` has to go
-  // on, and the only thing that keeps a later run's first burst playable.
+  // on, and the only thing that keeps a later run's first train playable.
   const { start, cancel } = await startAndCancelTokens(page);
   expect(typeof start).toBe('number');
   expect(start).toBeGreaterThan(0);
@@ -367,7 +378,7 @@ test('a start that lands after the wizard cancelled is refused, and the wizard s
 
   // And it is not stuck: the screen is back on the selection, where 开始测量 is
   // pressable, and the refusal spent the mark it was aimed at — a new run names
-  // a new token, and its burst is admitted and played.
+  // a new token, and its train is admitted and played.
   await expect(dialog.getByRole('button', { name: 'Start measuring' })).toBeEnabled();
   await dialog.getByRole('button', { name: 'Start measuring' }).click();
   await page.waitForFunction(() => (window.__AAR__?.calibrationRuns() ?? []).length > 0);
@@ -411,8 +422,8 @@ test('a refusal nobody in the wizard asked for is no error card, and its mark is
   expect(await calibrationRuns(page)).toHaveLength(0);
 
   // A stop the loop did not order is not a measurement that failed: the wizard
-  // says nothing, and hands the screen back rather than freezing on a burst that
-  // will never sound.
+  // says nothing, and hands the screen back rather than freezing on a train
+  // that will never sound.
   await expect(dialog).not.toContainText('Measuring failed');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Start measuring' })).toBeEnabled();

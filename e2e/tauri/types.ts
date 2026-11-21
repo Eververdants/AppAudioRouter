@@ -79,13 +79,16 @@ export type FailingCommands = string[];
  *  `commands::calibration::calibration_start` admits it: the parameters after
  *  `audio::calibration`'s own clamps, and how the run ended. */
 export interface BridgeCalibrationRun {
-  /** The endpoint the burst was written to — the command's own argument. */
+  /** The endpoint the train was written to — the command's own argument. */
   device: string;
   /** The `run` token it was admitted under; `NO_RUN_TOKEN` when the caller
    *  named none. */
   token: number;
   reps: number;
   leadMs: number;
+  /** The silence before every click; the audible beat period is
+   *  `gapMs + TONE_BURST_MS`. */
+  gapMs: number;
   tailMs: number;
   /** Page-clock instant the run was admitted. */
   startedAt: number;
@@ -175,21 +178,22 @@ export type CommandHandler = (payload: Record<string, unknown>) => unknown;
  *  bundle is declared here because a value cannot be imported into a Playwright
  *  init script; `constants.ts` fills it in, first, before anything reads it. */
 export interface BridgeConstants {
-  /** `audio::calibration`'s tone player: burst length, repetitions and the clamp
-   *  bounds for a caller-supplied lead and tail. */
+  /** `audio::calibration`'s tone player: click length, repetitions and the
+   *  clamp bounds for a caller-supplied lead, gap and tail. */
   TONE_BURST_MS: number;
   TONE_REPS_DEFAULT: number;
   TONE_REPS_MAX: number;
   LEAD_MS_DEFAULT: number;
+  GAP_MS_DEFAULT: number;
   TAIL_MS_DEFAULT: number;
   LEAD_MS_MIN: number;
   LEAD_MS_MAX: number;
   TAIL_MS_MIN: number;
   TAIL_MS_MAX: number;
-  /** The silence drawn before every burst, and the ceiling on a cancelled run's
-   *  wake-ups. */
-  GAP_MIN_MS: number;
-  GAP_MAX_MS: number;
+  /** The bounds on the caller-supplied gap — the beat the train draws is
+   *  `gap + TONE_BURST_MS` — and the ceiling on a cancelled run's wake-ups. */
+  GAP_MS_MIN: number;
+  GAP_MS_MAX: number;
   WAIT_BACKSTOP_MS: number;
   /** `audio::calibration::NO_RUN_TOKEN`. */
   NO_RUN_TOKEN: number;
