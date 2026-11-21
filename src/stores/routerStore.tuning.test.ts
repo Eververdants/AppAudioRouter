@@ -198,44 +198,10 @@ describe('settings and log', () => {
   });
 });
 
-describe('route tunings', () => {
-  it('writes a route delay override, and yields it back when it repeats the device value', async () => {
-    const backend = installBackend({ delays: [['tv', 120]] });
-    reset({ devices: [SPEAKERS, TV] });
-    await state().loadDelaySettings();
-    await state().loadRouteTunings();
-
-    expect(await state().setRouteDelayValue('music.exe', 'tv', 300)).toBe(true);
-    expect(state().routeDelays['music.exe|tv']).toBe(300);
-    expect(backend.routeDelays).toEqual([['music.exe', 'tv', 300]]);
-
-    // Writing the device's own value drops the override: inheriting is the
-    // absence, so the strip's layer word returns to the device layer without a
-    // second copy of the number waiting to drift — on both sides of the wire.
-    expect(await state().setRouteDelayValue('music.exe', 'tv', 120)).toBe(true);
-    expect(state().routeDelays['music.exe|tv']).toBeUndefined();
-    expect(backend.routeDelays).toEqual([]);
-  });
-
-  it('keeps two routes of one device apart', async () => {
-    const backend = installBackend();
-    reset({ devices: [SPEAKERS, TV] });
-
-    await state().setRouteDelayValue('music.exe', 'tv', 300);
-    await state().setRouteDelayValue('game.exe', 'tv', 80);
-
-    expect(state().routeDelays['music.exe|tv']).toBe(300);
-    expect(state().routeDelays['game.exe|tv']).toBe(80);
-    expect(backend.routeDelays).toEqual([
-      ['music.exe', 'tv', 300],
-      ['game.exe', 'tv', 80],
-    ]);
-  });
-
-  it('drops a route share at the neutral 100 or the device share, and reads both layers back', async () => {
+describe('route shares', () => {
+  it('drops a route share at the neutral 100 or the device share, and reads it back', async () => {
     const backend = installBackend({
       volumes: [['tv', 80]],
-      routeDelays: [['game.exe', 'tv', 80]],
       routeVolumes: [['game.exe', 'tv', 40]],
     });
     reset({ devices: [SPEAKERS, TV] });
@@ -246,8 +212,8 @@ describe('route tunings', () => {
     expect(state().routeVolumes['music.exe|tv']).toBe(60);
     expect(backend.routeVolumes).toContainEqual(['music.exe', 'tv', 60]);
 
-    // Writing the device's own share (80) drops the override — inheriting is the
-    // absence, the same rule the delay overrides keep, not only the neutral 100.
+    // Writing the device's own share (80) drops the override — inheriting is
+    // the absence, not only the neutral 100.
     await state().setRouteVolume('music.exe', 'tv', 80);
     expect(state().routeVolumes['music.exe|tv']).toBeUndefined();
     expect(backend.routeVolumes.some(([e, d]) => e === 'music.exe' && d === 'tv')).toBe(false);
@@ -258,10 +224,22 @@ describe('route tunings', () => {
     expect(state().routeVolumes['music.exe|tv']).toBeUndefined();
     expect(backend.routeVolumes.some(([e, d]) => e === 'music.exe' && d === 'tv')).toBe(false);
 
-    // The boot read: one trip fills both layers, exe keys lower-cased.
-    await state().loadRouteTunings();
-    expect(state().routeDelays['game.exe|tv']).toBe(80);
+    // The boot read fills the map, exe keys lower-cased.
+    await state().loadRouteVolumes();
     expect(state().routeVolumes['game.exe|tv']).toBe(40);
+  });
+
+  it('leaves the device delay alone when a share is written', async () => {
+    // The two axes are separate: a share never stands in for a delay, and a
+    // delay has no route layer for a share write to touch.
+    installBackend({ delays: [['tv', 120]] });
+    reset({ devices: [SPEAKERS, TV] });
+    await state().loadDelaySettings();
+
+    await state().setRouteVolume('music.exe', 'tv', 60);
+
+    expect(state().deviceDelays.tv).toBe(120);
+    expect(state().routeVolumes['music.exe|tv']).toBe(60);
   });
 });
 

@@ -18,7 +18,6 @@ export const initialState: RouterData = {
   devicePipelineMs: {},
   defaultDeviceId: null,
   deviceDelays: {},
-  routeDelays: {},
   delayStepMs: readDelayStep(),
   deviceVolumes: {},
   routeVolumes: {},

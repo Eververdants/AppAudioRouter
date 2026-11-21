@@ -100,7 +100,7 @@ export function DeviceRack() {
             <StageRow className="groove-b sticky top-0 z-10 h-8 bg-bg-primary text-xs font-medium text-text-muted">
               <span className="pl-4">{t('rack.colRole')}</span>
               <span className="pl-3">{t('rack.colProgram')}</span>
-              <span className="pr-1 text-right" title={t('rack.colDelayHint')}>
+              <span className="text-center" title={t('rack.colDelayHint')}>
                 {t('rack.colDelay')}
               </span>
               <span className="pr-1 text-right" title={t('rack.colShareHint')}>

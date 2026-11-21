@@ -264,8 +264,6 @@ fn main() {
             commands::discovery::os_support,
             commands::tuning::set_device_delay,
             commands::tuning::get_device_delays,
-            commands::tuning::set_route_delay,
-            commands::tuning::get_route_delays,
             commands::calibration::calibration_start,
             commands::calibration::calibration_cancel,
             commands::memory::get_remembered_routes,

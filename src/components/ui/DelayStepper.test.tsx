@@ -36,13 +36,34 @@ vi.mock('react-i18next', () => ({
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
 
-function mount(): void {
+function mount(variant: 'row' | 'page' = 'page'): void {
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
   act(() => {
-    root?.render(<DelayStepper deviceId="dev-a" name="Speakers" />);
+    root?.render(<DelayStepper deviceId="dev-a" name="Speakers" variant={variant} />);
   });
+}
+
+/** One of the stepper's own ± buttons (the row variant's hooks). */
+function step(direction: 'down' | 'up'): HTMLButtonElement {
+  const button = container?.querySelector<HTMLButtonElement>(`[data-delay-step="${direction}"]`);
+  if (!button) throw new Error(`the stepper renders no ${direction} button`);
+  return button;
+}
+
+function click(el: Element): void {
+  act(() => {
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+}
+
+/** Tear the default (page) mount down and bring the row variant up. */
+function remountRow(deviceDelays: Record<string, number> = {}): void {
+  act(() => root?.unmount());
+  container?.remove();
+  state.deviceDelays = deviceDelays;
+  mount('row');
 }
 
 function field(): HTMLInputElement {
@@ -76,6 +97,32 @@ afterEach(() => {
   root = null;
   container?.remove();
   container = null;
+});
+
+describe('DelayStepper steps', () => {
+  it('steps by the configured amount, up and down, from the buttons', () => {
+    remountRow();
+    click(step('up'));
+    click(step('down'));
+    expect(state.setDeviceDelayValue.mock.calls).toEqual([
+      ['dev-a', 5],
+      ['dev-a', -5],
+    ]);
+  });
+
+  it('shows the signed number the store holds, and disables the bound it is at', () => {
+    remountRow({ 'dev-a': 10_000 });
+    expect(field().value).toBe('+10000');
+    expect(step('up').disabled).toBe(true);
+    expect(step('down').disabled).toBe(false);
+  });
+
+  it('leaves the unit to the column header in the row variant', () => {
+    remountRow({ 'dev-a': -30 });
+    expect(field().value).toBe('\u221230');
+    // The table header says "Delay (ms)"; a unit repeated in every row is noise.
+    expect(container?.textContent).not.toContain('ms');
+  });
 });
 
 describe('DelayStepper keys', () => {

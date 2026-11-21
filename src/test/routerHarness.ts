@@ -1,6 +1,5 @@
 import { mockIPC } from '@tauri-apps/api/mocks';
 
-import { DELAY_MAX_MS } from '@/lib/delay';
 import type {
   AudioDevice,
   AudioSession,
@@ -62,8 +61,6 @@ export interface Backend {
   remembered: [string, string[]][];
   delays: [string, number][];
   volumes: [string, number][];
-  /** `(exe, device, ms)` — the route delay overrides. */
-  routeDelays: [string, string, number][];
   /** `(exe, device, percent)` — the route share overrides. */
   routeVolumes: [string, string, number][];
   /** The remembered feed rules, as `(source_exe, target_exe)` pairs. */
@@ -117,7 +114,6 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
     remembered: [],
     delays: [],
     volumes: [],
-    routeDelays: [],
     routeVolumes: [],
     feeds: [],
     windowApps: [],
@@ -334,33 +330,14 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
         backend.feeds = [];
         backend.delays = [];
         backend.volumes = [];
-        // The real wipe clears both tuning layers (`DelayConfig::clear`,
-        // `VolumeConfig::clear`), overrides included.
-        backend.routeDelays = [];
+        // The real wipe clears the device files and the route share layer
+        // (`DelayConfig::clear`, `VolumeConfig::clear`), overrides included.
         backend.routeVolumes = [];
         return null;
       case 'get_device_delays':
         return backend.delays;
       case 'set_device_delay':
         return null;
-      case 'get_route_delays':
-        return backend.routeDelays;
-      case 'set_route_delay': {
-        const exe = String(args.exeName);
-        const device = String(args.deviceId);
-        const delay = Number(args.delayMs);
-        if (Math.abs(delay) > DELAY_MAX_MS) {
-          throw new Error(`delay ${delay} ms is outside the supported ±${DELAY_MAX_MS} ms bound`);
-        }
-        // The real store drops an override that repeats the device's own value
-        // (`config/delays.rs`): inheriting is the absence, not a second copy.
-        const deviceDelay = backend.delays.find(([d]) => d === device)?.[1] ?? 0;
-        backend.routeDelays = [
-          ...backend.routeDelays.filter(([e, d]) => e !== exe || d !== device),
-          ...(delay === deviceDelay ? [] : [[exe, device, delay] as [string, string, number]]),
-        ];
-        return null;
-      }
       case 'get_device_volumes':
         return backend.volumes;
       case 'set_device_volume':
@@ -424,7 +401,6 @@ export function reset(overrides: Partial<StoreState> = {}): void {
     engineGenerations: {},
     deviceLatencyMs: {},
     deviceDelays: {},
-    routeDelays: {},
     delayStepMs: 10,
     deviceVolumes: {},
     routeVolumes: {},

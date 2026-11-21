@@ -303,9 +303,10 @@ test('the wizard measures both devices and writes the compensation between them'
   expect(persisted).toEqual([[FAST, shown]]);
 
   // And the settings page's own rows say what was written — the same numbers,
-  // read from the store that asked the backend for them.
+  // read from the store that asked the backend for them. The field prints the
+  // sign, because positive is the direction that holds a device back.
   await expect(page.getByLabel('Delay compensation of Speakers in milliseconds')).toHaveValue(
-    String(shown),
+    `+${shown}`,
   );
   await expect(page.getByLabel('Delay compensation of TV in milliseconds')).toHaveValue('0');
 });

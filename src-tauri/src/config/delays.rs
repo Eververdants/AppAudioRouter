@@ -1,15 +1,13 @@
-//! Per-device delay compensation, in two layers: what the **device** is
-//! measured with, and — over it — what one **route** asks for instead.
+//! Per-device delay compensation.
 //!
-//! The device layer is the file's original shape: device id -> signed
-//! milliseconds, a property of the hardware, edited from the settings page and
-//! the calibration wizard. The route layer sits above it: "`exe`␟`device`" ->
-//! milliseconds, a copy of that device as *this route* uses it, edited from the
-//! board's tuning strip. The effective value is the override when one stands
-//! and the device value when not; an override that repeats the device value is
-//! dropped, because a second copy of the same number with a different name is
-//! not a fact, it is a drift waiting to happen. Files written by older builds
-//! carry only the device layer and load as such.
+//! One number per device, and one layer: the delay belongs to the hardware, so
+//! a device used by three routes is compensated once, and the settings page,
+//! the routing page and the calibration wizard all edit that same number.
+//!
+//! Files written by builds that kept a second, per-route override layer load
+//! with the override field ignored: there is no surface left that could show or
+//! edit a route's own number, and honouring one silently would make the value
+//! on the page disagree with what the device plays at.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -21,21 +19,12 @@ use tauri::{AppHandle, Manager};
 use super::file_io::{persist_json, read_or_default};
 use super::DELAY_MAX_MS;
 
-/// The separator between an override key's two halves. A device id is braces,
-/// dots and hex; an executable name is a file name — neither can carry a
-/// control character, so the pair stays decodable in both directions.
-const OVERRIDE_SEP: char = '\u{1f}';
-
-fn override_key(exe: &str, device_id: &str) -> String {
-    format!("{exe}{OVERRIDE_SEP}{device_id}")
-}
-
-/// Per-device delay compensation store, in the two layers above.
+/// Per-device delay compensation store.
 ///
 /// Used to align a fast device (e.g. wired speakers) with a slow one (e.g. a
 /// Bluetooth headset whose codec adds inherent hardware latency). Only mirrors
 /// (duplicated devices) can be compensated — the primary device is played by
-/// the OS directly.
+/// the OS directly, though its own value still sets the group's baseline.
 ///
 /// A positive value holds that mirror back; a negative value marks it as the
 /// earliest device of the group, which lifts every *other* mirror by the same
@@ -44,10 +33,6 @@ fn override_key(exe: &str, device_id: &str) -> String {
 pub struct DelayMap {
     #[serde(default)]
     pub(super) delays: HashMap<String, i32>,
-    /// Route overrides: "`exe`␟`device`" -> milliseconds. Absent unless a route
-    /// asked this device for a different compensation than the device's own.
-    #[serde(default)]
-    pub(super) overrides: HashMap<String, i32>,
 }
 
 /// Manages the delay config file (interior mutability for Tauri State).
@@ -62,12 +47,9 @@ struct DelayConfigInner {
 
 impl DelayMap {
     /// Pull every stored value into the supported bounds: ones past the hard
-    /// ceiling are clamped to it, and device entries clamped to 0 are dropped.
-    /// The route layer keeps the delete-on-equal rule [`DelayMap::store_override`]
-    /// writes with: an override that repeats the device's own value is a second
-    /// copy of the same number, not a fact — but a 0 standing over a non-zero
-    /// device is a real ask ("this copy plays with no added delay") and survives
-    /// the load, exactly as the write path and the engine honor it.
+    /// ceiling are clamped to it, and entries clamped to 0 are dropped. A zero
+    /// is the absence of a compensation, so it has exactly one representation —
+    /// the missing key every reader treats as 0.
     ///
     /// The file is user-editable and was written by older versions, and neither
     /// is bound by what this build supports: a delay past the engine's ring
@@ -77,48 +59,16 @@ impl DelayMap {
             *delay = (*delay).clamp(-DELAY_MAX_MS, DELAY_MAX_MS);
         }
         self.delays.retain(|_, delay| *delay != 0);
-        for delay in self.overrides.values_mut() {
-            *delay = (*delay).clamp(-DELAY_MAX_MS, DELAY_MAX_MS);
-        }
-        // Collect then remove: the judgement reads the device layer, so it
-        // cannot run inside a `retain` that borrows the overrides mutably.
-        let repeats: Vec<String> = self
-            .overrides
-            .iter()
-            .filter(|(key, delay)| {
-                let device = key.split_once(OVERRIDE_SEP).map(|(_, d)| d).unwrap_or("");
-                **delay == self.default_of(device)
-            })
-            .map(|(key, _)| key.clone())
-            .collect();
-        for key in repeats {
-            self.overrides.remove(&key);
-        }
-    }
-
-    /// The device's own delay — the layer the settings page and the calibration
-    /// wizard write (0 when unset).
-    fn default_of(&self, device_id: &str) -> i32 {
-        self.delays.get(device_id).copied().unwrap_or(0)
-    }
-
-    /// The delay one route's copy of a device is played at: the route's
-    /// override when one stands, the device's own value when not.
-    fn effective(&self, exe: &str, device_id: &str) -> i32 {
-        self.overrides
-            .get(&override_key(exe, device_id))
-            .copied()
-            .unwrap_or_else(|| self.default_of(device_id))
     }
 
     /// Store one device's delay, or — when it is 0 — make sure it is not stored.
     ///
     /// A zero delay is an absence, not a value. It is exactly what [`DelayMap::
-    /// sanitize`] drops on the way in and what `get` answers for a device with no
-    /// entry, so an entry that *holds* a 0 would be listed back to the frontend as
-    /// a device somebody customised — a row in the settings page and a compensation
-    /// the engine cannot apply, for a number that changes nothing. Same shape as
-    /// the neutral source level, which is cleared rather than written.
+    /// sanitize`] drops on the way in and what [`DelayConfig::get`] answers for
+    /// a device with no entry, so an entry that *holds* a 0 would be listed back
+    /// to the frontend as a device somebody customised — a row in the settings
+    /// page and a compensation the engine cannot apply, for a number that
+    /// changes nothing.
     ///
     /// Past the hard ceiling the value is refused, not clamped: the caller is
     /// expected to stay inside the rail, and a silent clamp would leave the two
@@ -133,27 +83,6 @@ impl DelayMap {
             self.delays.remove(device_id);
         } else {
             self.delays.insert(device_id.to_string(), delay_ms);
-        }
-        Ok(())
-    }
-
-    /// Store one route's override for a device, with the same rules the device
-    /// layer keeps — and one more: an override that repeats the device's own
-    /// value is removed rather than stored. Inheriting is the *meaning* of the
-    /// absence, so writing the inherited number back is how a copy returns to
-    /// its device's value; keeping it as a second entry would make the two
-    /// layers disagree the next time only one of them is edited.
-    fn store_override(&mut self, exe: &str, device_id: &str, delay_ms: i32) -> Result<(), String> {
-        if delay_ms.abs() > DELAY_MAX_MS {
-            return Err(format!(
-                "delay {delay_ms} ms is outside the supported ±{DELAY_MAX_MS} ms bound"
-            ));
-        }
-        if delay_ms == self.default_of(device_id) {
-            self.overrides.remove(&override_key(exe, device_id));
-        } else {
-            self.overrides
-                .insert(override_key(exe, device_id), delay_ms);
         }
         Ok(())
     }
@@ -176,25 +105,17 @@ impl DelayConfig {
         })
     }
 
-    /// Get one device's delay in milliseconds (0 when unset) — the device's
-    /// own layer, the one the settings page and the calibration wizard edit.
+    /// Get one device's delay in milliseconds (0 when unset). This is what an
+    /// engine reads when it lands, and what every copy of the device plays at.
     pub fn get(&self, device_id: &str) -> i32 {
         self.inner
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .map
-            .default_of(device_id)
-    }
-
-    /// The delay one route's copy of a device plays at: the route's override
-    /// when one stands, the device's own value when not. This is what an
-    /// engine reads when it lands.
-    pub fn get_for_route(&self, exe: &str, device_id: &str) -> i32 {
-        self.inner
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .map
-            .effective(exe, device_id)
+            .delays
+            .get(device_id)
+            .copied()
+            .unwrap_or(0)
     }
 
     /// Set one device's delay and persist. 0 removes the entry.
@@ -205,29 +126,6 @@ impl DelayConfig {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
         inner.map.store(device_id, delay_ms)?;
         inner.persist()
-    }
-
-    /// Set one route's override for a device and persist. Writing the device's
-    /// own value removes the override — inheriting is the absence, see
-    /// [`DelayMap::store_override`].
-    pub fn set_route(&self, exe: &str, device_id: &str, delay_ms: i32) -> Result<(), String> {
-        let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
-        inner.map.store_override(exe, device_id, delay_ms)?;
-        inner.persist()
-    }
-
-    /// Every route override as `(exe, device_id, delay_ms)` triples.
-    pub fn overrides_all(&self) -> Vec<(String, String, i32)> {
-        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        inner
-            .map
-            .overrides
-            .iter()
-            .map(|(k, v)| {
-                let (exe, device) = k.split_once(OVERRIDE_SEP).unwrap_or((k.as_str(), ""));
-                (exe.to_string(), device.to_string(), *v)
-            })
-            .collect()
     }
 
     /// All entries as `(device_id, delay_ms)` pairs.
@@ -241,12 +139,11 @@ impl DelayConfig {
             .collect()
     }
 
-    /// Forget every delay, both layers — the "start clean" the tour's inherit
-    /// screen offers a machine walking in from an older release.
+    /// Forget every delay — the "start clean" the tour's inherit screen offers
+    /// a machine walking in from an older release.
     pub fn clear(&self) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
         inner.map.delays.clear();
-        inner.map.overrides.clear();
         inner.persist()
     }
 }
@@ -279,6 +176,19 @@ mod tests {
         assert_eq!(map.delays["late"], 2000);
     }
 
+    /// A build between this one and the single-layer model wrote a second,
+    /// per-route layer. There is no surface left for it — the pages edit the
+    /// device's number and nothing else — so the load ignores it rather than
+    /// letting a stale override win over what the page shows.
+    #[test]
+    fn a_route_override_written_by_an_older_build_is_ignored() {
+        let map: DelayMap =
+            serde_json::from_str(r#"{"delays":{"dev":120},"overrides":{"a.exe\u001fdev":300}}"#)
+                .unwrap();
+        assert_eq!(map.delays["dev"], 120);
+        assert_eq!(map.delays.len(), 1);
+    }
+
     #[test]
     fn sanitizing_clamps_delays_past_the_hard_bound_and_drops_zeros() {
         let mut map = DelayMap {
@@ -288,7 +198,6 @@ mod tests {
                 ("small".to_string(), -500),
                 ("zero".to_string(), 0),
             ]),
-            overrides: HashMap::new(),
         };
         map.sanitize();
         assert_eq!(map.delays["big"], DELAY_MAX_MS);
@@ -298,98 +207,9 @@ mod tests {
         assert!(!map.delays.contains_key("zero"));
     }
 
-    /// The route layer's whole semantics in one walk: cover, inherit, yield
-    /// back, and stay out of another route's way.
-    #[test]
-    fn a_route_override_covers_the_device_value_and_yields_back_to_it() {
-        let mut map = DelayMap::default();
-        map.store("dev", 120).unwrap();
-        assert_eq!(map.effective("a.exe", "dev"), 120);
-        map.store_override("a.exe", "dev", 300).unwrap();
-        assert_eq!(map.effective("a.exe", "dev"), 300);
-        // The override is one route's: another route of the same device still
-        // inherits the device's own value.
-        assert_eq!(map.effective("b.exe", "dev"), 120);
-        // Writing the inherited value back is how a copy returns to it — the
-        // override is removed, not stored as a second copy of the number.
-        map.store_override("a.exe", "dev", 120).unwrap();
-        assert!(map.overrides.is_empty());
-        assert_eq!(map.effective("a.exe", "dev"), 120);
-        // An override standing over an unset device keeps 0 as its base.
-        map.store_override("c.exe", "bare", 40).unwrap();
-        assert_eq!(map.effective("c.exe", "bare"), 40);
-        // And 0 is the absence in this layer too.
-        map.store_override("c.exe", "bare", 0).unwrap();
-        assert!(map.overrides.is_empty());
-        // Past the rail: refused, nothing stored — same rule, same words.
-        assert!(map
-            .store_override("a.exe", "dev", DELAY_MAX_MS + 1)
-            .is_err());
-    }
-
-    /// The file round-trips with both layers, and a file an older build wrote
-    /// — device layer only — loads with an empty route layer.
-    #[test]
-    fn the_override_layer_round_trips_and_older_files_load_without_it() {
-        let mut map: DelayMap = serde_json::from_str(r#"{"delays": {"dev": 300}}"#).unwrap();
-        assert!(
-            map.overrides.is_empty(),
-            "an old file carries no route layer"
-        );
-        map.store_override("a.exe", "dev", 40).unwrap();
-        let back: DelayMap = serde_json::from_str(&serde_json::to_string(&map).unwrap()).unwrap();
-        assert_eq!(back.effective("a.exe", "dev"), 40);
-        assert_eq!(back.effective("b.exe", "dev"), 300);
-        assert_eq!(back.default_of("dev"), 300);
-    }
-
-    /// The clamp on the way in covers the route layer: a hand-edited override
-    /// past the bound is the same truncation hazard a hand-edited default is.
-    #[test]
-    fn sanitizing_clamps_the_override_layer_too() {
-        let mut map = DelayMap::default();
-        map.overrides.insert(override_key("a.exe", "dev"), 60_000);
-        map.overrides.insert(override_key("b.exe", "dev"), 0);
-        map.sanitize();
-        assert_eq!(map.overrides[&override_key("a.exe", "dev")], DELAY_MAX_MS);
-        assert!(!map.overrides.contains_key(&override_key("b.exe", "dev")));
-    }
-
-    /// A 0 route override over a non-zero device is a real ask — "this copy
-    /// plays with no added delay" — and the load must not erase it: the write
-    /// path stores it and the engine honors it, so dropping it on sanitize
-    /// would silently revert the route to the device's delay after a restart.
-    /// Only an override that *repeats* the device's own value is the drift the
-    /// delete-on-equal rule removes (a 0 over an unset device repeats its 0).
-    #[test]
-    fn a_zero_override_over_a_nonzero_device_survives_the_load() {
-        let mut map = DelayMap::default();
-        map.store("dev", 120).unwrap();
-        map.store_override("a.exe", "dev", 0).unwrap();
-        assert_eq!(map.effective("a.exe", "dev"), 0);
-
-        // The published file says the same thing, and a later load reads it
-        // back with the override still standing — not reverted to the device.
-        let json = serde_json::to_string(&map).unwrap();
-        let mut back: DelayMap = serde_json::from_str(&json).unwrap();
-        back.sanitize();
-        assert_eq!(back.overrides.get(&override_key("a.exe", "dev")), Some(&0));
-        assert_eq!(back.effective("a.exe", "dev"), 0);
-
-        // A 0 over an *unset* device repeats that device's 0 and is the drift
-        // the rule removes. The write path would never store it (delete-on-equal),
-        // so plant it the way a hand-edited file would and let the load clean it.
-        map.overrides.insert(override_key("b.exe", "bare"), 0);
-        map.sanitize();
-        assert!(!map.overrides.contains_key(&override_key("b.exe", "bare")));
-    }
-
-    /// The other half of the same rule, on the way *in* rather than on the way
-    /// out: a zero delay is an absence, so writing one over a value the user set is
-    /// how a device goes back to the number it was measured with — and it goes back
-    /// by leaving the file, not by holding a 0 that `get` and `all` would have to
-    /// explain. A stored 0 listed back is a settings row that reads as customised
-    /// with nothing customised, the same lie the neutral source level refuses.
+    /// A zero delay is an absence, so writing one over a value the user set is
+    /// how a device goes back to no compensation — and going back means leaving
+    /// the file, not holding a 0 that `get` and `all` would have to explain.
     #[test]
     fn a_zero_delay_is_an_absence_at_both_ends_of_the_round_trip() {
         let mut map = DelayMap::default();

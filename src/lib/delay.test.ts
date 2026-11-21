@@ -7,6 +7,7 @@ import {
   clampStep,
   formatDelaySigned,
   formatStep,
+  parseDelay,
   readDelayStep,
   stepDelay,
 } from './delay';
@@ -102,6 +103,34 @@ describe('formatDelaySigned', () => {
   it('writes a negative value with a real minus sign and no sign duplication', () => {
     expect(formatDelaySigned(-250)).toBe('\u2212250');
     expect(formatDelaySigned(-250)).not.toContain('--');
+  });
+});
+
+describe('parseDelay', () => {
+  it('reads plain and explicitly signed numbers', () => {
+    expect(parseDelay('250')).toBe(250);
+    expect(parseDelay('+250')).toBe(250);
+    expect(parseDelay('-250')).toBe(-250);
+    expect(parseDelay('0')).toBe(0);
+  });
+
+  it('reads the typographic minus the field prints, not just the hyphen', () => {
+    // The value shown after a commit is `−250` (U+2212). A field that refused
+    // to write back the number it just displayed would be a trap.
+    expect(parseDelay('\u2212250')).toBe(-250);
+    expect(parseDelay('\u2013250')).toBe(-250);
+    expect(parseDelay('\uFF0D250')).toBe(-250);
+  });
+
+  it('drops grouping commas and spaces from a pasted figure', () => {
+    expect(parseDelay('1,000')).toBe(1000);
+    expect(parseDelay(' 1 000 ')).toBe(1000);
+  });
+
+  it('answers null for text with no number in it', () => {
+    for (const text of ['', '   ', 'abc', '1e999', '--5']) {
+      expect(parseDelay(text)).toBeNull();
+    }
   });
 });
 

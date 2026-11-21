@@ -16,9 +16,10 @@ import type { ReactNode } from 'react';
  *  class ungenerated. Adding or resizing a column means editing this string
  *  in one place; every row renders through `StageRow`, so nothing else
  *  drifts. Column tracks: role 64 · output `minmax(0,1fr)` (elastic) ·
- *  delay 84 · volume 88 · actions 64.
+ *  delay 112 (a −/value/+ stepper, not a bare figure) · volume 88 ·
+ *  actions 64.
  */
-export const ROUTE_GRID = 'grid grid-cols-[64px_minmax(0,1fr)_84px_88px_64px] items-center gap-0';
+export const ROUTE_GRID = 'grid grid-cols-[64px_minmax(0,1fr)_112px_88px_64px] items-center gap-0';
 
 /**
  * One stage row on the shared grid — the header, an output row, or a

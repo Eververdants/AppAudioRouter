@@ -20,7 +20,6 @@ export const DEFAULT_STATE: BridgeState = {
   remembered: [],
   delays: [],
   volumes: [],
-  routeDelays: [],
   routeVolumes: [],
   primaryVolumes: [],
   sourceVolumes: [],

@@ -166,16 +166,16 @@ describe('ProgramCard', () => {
         addableDevices={[]}
       />,
     );
-    for (const row of ['delay', 'share']) {
-      expect(cell(row).hasAttribute('inert')).toBe(true);
-      expect(slider(row).className).toContain('opacity-50');
-    }
+    for (const row of ['delay', 'share']) expect(cell(row).hasAttribute('inert')).toBe(true);
+    // The delay is the shared stepper, dimmed by the gone row; the share is the
+    // scrub readout. Both are readings here, not controls.
+    expect(cell('delay').querySelector('[data-delay-ms]')?.className).toContain('opacity-50');
+    expect(slider('share').className).toContain('opacity-50');
 
-    await commitFigure('delay', '120');
     await commitFigure('share', '40');
 
     expect(
-      backend.calls.filter((c) => c.cmd === 'set_route_delay' || c.cmd === 'set_route_volume'),
+      backend.calls.filter((c) => c.cmd === 'set_device_delay' || c.cmd === 'set_route_volume'),
     ).toEqual([]);
   });
 

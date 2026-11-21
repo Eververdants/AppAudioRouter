@@ -11,9 +11,9 @@ import { useRouterStore } from '@/stores/routerStore';
  * Delay compensation, as the page's fourth section: the wizard's entry, the step
  * the −/+ buttons move by, and one row per device.
  *
- * This list is the place for a device that is not in any current route — the
- * board's tuning strip only reaches devices a route is actually using, and a
- * value set here is what the next route inherits.
+ * A device is edited here whether or not a route is using it: the number
+ * belongs to the hardware, so the row on the routing page and this one show the
+ * same value, and a value set here is what the next route inherits.
  */
 export function DelaySection({
   devices,

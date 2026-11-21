@@ -22,13 +22,12 @@ export function registerMemoryCommands(): void {
     // per-app endpoint assignments belong to the release reset (it reaches
     // what the user set by hand), the primary volumes are the program's own
     // session volume, and close-to-tray with the startup entry are habits.
-    // `DelayConfig::clear` / `VolumeConfig::clear` wipe both layers — the device
-    // value and the route override — so the override tables go too.
+    // `DelayConfig::clear` / `VolumeConfig::clear` wipe the device files and
+    // the route share layer; delay has no route layer to clear.
     state.remembered = [];
     state.feeds = [];
     state.delays = [];
     state.volumes = [];
-    state.routeDelays = [];
     state.routeVolumes = [];
     state.sourceVolumes = [];
     return null;

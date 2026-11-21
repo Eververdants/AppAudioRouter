@@ -56,6 +56,24 @@ export function clampDelay(ms: number): number {
 }
 
 /**
+ * Parse a typed delay, or `null` when there is no number in it.
+ *
+ * The field prints a typographic minus (U+2212) because a hyphen reads as a
+ * stray dash at tabular widths — but `Number()` does not accept it, nor the
+ * full-width hyphen a Chinese IME produces. A field that shows `−250` and
+ * refuses to commit it until every character is retyped is a trap, so both
+ * spellings (and the en dash a paste may carry) are normalised here. Spaces and
+ * grouping commas are dropped for the same reason: a pasted "1 000" is one
+ * number, not a NaN.
+ */
+export function parseDelay(text: string): number | null {
+  const normalised = text.replace(/[\u2212\u2013\uFF0D]/g, '-').replace(/[,\s]/g, '');
+  if (normalised === '') return null;
+  const parsed = Number(normalised);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
  * Delay as a signed label: `0`, `+250`, `−2500`.
  *
  * The minus sign is U+2212, not the hyphen the ASCII value carries: at tabular

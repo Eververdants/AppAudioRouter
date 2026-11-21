@@ -1,89 +1,159 @@
-import { useRef } from 'react';
+import { useRef, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Icon } from '@/components/ui/Icon';
 import { StepButton } from '@/components/ui/StepButton';
+import { formatDelaySigned } from '@/lib/delay';
 import { useDelayValue } from '@/hooks/useDelayValue';
 
 /**
- * Delay compensation control for one device in the settings list: a −/+ pair
- * stepping by the configured step, with a directly editable millisecond value
- * in between so an exact figure can be entered too.
+ * Delay compensation for one device, in the one shape both surfaces use: a
+ * step-down button, the value as a field you can type in, a step-up button.
  *
- * The settings page is the only place this control appears; the board's tuning
- * dock steps the same delay through `setDeviceDelayValue` itself.
+ * The delay belongs to the device, so the routing page's copy row and the
+ * settings page's device row mount this same control and write the same store
+ * value — a number set in either place is what the other shows, and what every
+ * route using that device plays at.
  *
- * Its rows happen to be keyed by device, and nothing here may depend on that.
- * A draft belongs to the device it was typed for and `useDelayValue` holds that
- * binding — every write goes to the draft's own device, and a draft from another
- * one is invisible to this field — so a row that re-renders under a different
- * `deviceId` cannot hand device A's typed number to device B. The invariant is
- * the hook's and `useDelayValue.test.tsx` carries it, so there is no second
- * guard here to keep in step.
+ * Two densities, one behaviour. `row` sits in the stage's table: quiet 20px
+ * buttons (with `hit`'s 24px target), no unit because the column header carries
+ * it, and a dotted underline that says the figure is editable. `page` is the
+ * settings form's fit: the plate buttons and the unit inside the field.
+ *
+ * The value is shown signed (`+140`, `−30`) because the sign is the meaning —
+ * positive holds this device back, negative lets the others wait for it. Typing
+ * accepts either the typographic minus this control prints or an ASCII hyphen;
+ * the hook normalises both before parsing.
+ *
+ * ⚠️ The field never swaps to a different string on focus. It used to be a
+ * scrub readout with a hidden drag; the visible −/+ and the always-editable
+ * field are the point — an affordance that only exists while focused is an
+ * affordance only its author knows about.
  */
-export function DelayStepper({ deviceId, name }: { deviceId: string; name: string }) {
+export function DelayStepper({
+  deviceId,
+  name,
+  variant = 'page',
+  dim = false,
+}: {
+  deviceId: string;
+  /** What the accessible name says this number belongs to. */
+  name: string;
+  variant?: 'row' | 'page';
+  /** Dim the control (a gone programme's figures are readings, not controls). */
+  dim?: boolean;
+}) {
   const { t } = useTranslation();
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const { committed, draft, setDraft, commit, nudge, cancel, stepMs, stepLabel, atMin, atMax } =
+  const { committed, draft, setDraft, commit, nudge, cancel, stepLabel, atMin, atMax } =
     useDelayValue(deviceId);
+  const row = variant === 'row';
+  const shown = draft ?? formatDelaySigned(committed);
+
+  /** The field's keys are the same in both densities; only its clothes differ. */
+  const onFieldKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      // Write and stay put: blurring would hand the focus to the page, and the
+      // next Tab would start again at the top of the window.
+      commit();
+      return;
+    }
+    if (e.key === 'Escape') {
+      // Abandon the draft, then leave the field — the first press belongs to
+      // the control, the next one to the page. The blur the focus move fires
+      // must not write the number Escape just dropped (`cancel` is the flag
+      // `commit` reads).
+      cancel();
+      hostRef.current?.focus();
+      return;
+    }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      nudge(e.key === 'ArrowUp' ? 1 : -1, e.shiftKey ? 10 : 1);
+    }
+  };
+
+  const field = (
+    <input
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      spellCheck={false}
+      value={shown}
+      onChange={(e) => setDraft(e.target.value)}
+      // Select-all on entry: the figure is short, and the first click into a
+      // number usually means "replace it". Deferred a frame because the click's
+      // own mouseup would otherwise collapse the selection again; a second
+      // click (already focused) is still free to place the caret.
+      onFocus={(e) => {
+        const field = e.currentTarget;
+        requestAnimationFrame(() => {
+          if (field.isConnected) field.select();
+        });
+      }}
+      onBlur={() => commit()}
+      onKeyDown={onFieldKeyDown}
+      aria-label={t('deviceDelay.valueLabel', { device: name })}
+      title={t('deviceDelay.hint', { step: stepLabel })}
+      className={
+        row
+          ? 'h-6 w-14 border-b border-dotted border-text-muted/40 bg-transparent text-center font-mono text-xs tabular-nums text-text-primary outline-none transition-colors hover:border-accent/50 focus:border-solid focus:border-accent/60'
+          : 'h-full w-[54px] bg-transparent text-right font-mono text-xs tabular-nums text-text-primary outline-none'
+      }
+    />
+  );
+
+  /** One step button, two densities: a quiet glyph in the row, a plate in the
+   *  settings form. Both stay 24px-of-target through `hit` or their own size. */
+  const step = (direction: 1 | -1) => {
+    const down = direction === -1;
+    const label = t(down ? 'deviceDelay.stepDown' : 'deviceDelay.stepUp', { step: stepLabel });
+    if (!row) {
+      return (
+        <StepButton
+          label={label}
+          disabled={down ? atMin : atMax}
+          onClick={() => nudge(direction)}
+          icon={down ? 'minus' : 'plus'}
+        />
+      );
+    }
+    return (
+      <button
+        type="button"
+        data-delay-step={down ? 'down' : 'up'}
+        disabled={down ? atMin : atMax}
+        onClick={() => nudge(direction)}
+        title={label}
+        aria-label={label}
+        className="pressable hit grid h-5 w-5 place-items-center rounded-ctl text-text-secondary outline-none hover:bg-surface-hover hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
+      >
+        <Icon name={down ? 'minus' : 'plus'} size={10} strokeWidth={1.75} />
+      </button>
+    );
+  };
 
   return (
     <div
       ref={hostRef}
-      // Not a tab stop, only a place to hand the focus to: the row's own −/+/field
-      // controls stay in order, and `Escape` from the field leaves the caret here
-      // rather than at the top of the document.
+      // Not a tab stop, only a place to hand the focus to: the row's own
+      // −/field/+ controls stay in order, and `Escape` from the field leaves
+      // the caret here rather than at the top of the document.
       tabIndex={-1}
-      className="flex flex-none items-center gap-1 outline-none"
+      data-delay-ms={committed}
+      className={`flex flex-none items-center gap-1 outline-none ${dim ? 'opacity-50' : ''}`}
     >
-      <StepButton
-        label={t('deviceDelay.stepDown', { step: stepLabel })}
-        disabled={atMin}
-        onClick={() => nudge(-1)}
-        icon="minus"
-      />
-      <div className="flex h-6 items-center border-b border-line pr-1 transition-colors focus-within:border-accent/60">
-        <input
-          type="number"
-          inputMode="numeric"
-          step={stepMs}
-          value={draft ?? String(committed)}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            // Enter writes and the caret stays put: blurring would hand the focus
-            // to the page, and the next Tab would start again at the top of the
-            // window instead of here.
-            if (e.key === 'Enter') {
-              commit();
-              return;
-            }
-            if (e.key === 'Escape') {
-              // Escape abandons the draft, then leaves the field — the same
-              // bargain `ScrubReadout` strikes: the first press belongs to the
-              // control, the next one to the page. Staying here forever would
-              // make the settings page unclosable and a standing toast
-              // undismissable for as long as the caret sat in this number,
-              // because both listeners stand down for an editable target.
-              //
-              // ⚠️ `cancel()` only marks the edit abandoned; the blur that the
-              // focus move fires is what discards it. Committing here as well
-              // would run the abandonment twice — and the second one, from this
-              // same render's closure (the cleared draft has not re-rendered
-              // yet), would write back the number Escape was meant to drop.
-              cancel();
-              hostRef.current?.focus();
-            }
-          }}
-          aria-label={t('deviceDelay.valueLabel', { device: name })}
-          className="h-full w-[54px] bg-transparent text-right font-mono text-xs tabular-nums text-text-primary outline-none"
-        />
-        <span className="ml-1 font-mono text-xs leading-none text-text-muted">ms</span>
-      </div>
-      <StepButton
-        label={t('deviceDelay.stepUp', { step: stepLabel })}
-        disabled={atMax}
-        onClick={() => nudge(1)}
-        icon="plus"
-      />
+      {step(-1)}
+      {row ? (
+        field
+      ) : (
+        <div className="flex h-6 items-center border-b border-line pr-1 transition-colors focus-within:border-accent/60">
+          {field}
+          <span aria-hidden="true" className="ml-1 font-mono text-xs leading-none text-text-muted">
+            ms
+          </span>
+        </div>
+      )}
+      {step(1)}
     </div>
   );
 }

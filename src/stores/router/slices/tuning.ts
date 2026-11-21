@@ -4,14 +4,18 @@ import * as api from '@/lib/invoke';
 import { deviceName } from '../pure/targets';
 import type { GetRouterState, SetRouterState, TuningActions } from '../types';
 
-/** The key an override is stored under in `routeDelays` / `routeVolumes`:
- *  lower-cased exe, the pipe, the device id. The backend's key is the same
- *  pair with a control separator; the frontend never parses it back, so the
- *  two spellings never have to agree. */
+/** The key a route share is stored under in `routeVolumes`: lower-cased exe,
+ *  the pipe, the device id. The backend's key is the same pair with a control
+ *  separator; the frontend never parses it back, so the two spellings never
+ *  have to agree. */
 const routeKey = (exeName: string, deviceId: string) => `${exeName.toLowerCase()}|${deviceId}`;
 
-/** The tuning surface, kept on its three separate axes:
+/** The tuning surface, kept on its separate axes:
  *
+ *  - **device delay** (`setDeviceDelayValue`) is one number per device, the
+ *    hardware's layer. Every surface that shows a delay edits this value, so
+ *    the routing page and the settings page can never disagree; a route has no
+ *    delay of its own to override it with.
  *  - **device share** (`setDeviceVolume`) attenuates a copy, 100 = as produced;
  *  - **primary volume** (`setPrimaryVolume`) is the program's own session volume
  *    and reaches only its primary device — the backend stores the preference for
@@ -21,10 +25,10 @@ const routeKey = (exeName: string, deviceId: string) => `${exeName.toLowerCase()
  *  - **source level** (`setSourceVolume`) is what the engines apply to the
  *    program's audio on its way out.
  *
- *  Delays are the copies' compensation and nothing else: the reading in
- *  `deviceLatencyMs` is made of them, so every write ends with a reconciliation
- *  rather than a guess. The bounds are the paired literals in `@/lib/types`,
- *  reached through `lib/delay` — never re-declared here. */
+ *  A delay write ends with a reconciliation rather than a guess, because the
+ *  reading in `deviceLatencyMs` is made of it. The bounds are the paired
+ *  literals in `@/lib/types`, reached through `lib/delay` — never re-declared
+ *  here. */
 export function createTuningSlice(set: SetRouterState, get: GetRouterState): TuningActions {
   return {
     loadDelaySettings: async () => {
@@ -57,22 +61,17 @@ export function createTuningSlice(set: SetRouterState, get: GetRouterState): Tun
       }
     },
 
-    loadRouteTunings: async () => {
-      // The two override layers arrive together: a strip shows both numbers
-      // and which layer each came from, so a load that got only one would show
-      // a delay from this route beside a share from the device, neither
-      // marked. One failed read logs quietly — the layers degrade to
-      // "inherited", which is the honest reading of a value nobody wrote.
+    loadRouteVolumes: async () => {
+      // The route share overrides. A failed read logs quietly — the layer
+      // degrades to "inherited", which is the honest reading of a value nobody
+      // wrote. Delay has no such layer: it is one number per device, loaded
+      // with the other device settings.
       try {
-        const routeDelays: Record<string, number> = {};
-        for (const [exeName, deviceId, delayMs] of await api.getRouteDelays()) {
-          routeDelays[routeKey(exeName, deviceId)] = delayMs;
-        }
         const routeVolumes: Record<string, number> = {};
         for (const [exeName, deviceId, percent] of await api.getRouteVolumes()) {
           routeVolumes[routeKey(exeName, deviceId)] = percent;
         }
-        set({ routeDelays, routeVolumes });
+        set({ routeVolumes });
       } catch (e) {
         get().addLog(i18next.t('log.routeTuningsFailed', { error: String(e) }), 'error');
       }
@@ -306,48 +305,6 @@ export function createTuningSlice(set: SetRouterState, get: GetRouterState): Tun
           return { deviceDelays };
         });
         get().raiseError(i18next.t('log.delaySetFailed', { error: String(e) }), {
-          detail: String(e),
-        });
-        return false;
-      }
-    },
-
-    setRouteDelayValue: async (exeName, deviceId, delayMs) => {
-      const key = routeKey(exeName, deviceId);
-      const current = get().routeDelays[key] ?? get().deviceDelays[deviceId] ?? 0;
-      const next = clampDelay(delayMs);
-      if (current === next) return true;
-      set((s) => {
-        const routeDelays = { ...s.routeDelays };
-        // The backend drops an override that repeats the device's own value —
-        // inheriting is the absence. This side mirrors that rule so the strip's
-        // layer word flips in the same breath the number settles.
-        if (next === (s.deviceDelays[deviceId] ?? 0)) delete routeDelays[key];
-        else routeDelays[key] = next;
-        return { routeDelays };
-      });
-      try {
-        await api.setRouteDelay(exeName, deviceId, next);
-        get().addLog(
-          i18next.t('log.routeDelaySet', {
-            device: deviceName(deviceId, get().devices),
-            n: next,
-          }),
-          'info',
-        );
-        await get().reconcileActiveDuplications();
-        return true;
-      } catch (e) {
-        // The backend rejected the value; roll this override back, the same
-        // only-while-still-on-screen rule every tuning write keeps.
-        set((s) => {
-          if ((s.routeDelays[key] ?? s.deviceDelays[deviceId] ?? 0) !== next) return {};
-          const routeDelays = { ...s.routeDelays };
-          if (current === (s.deviceDelays[deviceId] ?? 0)) delete routeDelays[key];
-          else routeDelays[key] = current;
-          return { routeDelays };
-        });
-        get().raiseError(i18next.t('log.routeDelaySetFailed', { error: String(e) }), {
           detail: String(e),
         });
         return false;

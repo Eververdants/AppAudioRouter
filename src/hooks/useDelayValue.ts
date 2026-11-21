@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DELAY_MAX_MS, clampDelay, formatStep, stepDelay } from '@/lib/delay';
+import { DELAY_MAX_MS, clampDelay, formatStep, parseDelay, stepDelay } from '@/lib/delay';
 import { useRouterStore } from '@/stores/routerStore';
 
 /** The text being typed, together with the device it was typed *for*. */
@@ -40,12 +40,16 @@ export function useDelayValue(deviceId: string) {
   /** Set by Escape so the blur it triggers reverts instead of committing. */
   const reverting = useRef(false);
 
-  /** Write a held draft back to the device it was typed for. Never to another. */
-  const flush = (held: Draft | null): void => {
-    if (held === null) return;
-    const parsed = Number(held.text);
-    if (held.text.trim() === '' || !Number.isFinite(parsed)) return;
-    void setDeviceDelayValue(held.deviceId, clampDelay(parsed));
+  /** Write a held draft back to the device it was typed for. Never to another.
+   *  Returns the value that was written, so a caller that keeps the field
+   *  focused can show the normalised number; `null` when nothing was written. */
+  const flush = (held: Draft | null): number | null => {
+    if (held === null) return null;
+    const parsed = parseDelay(held.text);
+    if (parsed === null) return null;
+    const next = clampDelay(parsed);
+    void setDeviceDelayValue(held.deviceId, next);
+    return next;
   };
 
   // What the unmount flush reads, captured at the moment the field is torn down
@@ -64,14 +68,14 @@ export function useDelayValue(deviceId: string) {
     [],
   );
 
-  const commit = () => {
+  const commit = (): number | null => {
     const held = draft;
     setDraftState(null);
     if (reverting.current) {
       reverting.current = false;
-      return;
+      return null;
     }
-    flush(held);
+    return flush(held);
   };
 
   /**
@@ -87,8 +91,8 @@ export function useDelayValue(deviceId: string) {
     // Clicking a step button blurs the field first, which commits whatever was
     // typed; step from that value so the click never discards the edit.
     const raw = held !== null && held.deviceId === deviceId ? held.text : null;
-    const parsed = raw !== null && raw.trim() !== '' ? Number(raw) : Number.NaN;
-    const base = Number.isFinite(parsed) ? parsed : committed;
+    const parsed = raw === null ? null : parseDelay(raw);
+    const base = parsed ?? committed;
     void setDeviceDelayValue(deviceId, stepDelay(base, direction, stepMs, times));
   };
 

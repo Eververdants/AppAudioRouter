@@ -29,7 +29,8 @@
   "deviceDelay": {
     "valueLabel": "{{device}} 的延迟补偿（毫秒）",
     "stepUp": "增加 {{step}}",
-    "stepDown": "减少 {{step}}"
+    "stepDown": "减少 {{step}}",
+    "hint": "单击数字直接输入；方向键按 {{step}} 步进，按住 Shift 一次十步"
   },
   "sourceLevel": {
     "valueLabel": "本应用对 {{process}} 的声音施加的电平（百分比）",
@@ -88,8 +89,8 @@
     "plugIdle": "先在左侧选中程序",
     "addOutput": "添加输出",
     "colProgram": "输出",
-    "colDelay": "延迟",
-    "colDelayHint": "副本相对主输出的延迟。数字用强调色表示这条路由自己的覆盖，灰表示跟随设备设置。",
+    "colDelay": "延迟 (ms)",
+    "colDelayHint": "每台设备自己的延迟补偿（毫秒）。路由页和设置页改的是同一个数。",
     "colShare": "音量",
     "colShareHint": "主输出行调的是程序的 Windows 会话音量；副本行调的是它相对主输出的份额。",
     "plugOne": "插上 {{process}}",
@@ -140,7 +141,6 @@
     "delays": "延迟补偿",
     "delayCalibrate": "辅助校准",
     "delayCalibrateNeedsTwo": "需要两台以上输出设备：一台先响，一台追上来。",
-    "delayOverridden": "{{n}} 条路由在覆盖这台设备的值",
     "delayCalibrateAction": "开始校准…",
     "delayStep": "调节步进",
     "sourceLevelsAlign": "对齐电平",
@@ -326,8 +326,6 @@
     "mirrorRegained": "设备已回来——{{process}} 的副本重新并入 {{device}} 的路由",
     "mirrorRegainFailed": "设备已回来，但恢复 {{process}} 的路由失败：{{error}}",
     "delaySet": "已将 {{device}} 的延迟补偿设为 {{n}} ms",
-    "routeDelaySet": "已将本条路由中 {{device}} 的延迟设为 {{n}} ms",
-    "routeDelaySetFailed": "写入这条路由的延迟失败：{{error}}",
     "routeVolumeSet": "已将本条路由中 {{device}} 的份额设为 {{n}}%",
     "routeVolumeSetFailed": "写入这条路由的份额失败：{{error}}",
     "delaySetFailed": "设置延迟失败：{{error}}",

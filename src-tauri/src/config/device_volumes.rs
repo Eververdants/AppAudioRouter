@@ -14,9 +14,9 @@ use tauri::{AppHandle, Manager};
 
 use super::file_io::{persist_json, read_or_default};
 
-/// The separator between an override key's two halves — the same control
-/// character the delay overrides use, so the two files cannot disagree about
-/// how a pair is spelled.
+/// The separator between an override key's two halves: a control character,
+/// which neither a device id nor an executable name can carry, so the pair
+/// stays decodable in both directions.
 const OVERRIDE_SEP: char = '\u{1f}';
 
 fn override_key(exe: &str, device_id: &str) -> String {
@@ -82,8 +82,8 @@ impl VolumeMap {
     /// `set` keeps for the device layer. So is the device's own share:
     /// inheriting is the absence, and a second copy of the same number under
     /// another name is a drift waiting to happen — writing the inherited
-    /// number back removes the override, the same rule the delay overrides
-    /// keep (see `config::delays`).
+    /// number back removes the override. This is the only route layer left:
+    /// delay belongs to the device and has none (see `config::delays`).
     fn store_override(&mut self, exe: &str, device_id: &str, percent: u32) {
         if percent >= 100 || percent == self.default_of(device_id) {
             self.overrides.remove(&override_key(exe, device_id));
@@ -147,7 +147,7 @@ impl VolumeConfig {
 
     /// Set one route's override for a device and persist. Writing the device's
     /// own share (or the 100 % neutral) removes the override — inheriting is
-    /// the absence, the same rule the delay overrides keep.
+    /// the absence.
     pub fn set_route(&self, exe: &str, device_id: &str, percent: u32) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
         inner.map.store_override(exe, device_id, percent);
@@ -215,8 +215,7 @@ mod tests {
     }
 
     /// The route layer's semantics, one walk: cover, inherit, yield back, and
-    /// stay out of another route's way — mirroring the delay overrides, which
-    /// is the point: one model, two axes.
+    /// stay out of another route's way.
     #[test]
     fn a_route_override_covers_the_device_share_and_yields_back_to_it() {
         let mut map = VolumeMap::default();
@@ -238,9 +237,8 @@ mod tests {
     }
 
     /// Writing the device's own share back is how a copy returns to it: the
-    /// override is removed, not stored as a second copy of the number — the
-    /// same delete-on-equal rule the delay overrides keep. A share that differs
-    /// from the device's own is a fact of this route and stays.
+    /// override is removed, not stored as a second copy of the number. A share
+    /// that differs from the device's own is a fact of this route and stays.
     #[test]
     fn writing_the_devices_own_share_back_removes_the_override() {
         let mut map = VolumeMap::default();

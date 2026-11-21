@@ -343,7 +343,6 @@ describe("the tour's start clean", () => {
       feeds: [['music.exe', 'game.exe']],
       delays: [['tv', 120]],
       volumes: [['tv', 80]],
-      routeDelays: [['music.exe', 'tv', 200]],
       routeVolumes: [['music.exe', 'tv', 60]],
     });
     reset({
@@ -356,7 +355,6 @@ describe("the tour's start clean", () => {
       feeds: { [MUSIC.pid]: [GAME.pid] },
       deviceDelays: { tv: 120 },
       deviceVolumes: { tv: 80 },
-      routeDelays: { 'music.exe|tv': 200 },
       routeVolumes: { 'music.exe|tv': 60 },
       defaultDeviceId: 'speakers',
     });
@@ -381,13 +379,10 @@ describe("the tour's start clean", () => {
     expect(state().deviceVolumes).toEqual({});
     expect(backend.remembered).toEqual([]);
     expect(backend.delays).toEqual([]);
-    // Both override layers are re-read too: left standing, the strip would keep
-    // showing orange route overrides over values the wipe already cleared.
-    expect(seen).toContain('get_route_delays');
+    // The route share layer is re-read too: left standing, the strip would
+    // keep showing an override over a value the wipe already cleared.
     expect(seen).toContain('get_route_volumes');
-    expect(state().routeDelays).toEqual({});
     expect(state().routeVolumes).toEqual({});
-    expect(backend.routeDelays).toEqual([]);
     expect(backend.routeVolumes).toEqual([]);
   });
 

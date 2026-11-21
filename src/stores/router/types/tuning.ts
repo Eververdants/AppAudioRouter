@@ -1,11 +1,4 @@
-/** The three volume axes and the two delay knobs — the tuning surface.
- *
- * The axes are separate on purpose (AGENTS.md red line): a device *share* only
- * ever attenuates a copy, a *primary volume* is the program's own session volume
- * (5–100) and reaches only its primary device, and a *source level* (0–400) is
- * what the engines apply to the program's audio on its way out. None of them is
- * a synonym for another, and no action here writes a session volume for a
- * program that is not routed. */
+/** The tuning surface: one delay per device and three separate volume axes. */
 export interface TuningState {
   /**
    * What each device is really playing at, in milliseconds, keyed by device id:
@@ -26,27 +19,25 @@ export interface TuningState {
    * falls back to the base target instead.
    */
   devicePipelineMs: Record<string, number>;
-  /** Per-device delay compensation in milliseconds (signed) — the device's
-   * own layer, what the settings page and the calibration wizard write. */
+  /** Per-device delay compensation in milliseconds (signed) — one number per
+   *  device, because the delay belongs to the hardware. The settings page, the
+   *  routing page's copy rows and the calibration wizard all read and write
+   *  this one map, so a value set in either place is the value the other shows
+   *  and the value every route using the device plays at. */
   deviceDelays: Record<string, number>;
-  /**
-   * Route delay overrides, keyed "`exe`|`device`" (exe lower-cased): the delay
-   * one route's copy of a device plays at when it asked for a different number
-   * than the device's own. An absent key is the "inherited" answer — the
-   * effective value is `routeDelays[key] ?? deviceDelays[device] ?? 0`, and the
-   * interface says which layer every shown value came from.
-   */
-  routeDelays: Record<string, number>;
   /** How much one −/+ click changes a delay, in milliseconds. A UI preference
    * (persisted to localStorage, like the theme), not an engine setting. */
   delayStepMs: number;
   /** Per-device volume in percent (100 = the level the app produced) — the
-   * device's own layer. */
+   *  device's own layer. */
   deviceVolumes: Record<string, number>;
   /**
-   * Route share overrides, keyed like `routeDelays`: the share one route's
-   * copy of a device plays at when it differs from the device's own. Absent is
-   * "inherited", effective = `routeVolumes[key] ?? deviceVolumes[device] ?? 100`.
+   * Route share overrides, keyed "`exe`|`device`" (exe lower-cased): the share
+   * one route's copy of a device plays at when it differs from the device's
+   * own. Absent is "inherited", effective = `routeVolumes[key] ??
+   * deviceVolumes[device] ?? 100`. Volume is the one axis that keeps a route
+   * layer: the same device can legitimately sit at a different balance in two
+   * programmes, while a delay cannot — it is a property of the hardware.
    */
   routeVolumes: Record<string, number>;
   /**
@@ -87,14 +78,8 @@ export interface TuningActions {
    * in one action, and re-read the values that wrote. */
   alignSourceLevels: () => Promise<void>;
   setDeviceDelayValue: (deviceId: string, delayMs: number) => Promise<boolean>;
-  /** Read the two override layers (route delays, route shares). */
-  loadRouteTunings: () => Promise<void>;
-  /**
-   * Set one route's delay override for a device — the layer the board's tuning
-   * strip writes. Writing the device's own value drops the override, so the
-   * strip returns to the inherited number and says so.
-   */
-  setRouteDelayValue: (exeName: string, deviceId: string, delayMs: number) => Promise<boolean>;
+  /** Read the route share overrides. */
+  loadRouteVolumes: () => Promise<void>;
   /** Set one route's share override for a device; writing the device's own
    * share (or the neutral 100) drops it, so the strip returns to the inherited
    * number and says so. */

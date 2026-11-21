@@ -1,18 +1,19 @@
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
+import { DelayStepper } from '@/components/ui/DelayStepper';
 import { Icon } from '@/components/ui/Icon';
 import { ScrubReadout } from '@/components/ui/ScrubReadout';
 import { StageRow } from './grid';
-import { DELAY_MAX_MS, clampDelay, formatStep } from '@/lib/delay';
 import { PRIMARY_VOLUME_MAX, PRIMARY_VOLUME_MIN } from '@/lib/types';
 import { FADE, MAIN_THREAD_TRANSFORM } from '@/lib/motion';
 import { useRouterStore } from '@/stores/routerStore';
 
 /** The route-override mark: a dot after the figure, present only when the
- *  row's value is this route's own rather than the device's. */
+ *  row's share is this route's own rather than the device's. Delay has no such
+ *  layer — one number per device — so only the share wears it. */
 function OverrideMark() {
-  return <span aria-hidden="true" className="mt-2 h-1 w-1 flex-none rounded-full bg-accent" />;
+  return <span aria-hidden="true" className="h-1 w-1 flex-none rounded-full bg-accent" />;
 }
 
 /**
@@ -22,9 +23,10 @@ function OverrideMark() {
  * A row owns everything said about *one* program–device pair, so a new
  * per-output figure is a local change: read its slice in the store hooks
  * below, render one more cell, and give the grid (`grid.tsx`) one more
- * track. The row resolves each figure's layer itself (the route's override
- * or the device's own setting), because that answer is the row's, not the
- * group's.
+ * track. The delay is the device's own number, so this row mounts the same
+ * stepper the settings page does; the share still resolves the route's
+ * override over the device's setting, because a balance may differ per
+ * programme in a way a hardware delay cannot.
  *
  * The main output is played by Windows itself, so it has no delay and no
  * share — its figure is the program's Windows session volume instead. A
@@ -66,24 +68,20 @@ export function OutputRow({
   const makeMain = useRouterStore((s) => s.makeMain);
   const primaryVolumes = useRouterStore((s) => s.primaryVolumes);
   const setPrimaryVolume = useRouterStore((s) => s.setPrimaryVolume);
-  const setRouteDelay = useRouterStore((s) => s.setRouteDelayValue);
   const setRouteVolume = useRouterStore((s) => s.setRouteVolume);
-  const routeDelays = useRouterStore((s) => s.routeDelays);
   const routeVolumes = useRouterStore((s) => s.routeVolumes);
   const deviceDelays = useRouterStore((s) => s.deviceDelays);
   const deviceVolumes = useRouterStore((s) => s.deviceVolumes);
-  const delayStepMs = useRouterStore((s) => s.delayStepMs);
   const deviceLatencyMs = useRouterStore((s) => s.deviceLatencyMs);
 
-  // The route-level tunings key on the exe the route was applied under; a
-  // gone program can no longer name its values, so the tunings fall back to
-  // the device's own — dimmed and inert, readings not controls.
+  // The share is the only figure with a route layer left: the delay is the
+  // device's own value, written by the same stepper the settings page mounts.
+  // A gone program can no longer name the share's override, so it falls back
+  // to the device's own — dimmed and inert, a reading not a control.
   const routeKey = gone ? null : `${exe.toLowerCase()}|${deviceId}`;
-  const delay =
-    (routeKey !== null ? routeDelays[routeKey] : undefined) ?? deviceDelays[deviceId] ?? 0;
+  const delay = deviceDelays[deviceId] ?? 0;
   const share =
     (routeKey !== null ? routeVolumes[routeKey] : undefined) ?? deviceVolumes[deviceId] ?? 100;
-  const delayRoute = routeKey !== null && routeDelays[routeKey] !== undefined;
   const shareRoute = routeKey !== null && routeVolumes[routeKey] !== undefined;
   const latencyMs = deviceLatencyMs[deviceId];
 
@@ -139,9 +137,14 @@ export function OutputRow({
         ) : (
           routeLength > 1 && (
             <>
+              {/* The same stepper the settings page mounts, at the table's
+                  density: the column header carries the unit, so the row is
+                  just − value +. The measured reading is the cell's title —
+                  it exists only while an engine is mirroring the device. */}
               <span
-                className="flex justify-end pr-1"
+                className="flex items-center justify-center"
                 data-row-value="delay"
+                data-delay-ms={delay}
                 inert={gone}
                 title={
                   latencyMs !== undefined
@@ -149,65 +152,30 @@ export function OutputRow({
                     : undefined
                 }
               >
-                <ScrubReadout
-                  value={delay}
-                  min={-DELAY_MAX_MS}
-                  max={DELAY_MAX_MS}
-                  step={delayStepMs}
-                  format={(v) => (v === 0 ? '0' : v > 0 ? `+${v}` : String(v))}
-                  unit="ms"
-                  label={`${t('deviceDelay.valueLabel', { device: deviceName })} · ${delayRoute ? t('rack.layerRoute') : t('rack.layerDevice')}`}
-                  hint={
-                    latencyMs !== undefined
-                      ? `${t('rack.layerRoute')} · ${t('deviceLatency.reading', { ms: latencyMs })} · ${t('sourceLevel.hint', { step: formatStep(delayStepMs) })}`
-                      : `${delayRoute ? t('rack.layerRoute') : t('rack.layerDevice')} · ${t('sourceLevel.hint', { step: formatStep(delayStepMs) })}`
-                  }
-                  neutral={!delayRoute}
-                  dim={gone}
-                  onCommit={(next) => {
-                    if (gone) return;
-                    void setRouteDelay(exe, deviceId, clampDelay(next));
-                  }}
-                />
-                {delayRoute && <OverrideMark />}
+                <DelayStepper deviceId={deviceId} name={deviceName} variant="row" dim={gone} />
               </span>
               <span
-                className="flex flex-col items-end justify-center gap-1 pr-1"
+                className="flex items-center justify-end pr-1"
                 data-row-value="share"
                 inert={gone}
               >
-                <span className="flex items-start">
-                  <ScrubReadout
-                    value={share}
-                    min={0}
-                    max={100}
-                    step={5}
-                    format={(v) => String(v)}
-                    unit="%"
-                    label={`${t('deviceVolume.valueLabel', { device: deviceName })} · ${shareRoute ? t('rack.layerRoute') : t('rack.layerDevice')}`}
-                    hint={`${shareRoute ? t('rack.layerRoute') : t('rack.layerDevice')} · ${t('sourceLevel.hint', { step: '5%' })}`}
-                    neutral={!shareRoute}
-                    dim={gone}
-                    onCommit={(next) => {
-                      if (gone) return;
-                      void setRouteVolume(exe, deviceId, next);
-                    }}
-                  />
-                  {shareRoute && <OverrideMark />}
-                </span>
-                {/* The share's own gauge: a setting drawn as the setting,
-                    wearing the layer's colour (accent = this route's own
-                    override, muted ink = the device's). The unfilled track
-                    stays a touch stronger than a whisper — at 0.18 it all but
-                    vanished against the card. */}
-                <span className="h-[3px] w-[64px] overflow-hidden rounded-full bg-[rgb(var(--text-muted-rgb)/0.30)]">
-                  <span
-                    className={`block h-full rounded-full ${
-                      shareRoute ? 'bg-accent/80' : 'bg-[rgb(var(--text-muted-rgb)/0.45)]'
-                    }`}
-                    style={{ width: `${share}%` }}
-                  />
-                </span>
+                <ScrubReadout
+                  value={share}
+                  min={0}
+                  max={100}
+                  step={5}
+                  format={(v) => String(v)}
+                  unit="%"
+                  label={`${t('deviceVolume.valueLabel', { device: deviceName })} · ${shareRoute ? t('rack.layerRoute') : t('rack.layerDevice')}`}
+                  hint={`${shareRoute ? t('rack.layerRoute') : t('rack.layerDevice')} · ${t('sourceLevel.hint', { step: '5%' })}`}
+                  neutral={!shareRoute}
+                  dim={gone}
+                  onCommit={(next) => {
+                    if (gone) return;
+                    void setRouteVolume(exe, deviceId, next);
+                  }}
+                />
+                {shareRoute && <OverrideMark />}
               </span>
             </>
           )

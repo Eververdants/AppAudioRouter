@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { appRow, callsFor, landRoute, openApp, pairRow, rowValue } from './fixtures';
+import {
+  appRow,
+  callsFor,
+  delayField,
+  delayStep,
+  landRoute,
+  openApp,
+  pairRow,
+  rowValue,
+} from './fixtures';
 
 /**
  * The numbers a plugged pair carries, on the pair's own row.
@@ -40,27 +49,57 @@ test('a second device makes a copy, and only the copy carries the two levers', a
   await expect(pairRow(page, 'TV', 'music.exe').locator('[data-row-value="delay"]')).toHaveCount(0);
 });
 
-test("stepping a copy's delay writes this route's own layer", async ({ page }) => {
+test("stepping a copy's delay writes the device's own number", async ({ page }) => {
   await openApp(page);
   await landRoute(page, 'music.exe', ['TV', 'Speakers']);
 
-  const delay = rowValue(page, 'Speakers', 'music.exe', 'delay');
-  await expect(delay).toHaveAttribute('aria-valuenow', '0');
+  const field = delayField(page, 'Speakers', 'music.exe');
+  await expect(field).toHaveValue('0');
 
-  // The figure is the shared scrub control: the arrows step it, and one gesture
-  // is one write. The row tunes *this route's copy*, so the write goes to the
-  // route override layer rather than to the device's own number.
-  await delay.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(delay).toHaveAttribute('aria-valuenow', '10');
-  // A run of steps commits once the keys go quiet, so the write is waited for.
-  await expect.poll(async () => (await callsFor(page, 'set_route_delay')).length).toBe(1);
-  const delayed = await callsFor(page, 'set_route_delay');
-  expect(delayed[0]?.args).toMatchObject({
-    exeName: 'music.exe',
+  // The delay belongs to the device: the row's stepper writes the same store
+  // value the settings page edits, not an override that only this route sees.
+  await delayStep(page, 'Speakers', 'music.exe', 'up').click();
+  await expect(field).toHaveValue('+10');
+  await expect.poll(async () => (await callsFor(page, 'set_device_delay')).length).toBe(1);
+  expect((await callsFor(page, 'set_device_delay'))[0]?.args).toMatchObject({
     deviceId: 'speakers',
     delayMs: 10,
   });
+
+  // Typing an exact figure goes through the same write, and the field shows it
+  // signed: positive holds this device back, negative lets the others wait.
+  await field.fill('150');
+  await field.press('Enter');
+  await expect(field).toHaveValue('+150');
+  await expect
+    .poll(async () => (await callsFor(page, 'set_device_delay')).at(-1)?.args)
+    .toMatchObject({ deviceId: 'speakers', delayMs: 150 });
+});
+
+test("the copy row's delay and the settings page are the same number", async ({ page }) => {
+  await openApp(page);
+  await landRoute(page, 'music.exe', ['TV', 'Speakers']);
+
+  // Set it on the routing page…
+  await delayStep(page, 'Speakers', 'music.exe', 'up').click();
+  await delayStep(page, 'Speakers', 'music.exe', 'up').click();
+  await expect(delayField(page, 'Speakers', 'music.exe')).toHaveValue('+20');
+
+  // …and the settings page's own row reads it back.
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Delay compensation', exact: true }).click();
+  const settings = page.getByLabel('Delay compensation of Speakers in milliseconds');
+  await expect(settings).toHaveValue('+20');
+
+  // Editing there comes back to the stage, because there is one value and two
+  // doors to it — never two copies of the number to keep in step.
+  await settings.fill('150');
+  await settings.press('Enter');
+  await expect
+    .poll(async () => (await callsFor(page, 'set_device_delay')).at(-1)?.args)
+    .toMatchObject({ deviceId: 'speakers', delayMs: 150 });
+  await page.locator('[data-view="router"]').click();
+  await expect(delayField(page, 'Speakers', 'music.exe')).toHaveValue('+150');
 });
 
 test('the seat tunes the session volume of the programme', async ({ page }) => {
@@ -117,13 +156,12 @@ test("stepping a copy's delay never moves the primary seat", async ({ page }) =>
   // The delay is the copy's compensation, not a vote on the seat: stepping it
   // earlier than the primary holds the sound back, and the seat stays where the
   // user put it.
-  const delay = rowValue(page, 'Speakers', 'music.exe', 'delay');
-  await delay.focus();
-  await page.keyboard.press('ArrowLeft');
-  // `aria-valuenow` is the figure as the control reports it: the label on screen
-  // uses a typographic minus, and a test that matched that character would be
-  // testing the font, not the value.
-  await expect(delay).toHaveAttribute('aria-valuenow', '-10');
+  const cell = pairRow(page, 'Speakers', 'music.exe').locator('[data-row-value="delay"]');
+  await delayStep(page, 'Speakers', 'music.exe', 'down').click();
+  // The machine-readable value, not the printed text: the label uses a
+  // typographic minus, and a test that matched that character would be testing
+  // the font, not the number.
+  await expect(cell).toHaveAttribute('data-delay-ms', '-10');
   await expect(pairRow(page, 'TV', 'music.exe').locator('[data-make-main]')).toHaveCount(0);
   await expect(pairRow(page, 'Speakers', 'music.exe').locator('[data-make-main]')).toBeVisible();
 });

@@ -162,14 +162,31 @@ export async function landRoute(page: Page, exeName: string, devices: string[]):
   for (const name of devices) await plug(page, name);
 }
 
-/** One figure inside a plugged pair's row, as the slider it is. */
+/** One scrubbable figure inside a plugged pair's row (share / session volume). */
 export function rowValue(
   page: Page,
   deviceName: string,
   exeName: string,
-  kind: 'delay' | 'share' | 'primary',
+  kind: 'share' | 'primary',
 ) {
   return pairRow(page, deviceName, exeName).locator(`[data-row-value="${kind}"] [role="slider"]`);
+}
+
+/** The editable millisecond field of a copy's delay stepper. */
+export function delayField(page: Page, deviceName: string, exeName: string) {
+  return pairRow(page, deviceName, exeName).getByLabel(
+    `Delay compensation of ${deviceName} in milliseconds`,
+  );
+}
+
+/** One −/+ step of that copy's delay. */
+export function delayStep(
+  page: Page,
+  deviceName: string,
+  exeName: string,
+  direction: 'down' | 'up',
+) {
+  return pairRow(page, deviceName, exeName).locator(`[data-delay-step="${direction}"]`);
 }
 
 /** One target-programme row of the rack's feed group. */

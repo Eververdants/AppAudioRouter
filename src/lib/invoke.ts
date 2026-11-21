@@ -152,22 +152,6 @@ export async function setDeviceDelay(deviceId: string, delayMs: number): Promise
   await invoke('set_device_delay', { deviceId, delayMs });
 }
 
-/** Every route delay override as `(exe_name, device_id, delay_ms)` triples —
- * the layer a route's tuning strip writes over the device's own value. */
-export async function getRouteDelays(): Promise<[string, string, number][]> {
-  return invoke<[string, string, number][]>('get_route_delays');
-}
-
-/** Set one route's delay override for a device. Writing the device's own value
- * removes the override — inheriting is the absence. */
-export async function setRouteDelay(
-  exeName: string,
-  deviceId: string,
-  delayMs: number,
-): Promise<void> {
-  await invoke('set_route_delay', { exeName, deviceId, delayMs });
-}
-
 /** Every route share override as `(exe_name, device_id, percent)` triples. */
 export async function getRouteVolumes(): Promise<[string, string, number][]> {
   return invoke<[string, string, number][]>('get_route_volumes');

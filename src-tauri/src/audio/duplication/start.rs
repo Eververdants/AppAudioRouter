@@ -230,10 +230,10 @@ impl DuplicationManager {
                     delay_ms: AtomicI32::new(if feed_tap {
                         0
                     } else {
-                        // The copy's own numbers: the route's override for this
-                        // device when one stands, the device's own value when
-                        // not (see `config::delays` — the two layers).
-                        self.delays.get_for_route(exe_name, &device_id)
+                        // The device's own number — one layer, the same value
+                        // every route using this device plays at (see
+                        // `config::delays`).
+                        self.delays.get(&device_id)
                     }),
                     volume_percent: AtomicU32::new(if feed_tap {
                         100

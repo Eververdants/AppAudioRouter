@@ -67,9 +67,6 @@ const STATE: BridgeState = {
     ['hdmi', 70],
     ['usb', 85],
   ],
-  // The copies' numbers on the rack come from the device layer here: no route
-  // override stands, so the rows' layer words read "device".
-  routeDelays: [] as [string, string, number][],
   routeVolumes: [] as [string, string, number][],
   sourceVolumes: [['Music.exe', 80]],
   primaryVolumes: [],

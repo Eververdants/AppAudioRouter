@@ -29,12 +29,6 @@ export function registerTuningCommands(): void {
     if (deviceId.length > MAX_DEVICE_ID_LEN) throw new Error('device id too long');
   };
 
-  /** `DelayMap::default_of`: the device's own delay, 0 when unset. The route
-   *  layer's delete-on-equal rule reads this, so the fake keeps the device layer
-   *  it already stores rather than pretending it cannot see it. */
-  const deviceDelayOf = (deviceId: string): number =>
-    state.delays.find(([id]: [string, number]) => id === deviceId)?.[1] ?? 0;
-
   /** `VolumeMap::default_of`: the device's own share, 100 (the neutral) when
    *  unset. */
   const deviceShareOf = (deviceId: string): number =>
@@ -72,34 +66,6 @@ export function registerTuningCommands(): void {
     validateDeviceId(deviceId);
     const rest = state.volumes.filter(([id]: [string, number]) => id !== deviceId);
     state.volumes = percent === 100 ? rest : [...rest, [deviceId, percent]];
-    return null;
-  });
-  handlers.set('get_route_delays', () => state.routeDelays);
-  handlers.set('set_route_delay', (payload) => {
-    const exeName = String(payload.exeName);
-    const deviceId = String(payload.deviceId);
-    const delayMs = Number(payload.delayMs);
-    // `set_route_delay`: the key is required, then validated, then
-    // `DelayMap::store_override` refuses a magnitude past the rail and removes
-    // the override when it repeats the device's own value — inheriting is the
-    // absence, and a second copy of the same number is a drift waiting to happen.
-    if (!Number.isFinite(delayMs)) {
-      throw new Error(`delay ${payload.delayMs} is not a whole number of milliseconds`);
-    }
-    if (exeName.trim().length === 0) {
-      throw new Error('a route delay needs the program it applies to');
-    }
-    validateDeviceId(deviceId);
-    if (Math.abs(delayMs) > DELAY_MAX_MS) {
-      throw new Error(`delay ${delayMs} ms is outside the supported ±${DELAY_MAX_MS} ms bound`);
-    }
-    const rest = state.routeDelays.filter(
-      ([e, d]) => !(e.toLowerCase() === exeName.toLowerCase() && d === deviceId),
-    );
-    state.routeDelays =
-      delayMs === deviceDelayOf(deviceId)
-        ? rest
-        : [...rest, [exeName, deviceId, delayMs] as [string, string, number]];
     return null;
   });
   handlers.set('get_route_volumes', () => state.routeVolumes);

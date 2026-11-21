@@ -71,11 +71,11 @@ impl DuplicationManager {
         }
     }
 
-    /// Push a new device-layer delay to the engines where `device_id` is the
-    /// primary: the baseline number the group aligns against has no route
-    /// override, because the primary has no copy of its own to override for.
-    /// Mirror pushes go through [`Self::update_delay_for`], one route at a
-    /// time. Persisting the value is the caller's job (see `DelayConfig`).
+    /// Push a new delay to the engines where `device_id` is the primary: the
+    /// baseline number the group aligns against. Mirror pushes go through
+    /// [`Self::update_delay_for`], one route at a time — the delay belongs to
+    /// the device, so every route is handed the same number. Persisting the
+    /// value is the caller's job (see `DelayConfig`).
     pub fn update_primary_delay(&self, device_id: &str, delay_ms: i32) {
         for engine in self
             .engines
@@ -89,11 +89,9 @@ impl DuplicationManager {
         }
     }
 
-    /// Push a new delay value to the one route that owns it: the engines
-    /// running for `exe`, for this device only. This is the route layer's
-    /// write — `update_delay` below is the device layer's, and a route that
-    /// overrides the device must not be stomped by it (the command decides
-    /// which push a change needs; see `commands/tuning.rs`).
+    /// Push a new delay value to every engine running this device as a mirror.
+    /// `exe` names the engine; the number is the device's own, since there is
+    /// no per-route layer above it (see `commands/tuning.rs`).
     pub fn update_delay_for(&self, exe: &str, device_id: &str, delay_ms: i32) {
         for engine in self
             .engines

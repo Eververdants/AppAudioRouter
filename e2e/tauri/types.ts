@@ -36,8 +36,6 @@ export interface BridgeState {
   remembered: [string, string[]][];
   delays: [string, number][];
   volumes: [string, number][];
-  /** `(exe_name, device_id, delay_ms)` — the route delay overrides. */
-  routeDelays: [string, string, number][];
   /** `(exe_name, device_id, percent)` — the route share overrides. */
   routeVolumes: [string, string, number][];
   /** `(exe_name, percent)` — the per-program levels the store reads at boot. */

@@ -76,11 +76,12 @@ export function createResetSlice(set: SetRouterState, get: GetRouterState): Rout
           get().loadDelaySettings(),
           get().loadDeviceVolumes(),
           get().loadSourceVolumes(),
-          // The wipe clears both tuning layers backend-side, so the override
-          // maps have to be re-read with the rest: left standing, the strip
-          // would keep showing orange route overrides over values the file no
-          // longer holds until the next restart.
-          get().loadRouteTunings(),
+          // The wipe clears the route share overrides backend-side, so that
+          // map has to be re-read with the rest: left standing, the strip
+          // would keep showing an override over a value the file no longer
+          // holds until the next restart. Delays are device settings and are
+          // cleared with `loadDelaySettings` above.
+          get().loadRouteVolumes(),
         ]);
         get().addLog(i18next.t('log.forgetPrevious'), 'info');
       } finally {

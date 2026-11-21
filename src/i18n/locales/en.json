@@ -29,7 +29,8 @@
   "deviceDelay": {
     "valueLabel": "Delay compensation of {{device}} in milliseconds",
     "stepUp": "{{step}} later",
-    "stepDown": "{{step}} earlier"
+    "stepDown": "{{step}} earlier",
+    "hint": "Click the number to type it; arrow keys step by {{step}}, Shift for ten steps"
   },
   "sourceLevel": {
     "valueLabel": "Level this app gives the audio of {{process}}, in percent",
@@ -88,8 +89,8 @@
     "plugIdle": "Pick a programme first",
     "addOutput": "Add an output",
     "colProgram": "Output",
-    "colDelay": "Delay",
-    "colDelayHint": "A copy's delay against the main output. A figure in the accent colour is this route's own override; a muted one follows the device's setting.",
+    "colDelay": "Delay (ms)",
+    "colDelayHint": "This device's own delay compensation, in milliseconds. The routing page and the settings page edit the same number.",
     "colShare": "Volume",
     "colShareHint": "The main row turns the programme's Windows session volume; a copy's row turns its share against the main one.",
     "plugOne": "Plug in {{process}}",
@@ -140,7 +141,6 @@
     "delays": "Delay compensation",
     "delayCalibrate": "Assistant calibration",
     "delayCalibrateNeedsTwo": "Needs two output devices: one to hear first, one to catch up with.",
-    "delayOverridden": "{{n}} routes override this device's value",
     "delayCalibrateAction": "Calibrate…",
     "delayStep": "Step size",
     "sourceLevelsAlign": "Align levels",
@@ -326,8 +326,6 @@
     "mirrorRegained": "The device came back — the copy of {{process}} rejoined the route at {{device}}",
     "mirrorRegainFailed": "The device came back, but re-landing the route of {{process}} failed: {{error}}",
     "delaySet": "Delay compensation for {{device}} set to {{n}} ms",
-    "routeDelaySet": "This route's delay for {{device}} set to {{n}} ms",
-    "routeDelaySetFailed": "Failed to set this route's delay: {{error}}",
     "routeVolumeSet": "This route's share for {{device}} set to {{n}}%",
     "routeVolumeSetFailed": "Failed to set this route's share: {{error}}",
     "delaySetFailed": "Failed to set delay: {{error}}",

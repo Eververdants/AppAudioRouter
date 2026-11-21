@@ -4,12 +4,13 @@
 //! They are four different levers and the commands here keep them apart. A
 //! **delay** holds a mirror back (or marks it the earliest of the group, which
 //! lifts the others) and is bounded by `config::DELAY_MAX_MS`, the rail the
-//! engine sizes its ring buffers to. A **share** is a device's fraction of the
-//! loudest copy in its group and can only attenuate, because a device has a
-//! hardware volume above the software one. A **source level** is a program's own
-//! gain across its copies and may amplify up to `config::SOURCE_VOLUME_MAX`. A
-//! **primary volume** is the program's *session* volume — the one lever that
-//! reaches the primary device's loudness, floored at
+//! engine sizes its ring buffers to; it belongs to the device, so every route
+//! using that device plays at the same number. A **share** is a device's
+//! fraction of the loudest copy in its group and can only attenuate, because a
+//! device has a hardware volume above the software one. A **source level** is a
+//! program's own gain across its copies and may amplify up to
+//! `config::SOURCE_VOLUME_MAX`. A **primary volume** is the program's *session*
+//! volume — the one lever that reaches the primary device's loudness, floored at
 //! `config::PRIMARY_VOLUME_MIN_PERCENT`, written only through
 //! `DuplicationManager::update_primary_volume` and only for a routed program.
 //!
@@ -57,16 +58,13 @@ pub fn set_device_delay(
     // about what a device id is.
     audio::routing::validate_device_id(&device_id).map_err(|e| e.to_string())?;
     delays.set(&device_id, delay_ms)?;
-    // The primary's baseline has no route override to get in its way — it is
-    // the number the group aligns against.
+    // One number, one layer: the baseline the group aligns against (when this
+    // device is the primary) and every copy of it move together, so a value set
+    // on the routing page and the same value in the settings page cannot
+    // disagree about what the device plays at.
     duplications.update_primary_delay(&device_id, delay_ms);
-    // The device layer changed, but what a route plays at is the *effective*
-    // value — its override where one stands, this new default where not. Each
-    // route is pushed its own number, so a change here can never stomp the
-    // override a route asked for.
     for exe in duplications.exe_names_using_device(&device_id) {
-        let effective = delays.get_for_route(&exe, &device_id);
-        duplications.update_delay_for(&exe, &device_id, effective);
+        duplications.update_delay_for(&exe, &device_id, delay_ms);
     }
     Ok(())
 }
@@ -75,38 +73,6 @@ pub fn set_device_delay(
 #[tauri::command]
 pub fn get_device_delays(delays: State<'_, Arc<DelayConfig>>) -> Vec<(String, i32)> {
     delays.all()
-}
-
-/// Set one route's delay for a device — the **override** layer the board's
-/// tuning strip writes — and push it to the engines running for that program.
-///
-/// The value covers the device's own delay for *this route only*; other routes
-/// of the same device keep the device's number. Writing the device's own value
-/// removes the override: inheriting is the absence, and a second copy of the
-/// same number under another name is a drift waiting to happen.
-#[tauri::command]
-pub fn set_route_delay(
-    exe_name: String,
-    device_id: String,
-    delay_ms: i32,
-    delays: State<'_, Arc<DelayConfig>>,
-    duplications: State<'_, DuplicationManager>,
-) -> Result<(), String> {
-    info!("cmd: set_route_delay exe={exe_name} device={device_id} delay={delay_ms}ms");
-    require_exe_name("a route delay", &exe_name)?;
-    audio::routing::validate_device_id(&device_id).map_err(|e| e.to_string())?;
-    delays.set_route(&exe_name, &device_id, delay_ms)?;
-    let effective = delays.get_for_route(&exe_name, &device_id);
-    duplications.update_delay_for(&exe_name, &device_id, effective);
-    Ok(())
-}
-
-/// Every route delay override as `(exe_name, device_id, delay_ms)` triples —
-/// the triples that decide, for a routed copy, whether the number on the strip
-/// comes from this route or from the device.
-#[tauri::command]
-pub fn get_route_delays(delays: State<'_, Arc<DelayConfig>>) -> Vec<(String, String, i32)> {
-    delays.overrides_all()
 }
 
 /// Set a device's volume (percent, 0–100) and push it to any live engine using
