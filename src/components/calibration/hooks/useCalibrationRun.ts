@@ -16,6 +16,7 @@ import {
   TapScorer,
   computeHolds,
   isStaleRunMessage,
+  markerDevice,
   median,
   type ScoredTap,
 } from '@/components/calibration/measure';
@@ -75,10 +76,6 @@ export function useCalibrationRun({
   /** Page-clock instant of the latest click marker — when the beat's dot was
    *  born, and the anchor its crossing time is computed from. */
   const [beatAt, setBeatAt] = useState<number | null>(null);
-  /** The grid's spacing to the *next* beat: one period within a train, tail
-   *  plus lead across the silence between trains — the dot crossing to the
-   *  next train's accent lands with the click, not ahead of it. */
-  const [beatGap, setBeatGap] = useState(BEAT_PERIOD_MS);
   const [medians, setMedians] = useState<Record<string, number>>({});
   const [baselineId, setBaselineId] = useState<string | null>(null);
   const [failure, setFailure] = useState<MeasureFailure | null>(null);
@@ -260,7 +257,6 @@ export function useCalibrationRun({
     setHistory([]);
     setPulse(0);
     setBeatAt(null);
-    setBeatGap(BEAT_PERIOD_MS);
     setMedians({});
     setBaselineId(null);
     setStep('measure');
@@ -282,12 +278,14 @@ export function useCalibrationRun({
   }, [failure, runTrains]);
 
   // Click markers arrive while a command is in flight; the grid they feed is
-  // the one the taps are scored on. The handler reads refs, so the
-  // subscription stays stable for the wizard's whole life.
+  // the one the taps are scored on. Each marker names its own device — a marker
+  // that waited in the queue can land after the wizard moved on, and the
+  // current device would then be the wrong answer. The handler reads refs, so
+  // the subscription stays stable for the wizard's whole life.
   useBackendEvent<ToneMarker>('calibration-tone', (payload) => {
     if (!measuring.current) return;
     if (payload.phase === 'start') {
-      const device = currentDeviceRef.current;
+      const device = markerDevice(payload, currentDeviceRef.current);
       const grid = scorer.current;
       if (device === null || grid === null) return;
       // The backend's write time, converted into the page's clock. The arrival
@@ -299,9 +297,6 @@ export function useCalibrationRun({
       grid.pushBeat(device, at);
       setPulse((p) => p + 1);
       setBeatAt(at);
-      setBeatGap(
-        payload.index === CLICKS_PER_PHASE - 1 ? PHASE_TAIL_MS + PHASE_LEAD_MS : BEAT_PERIOD_MS,
-      );
     }
   });
 
@@ -433,7 +428,6 @@ export function useCalibrationRun({
     pulse,
     tapPulse,
     beatAt,
-    beatGap,
     offsets,
     history,
     medians,

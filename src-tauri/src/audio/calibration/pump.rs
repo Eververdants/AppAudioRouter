@@ -4,9 +4,13 @@
 //! [`pump`] is the only place a click's frames reach an endpoint, and the only
 //! place the two `calibration-tone` markers are emitted — `start` on the first
 //! write of a click, `end` on its last one, so the pair brackets exactly the
-//! click the frontend times. Its pacing is the engine's own shape
-//! (event-driven shared client, topped up towards [`PADDING_TARGET_MS`]) so a
-//! click experiences the same write-ahead depth a real copy would.
+//! click the frontend times. The start marker carries the click's write time
+//! and the device it belongs to: both are facts only this function has, and a
+//! marker that waited in the webview's queue would otherwise be placed by its
+//! arrival — on the wrong beat and, across a device change, on the wrong
+//! device. Its pacing is the engine's own shape (event-driven shared client,
+//! topped up towards [`PADDING_TARGET_MS`]) so a click experiences the same
+//! write-ahead depth a real copy would.
 //!
 //! The train's first beat replays the accent waveform; every later beat
 //! replays the ordinary click. Same length, different pitch — the ear's
@@ -59,6 +63,7 @@ pub(super) fn pump(
     event: HANDLE,
     cancel_epoch: &AtomicU64,
     admitted_epoch: u64,
+    device_id: &str,
     app: &AppHandle,
 ) -> Result<(), AudioError> {
     let com_err =
@@ -142,10 +147,20 @@ pub(super) fn pump(
                         // the frontend converts it into its own clock, so the
                         // beat does not move under the tap while the event waits
                         // in the webview's queue.
+                        // `device` is the train this click belongs to, carried
+                        // on the marker: a marker can wait in the queue past the
+                        // moment the wizard moved on, and "whichever device is
+                        // current now" would hand the previous train's last
+                        // beats to the next device's tally.
                         let at = super::clock_ms();
                         if let Err(e) = app.emit(
                             "calibration-tone",
-                            json!({ "index": rep, "phase": "start", "at": at }),
+                            json!({
+                                "index": rep,
+                                "phase": "start",
+                                "at": at,
+                                "device": device_id,
+                            }),
                         ) {
                             warn!("could not deliver the tone start marker: {e}");
                         }

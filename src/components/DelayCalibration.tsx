@@ -75,7 +75,6 @@ export function DelayCalibration({
     pulse,
     tapPulse,
     beatAt,
-    beatGap,
     offsets,
     history,
     suspects,
@@ -197,7 +196,6 @@ export function DelayCalibration({
             pulse={pulse}
             tapPulse={tapPulse}
             beatAt={beatAt}
-            beatGap={beatGap}
             count={offsets[currentDevice]?.length ?? 0}
             history={history}
             medianMs={medianOf(offsets[currentDevice])}

@@ -9,6 +9,11 @@ export interface ToneMarker {
    *  clock the wizard synced to. Absent only from an older backend or a test
    *  fake, where the arrival time is the fallback. */
   at?: number;
+  /** The device the train belongs to. A marker can wait in the webview's queue
+   *  past the moment the wizard moved on to the next device, so the beat has to
+   *  name its own device rather than trust whichever one is current now. Absent
+   *  only from an older backend, where the current device is the fallback. */
+  device?: string;
 }
 
 /** Why the run stopped short of a result, when it did. */

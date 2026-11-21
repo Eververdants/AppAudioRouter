@@ -1,7 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { BEAT_LAND_MS, MIN_VALID, TAP_LATE_MS } from '@/components/calibration/constants';
+import {
+  BEAT_LAND_MS,
+  BEAT_PERIOD_MS,
+  MIN_VALID,
+  TAP_LATE_MS,
+} from '@/components/calibration/constants';
 import { type ScoredTap } from '@/components/calibration/measure';
 import type { MeasureFailure, Step } from '@/components/calibration/types';
 import { FADE, MAIN_THREAD_TRANSFORM, RIPPLE, SPRING_GLIDE, beatTravel } from '@/lib/motion';
@@ -39,7 +44,6 @@ export function MeasureScreen({
   pulse,
   tapPulse,
   beatAt,
-  beatGap,
   count,
   history,
   medianMs,
@@ -62,9 +66,6 @@ export function MeasureScreen({
   tapPulse: number;
   /** Page-clock instant of the latest marker — the dot's birth moment. */
   beatAt: number | null;
-  /** The grid's spacing to the next beat: one period within a train, tail
-   *  plus lead across the silence between trains. */
-  beatGap: number;
   /** Valid taps counted for the device sounding now. */
   count: number;
   /** Every tap so far, valid or not — the ticks hanging under the string. */
@@ -89,18 +90,23 @@ export function MeasureScreen({
     setHalfWidth(width / 2);
   }, []);
   // One dot per marker, representing the beat after it: born at the marker
-  // (the write moment), crossing for the gap to the next beat plus the
-  // write-ahead, so it reaches the fret as the click becomes audible — and,
-  // across the silence between trains, together with the next train's accent.
+  // (the write moment), crossing for one beat plus the write-ahead, so it
+  // reaches the fret as the click becomes audible — across a device change too,
+  // because the next train's accent is one beat after the last click.
   const [dot, setDot] = useState<{ id: number; duration: number } | null>(null);
   useEffect(() => {
     if (pulse === 0 || beatAt === null) {
       setDot(null);
       return;
     }
-    const duration = Math.max(0.05, (beatAt + beatGap + BEAT_LAND_MS - performance.now()) / 1000);
+    // One beat, always — including the one that crosses the device change,
+    // where the next train's accent is exactly a period after the last click.
+    const duration = Math.max(
+      0.05,
+      (beatAt + BEAT_PERIOD_MS + BEAT_LAND_MS - performance.now()) / 1000,
+    );
     setDot({ id: pulse, duration });
-  }, [pulse, beatAt, beatGap]);
+  }, [pulse, beatAt]);
 
   const sign = new Intl.NumberFormat(i18n.language, { signDisplay: 'always' });
   // The tally is a promise of "enough", not a running total: a train has nine
@@ -200,6 +206,7 @@ export function MeasureScreen({
             {deviceTicks.map((tick, i) => (
               <span
                 key={i}
+                data-tap-tick={tick.valid ? 'valid' : 'invalid'}
                 style={{ left: at(tick.offset), top: '50%' }}
                 className={`absolute h-3 w-0.5 -translate-x-1/2 ${
                   tick.valid ? 'bg-text-muted' : 'bg-line-strong'

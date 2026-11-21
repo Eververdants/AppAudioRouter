@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { TapScorer, computeHolds, median } from '@/components/calibration/measure';
+import { TapScorer, computeHolds, markerDevice, median } from '@/components/calibration/measure';
 
 describe('median', () => {
   it('is the tap the others agree with', () => {
@@ -51,11 +51,27 @@ describe('computeHolds', () => {
   });
 });
 
+describe('markerDevice', () => {
+  it('takes the device the marker names, not the one the wizard moved on to', () => {
+    // A marker can wait in the webview's queue past the device change. Trusting
+    // the current device put the previous train's last beats on the next
+    // train's tally: the device that sounded them ended a tap short and the one
+    // that had not sounded yet started with readings nobody tapped for.
+    expect(markerDevice({ index: 8, phase: 'start', device: 'speakers' }, 'tv')).toBe('speakers');
+  });
+
+  it('falls back to the current device for a marker that names none', () => {
+    expect(markerDevice({ index: 0, phase: 'start' }, 'tv')).toBe('tv');
+    expect(markerDevice({ index: 0, phase: 'start' }, null)).toBeNull();
+  });
+});
+
 describe('TapScorer', () => {
-  // The production numbers: a 700 ms beat, a tap valid from 150 ms before its
-  // beat to 350 ms after.
+  // The production numbers: a 700 ms beat, a tap valid from 200 ms before its
+  // beat to 600 ms after — the late side has to cover a Bluetooth endpoint's own
+  // latency, which the offset carries because the beat is timed from the write.
   const PERIOD = 700;
-  const scorer = () => new TapScorer(PERIOD, 150, 350);
+  const scorer = () => new TapScorer(PERIOD, 200, 600);
 
   /** A train's beat markers: `count` clicks on one device, period apart. */
   const train = (device: string, startAt: number, count: number) =>
@@ -125,10 +141,44 @@ describe('TapScorer', () => {
   it('discards a tap during the lead, before any beat has landed', () => {
     const grid = scorer();
     playBeats(grid, train('a', 1000, 9));
-    grid.pushTap(800);
+    // 250 ms before the first click: past the early window, so it answers
+    // nothing — the lead is silence, not an early beat.
+    grid.pushTap(750);
 
-    expect(grid.history[0]).toMatchObject({ device: 'a', offset: -200, valid: false });
+    expect(grid.history[0]).toMatchObject({ device: 'a', offset: -250, valid: false });
     expect(grid.countFor('a')).toBe(0);
+  });
+
+  it('scores a tap that lands on the beat itself, and one a hair before it', () => {
+    // The cadence the screen asks for is a press *on* the beat: offset zero, or
+    // a few milliseconds either side of it. It is the most common tap of all and
+    // the one a fencepost error in the window or the hold would lose.
+    const grid = scorer();
+    playBeats(grid, train('a', 1000, 3));
+    grid.pushTap(1000);
+    grid.pushTap(1700 - 1);
+    grid.pushTap(2400 + 1);
+
+    expect(grid.countFor('a')).toBe(3);
+    expect(grid.offsetsByDevice()['a']).toEqual([0, -1, 1]);
+  });
+
+  it('counts a slow device instead of calling its taps late', () => {
+    // The offset is measured from the write, so an endpoint's own output
+    // latency sits inside every reading of it: 550 ms after the write is a
+    // person tapping the beat they heard, on a device whose codec held the
+    // click back. The 350 ms window this replaced rejected that device
+    // wholesale — it scored the speakers and not the headphones.
+    const grid = scorer();
+    // Markers arrive as they are written, one beat ahead of the tap that
+    // answers them: the next beat cannot be on the grid yet.
+    for (let beat = 0; beat < 9; beat += 1) {
+      grid.pushBeat('bt', 1000 + beat * PERIOD);
+      grid.pushTap(1000 + beat * PERIOD + 550);
+    }
+
+    expect(grid.countFor('bt')).toBe(9);
+    expect(grid.offsetsByDevice()['bt']).toEqual(Array.from({ length: 9 }, () => 550));
   });
 
   it('holds a tap until the beat it answers lands, then scores it against that beat', () => {

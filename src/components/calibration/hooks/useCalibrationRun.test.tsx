@@ -4,7 +4,12 @@ import { emit } from '@tauri-apps/api/event';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { CLICKS_PER_PHASE } from '@/components/calibration/constants';
+import {
+  CLICKS_PER_PHASE,
+  PHASE_GAP_MS,
+  PHASE_LEAD_MS,
+  PHASE_TAIL_MS,
+} from '@/components/calibration/constants';
 import type { AudioDevice } from '@/lib/types';
 import { useRouterStore } from '@/stores/routerStore';
 
@@ -161,9 +166,13 @@ describe('useCalibrationRun', () => {
     for (const [index, call] of starts.entries()) {
       expect(call.deviceId).toBe(DEVICES[index]?.id);
       expect(call.reps).toBe(CLICKS_PER_PHASE);
-      expect(call.gapMs).toBe(610);
-      expect(call.leadMs).toBe(900);
-      expect(call.tailMs).toBe(400);
+      expect(call.gapMs).toBe(PHASE_GAP_MS);
+      expect(call.leadMs).toBe(PHASE_LEAD_MS);
+      expect(call.tailMs).toBe(PHASE_TAIL_MS);
+      // The lead is the whole silence before the first click; with the tail it
+      // makes one gap, so the handover between trains is one beat and the grid
+      // the tapper holds does not break when the train changes device.
+      expect(Number(call.leadMs) + Number(call.tailMs)).toBe(PHASE_GAP_MS);
     }
   });
 

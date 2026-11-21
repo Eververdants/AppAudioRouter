@@ -119,12 +119,13 @@ export function registerCalibrationCommands(): void {
     const gapMs = clampInt(payload.gapMs, GAP_MS_DEFAULT, GAP_MS_MIN, GAP_MS_MAX);
     const tailMs = clampInt(payload.tailMs, TAIL_MS_DEFAULT, TAIL_MS_MIN, TAIL_MS_MAX);
 
-    // Marker deadlines, in ms from the run's start: lead, then per beat a gap
-    // and a click bracketed by a pair, then one tail after the last click.
+    // Marker deadlines, in ms from the run's start — the schedule's own shape:
+    // the first click's silence (`lead` is the whole of it), then per further
+    // beat a gap and a click bracketed by a pair, then one tail after the last.
     const markers: { at: number; index: number; phase: 'start' | 'end' }[] = [];
     let cursor = leadMs;
     for (let rep = 0; rep < reps; rep += 1) {
-      cursor += gapMs;
+      if (rep > 0) cursor += gapMs;
       markers.push({ at: cursor, index: rep, phase: 'start' });
       cursor += TONE_BURST_MS;
       markers.push({ at: cursor, index: rep, phase: 'end' });
@@ -189,6 +190,9 @@ export function registerCalibrationCommands(): void {
             // The write time, not the delivery time: the real pump stamps
             // the first frame; the fake's schedule knows the same instant.
             at: run.startedAt + marker.at,
+            // The train's own device, as the pump stamps it: a marker can be
+            // delivered after the wizard has moved on to the next device.
+            device: run.device,
           };
           const send = () => {
             try {
@@ -209,6 +213,7 @@ export function registerCalibrationCommands(): void {
           resolve();
           return;
         }
+
         const waitTo =
           next < markers.length
             ? (markers[next] as { at: number }).at - elapsed

@@ -302,6 +302,7 @@ fn play_test_tone_inner(
         event_guard.0,
         cancel_epoch,
         admitted_epoch,
+        device_id,
         app,
     );
     // SAFETY: Stop on a started client; errors during teardown are ignored —

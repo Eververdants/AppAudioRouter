@@ -34,9 +34,9 @@ export function bridgeConstants(): void {
   const TONE_REPS_MAX = 12;
   /** `LEAD_MS_DEFAULT` / `GAP_MS_DEFAULT` / `TAIL_MS_DEFAULT`, and the clamp
    *  bounds for caller-supplied lead, gap and tail. */
-  const LEAD_MS_DEFAULT = 500;
+  const LEAD_MS_DEFAULT = 360;
   const GAP_MS_DEFAULT = 610;
-  const TAIL_MS_DEFAULT = 900;
+  const TAIL_MS_DEFAULT = 250;
   const LEAD_MS_MIN = 100;
   const LEAD_MS_MAX = 2000;
   /** `GAP_MS_MIN` / `GAP_MS_MAX`: the bounds on the caller-supplied gap. The

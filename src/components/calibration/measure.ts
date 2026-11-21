@@ -1,3 +1,5 @@
+import type { ToneMarker } from '@/components/calibration/types';
+
 /** Median of a non-empty list — the tap the others agree with. */
 export function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
@@ -61,6 +63,20 @@ export function isStaleRunMessage(message: string): boolean {
   return message.includes('calibration cancelled') || message.includes('calibration superseded');
 }
 
+/**
+ * The device a click marker belongs to: the one the backend wrote into it.
+ *
+ * A marker can wait in the webview's queue past the moment the wizard moved on
+ * to the next device — the train's last beats are the ones most likely to be
+ * behind — and "whichever device is current now" then hands them to the next
+ * train: the device that sounded them ends a tap or two short, and the device
+ * that has not made a sound yet starts with phantom readings. The current
+ * device is only the fallback for a backend that does not stamp its markers.
+ */
+export function markerDevice(marker: ToneMarker, current: string | null): string | null {
+  return marker.device ?? current;
+}
+
 /** One tap the scorer saw, and where it landed. An invalid tap still has a
  *  place: it draws a hollow tick on the lane, which is the only feedback a
  *  discarded press gets. */
@@ -85,11 +101,17 @@ export interface ScoredTap {
  * The grid is fed by the backend's `start` markers — the write moments, one
  * per click — and scored in the page's clock, so the write-ahead padding this
  * player keeps sits inside every reading equally and cancels in every
- * difference. A tap that arrives before the beat it answers (the taps that
- * cross the silence between two trains) is held until the next marker lands
- * and scored then; one that lands between beats, or outside the window a
- * person tapping a heard beat produces, is recorded invalid and costs
- * nothing.
+ * difference. Trains are laid end to end exactly one beat apart
+ * (`constants.ts`), so the grid a person holds through a device change is one
+ * unbroken grid: there is no silence between trains for a tap to fall into.
+ *
+ * A tap that arrives before the beat it answers — its marker still in the
+ * webview's queue — is held until that marker lands and scored then; so is one
+ * that lands past the late window of the nearest **delivered** beat, because
+ * the marker it answers may still be in flight. A tap outside the window is
+ * recorded invalid and costs nothing; that window is wide on the late side
+ * because the offset is measured from the write and so carries the device's
+ * own output latency, which is a property of the device, not a bad tap.
  */
 export class TapScorer {
   /** Every click marker so far, in arrival order. */

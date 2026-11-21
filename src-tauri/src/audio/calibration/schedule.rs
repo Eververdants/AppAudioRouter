@@ -1,14 +1,14 @@
 //! What the pump writes next, and in what order.
 //!
-//! The run is one segment list in frames — a lead, then per beat a gap and a
-//! click ([`build_schedule`]), and one tail after the last click. The beat
-//! period is `gap + TONE_BURST_MS`: the caller draws a steady metronome by the
-//! gap it sends, and every click replays one of two rendered waveforms — the
-//! train's ordinary click, or the higher accent that marks a train's first
-//! beat ([`render_tone_frames`]). Nothing here touches a device: these are the
-//! numbers that decide what the measurement sounds like, which is why the
-//! bounds that only shape a sequence (lead, tail, gap, pitch, amplitude, fade,
-//! write-ahead padding) live in this file and not with the I/O.
+//! The run is one segment list in frames — the first click's silence, then per
+//! further beat a gap and a click ([`build_schedule`]), and one tail after the
+//! last click. The beat period is `gap + TONE_BURST_MS`: the caller draws a
+//! steady metronome by the gap it sends, and every click replays one of two
+//! rendered waveforms — the train's ordinary click, or the higher accent that
+//! marks a train's first beat ([`render_tone_frames`]). Nothing here touches a
+//! device: these are the numbers that decide what the measurement sounds like,
+//! which is why the bounds that only shape a sequence (lead, tail, gap, pitch,
+//! amplitude, fade, write-ahead padding) live in this file and not with the I/O.
 //!
 //! The gap is **fixed, not drawn**: a steady beat is the point of this
 //! measurement. The tapper locks onto the grid and stays on it across device
@@ -55,9 +55,17 @@ pub(super) enum Segment {
     Tone(usize),
 }
 
-/// The whole run as one segment list, in frames: a lead of silence, then per
-/// beat a gap and a click, then one tail that lets the last click finish
-/// audibly. The schedule carries no randomness — the grid is the protocol.
+/// The whole run as one segment list, in frames: the first click's silence,
+/// that click, then per further beat a gap and a click, then one tail that lets
+/// the last click finish audibly.
+///
+/// The lead **is** the first click's silence rather than a preamble to a gap.
+/// A train whose first click waits `lead + gap` while every later one waits
+/// `gap` has one beat too much before it, and a caller that plays trains back
+/// to back — the wizard, one per device — then breaks the beat grid at every
+/// handover. That silence is not harmless: the tapper is told not to stop for
+/// the switch, and every tap in a gap that is not a beat has no beat to answer.
+/// With `lead + tail == gap` the handover is exactly one beat.
 pub(super) fn build_schedule(
     sample_rate: u32,
     reps: usize,
@@ -66,9 +74,12 @@ pub(super) fn build_schedule(
     tail_ms: usize,
 ) -> Vec<Segment> {
     let frames = |ms: usize| ms * sample_rate as usize / 1000;
-    let mut segments = vec![Segment::Silence(frames(lead_ms))];
-    for _ in 0..reps {
-        segments.push(Segment::Silence(frames(gap_ms)));
+    let mut segments = Vec::with_capacity(2 + reps * 2);
+    segments.push(Segment::Silence(frames(lead_ms)));
+    for rep in 0..reps {
+        if rep > 0 {
+            segments.push(Segment::Silence(frames(gap_ms)));
+        }
         segments.push(Segment::Tone(frames(TONE_BURST_MS)));
     }
     segments.push(Segment::Silence(frames(tail_ms)));
@@ -84,12 +95,12 @@ pub(super) fn segment_len(segment: &Segment) -> usize {
 /// The length of the first click, which is what `render_tone_frames` filled.
 /// Every click in the schedule is the same length.
 pub(super) fn burst_frames(schedule: &[Segment]) -> usize {
-    // One lead segment, then per beat (gap, tone): the first click sits at
-    // index 1 + 0 * 2 + 1.
-    match schedule.get(2) {
-        Some(Segment::Tone(total)) => *total,
-        _ => 0,
+    for segment in schedule {
+        if let Segment::Tone(total) = segment {
+            return *total;
+        }
     }
+    0
 }
 
 /// One click as interleaved float32 frames: a sine with cosine ramps at both
@@ -128,33 +139,49 @@ pub(super) fn render_tone_frames(
 
 #[cfg(test)]
 mod tests {
+    use super::super::{GAP_MS_DEFAULT, LEAD_MS_DEFAULT, TAIL_MS_DEFAULT};
     use super::*;
 
-    /// The schedule's shape: a lead, then per beat a gap and a click, then one
-    /// tail. The beat period is the caller's gap plus the click — that sum is
-    /// the grid the tapper locks onto, so the segments have to reproduce it
-    /// exactly, with no randomness to smooth over.
+    /// The schedule's shape: the first click's silence, then per further beat a
+    /// gap and a click, then one tail. The beat period is the caller's gap plus
+    /// the click — that sum is the grid the tapper locks onto, so the segments
+    /// have to reproduce it exactly, with no randomness to smooth over.
     #[test]
-    fn the_schedule_is_a_lead_then_per_beat_a_gap_and_a_click_then_one_tail() {
+    fn the_schedule_is_a_lead_then_a_click_then_a_gap_per_further_beat_then_one_tail() {
         const RATE: u32 = 48_000;
-        let schedule = build_schedule(RATE, 3, 900, 610, 400);
+        let schedule = build_schedule(RATE, 3, 500, 610, 110);
         let frames = |ms: usize| ms * RATE as usize / 1000;
 
-        assert_eq!(schedule.len(), 1 + 3 * 2 + 1);
-        assert!(matches!(schedule[0], Segment::Silence(total) if total == frames(900)));
-        for beat in 0..3 {
-            let gap = &schedule[1 + beat * 2];
-            let tone = &schedule[2 + beat * 2];
+        // A lead, the clicks, a gap between each pair of them, and a tail.
+        assert_eq!(schedule.len(), 2 * 3 + 1);
+        assert!(matches!(schedule[0], Segment::Silence(total) if total == frames(500)));
+        // The first click follows the lead directly: no extra gap in front of it.
+        assert!(matches!(schedule[1], Segment::Tone(total) if total == frames(TONE_BURST_MS)));
+        for beat in 1..3 {
+            let gap = &schedule[beat * 2];
+            let tone = &schedule[beat * 2 + 1];
             assert!(matches!(gap, Segment::Silence(total) if *total == frames(610)));
             assert!(matches!(tone, Segment::Tone(total) if *total == frames(TONE_BURST_MS)));
         }
         let tail = &schedule[schedule.len() - 1];
-        assert!(matches!(tail, Segment::Silence(total) if *total == frames(400)));
+        assert!(matches!(tail, Segment::Silence(total) if *total == frames(110)));
         // The beat period: gap + click, identically on every beat.
-        for beat in 0..3 {
-            let period = segment_len(&schedule[1 + beat * 2]) + segment_len(&schedule[2 + beat * 2]);
+        for beat in 1..3 {
+            let period = segment_len(&schedule[beat * 2]) + segment_len(&schedule[beat * 2 + 1]);
             assert_eq!(period, frames(610 + TONE_BURST_MS));
         }
+    }
+
+    /// Trains laid end to end: the last click of one and the first click of the
+    /// next are one beat apart, so the grid a person taps on runs straight
+    /// through a device change. The handover is the click's own length, the
+    /// tail, and the next train's lead — the defaults have to add up to a gap.
+    #[test]
+    fn the_defaults_keep_the_grid_unbroken_across_trains() {
+        assert_eq!(
+            TONE_BURST_MS + TAIL_MS_DEFAULT + LEAD_MS_DEFAULT,
+            GAP_MS_DEFAULT + TONE_BURST_MS
+        );
     }
 
     /// The first click of a train is the accent: higher pitch, same length —
@@ -163,7 +190,7 @@ mod tests {
     fn the_accent_and_the_ordinary_click_share_the_burst_length() {
         const RATE: u32 = 48_000;
         const CHANNELS: usize = 2;
-        let schedule = build_schedule(RATE, 2, 900, 610, 400);
+        let schedule = build_schedule(RATE, 2, 500, 610, 110);
         let total = burst_frames(&schedule);
         assert_eq!(total, RATE as usize * TONE_BURST_MS / 1000);
 

@@ -32,9 +32,8 @@ import type { BridgeCalibrationRefusal } from './tauri/bridge';
  * without waiting for one.
  *
  * The ear is scripted, and it lives inside the page for that reason: a tap has
- * to land inside a 350 ms window around its beat, and routing it through the
- * test runner would put a variable-sized round trip inside the measurement
- * itself. It subscribes through the same door the app does — a callback id
+ * to land inside the window around its beat, and routing it through the test
+ * runner would put a variable-sized round trip inside the measurement itself. It subscribes through the same door the app does — a callback id
  * handed to `plugin:event|listen` — and answers every click's `start` marker
  * with a real `pointerdown` on the wizard's tap zone, which is the whole panel.
  */
@@ -50,12 +49,16 @@ const TONE_BURST_MS = 90;
 const READINGS = 6;
 /** `CLICKS_PER_PHASE`: beats per train. */
 const CLICKS = 9;
-/** `PHASE_LEAD_MS` / `PHASE_GAP_MS` / `PHASE_TAIL_MS`: the wizard's own numbers. */
-const LEAD_MS = 900;
+/** `PHASE_LEAD_MS` / `PHASE_GAP_MS` / `PHASE_TAIL_MS`: the wizard's own numbers.
+ *  The lead is the whole silence before a train's first click, and with the tail
+ *  it makes one gap — so the handover is exactly one beat and the grid a person
+ *  taps on does not break when the train changes device. That is what makes the
+ *  ear's "tap every beat, never stop" the protocol rather than a hope. */
+const LEAD_MS = 360;
 const GAP_MS = 610;
-const TAIL_MS = 400;
+const TAIL_MS = 250;
 /** The scripted reactions, both well inside the window a tap is scored in
- *  (−150 ms to +350 ms around its beat's `start`). 180 ms apart is more than
+ *  (−200 ms to +600 ms around its beat's `start`). 180 ms apart is more than
  *  the page clock can jitter and more than the engine's base pipeline, so the
  *  slower device is unambiguously the baseline and the other takes a real
  *  compensation rather than a clamped zero. */
@@ -169,7 +172,9 @@ async function installScheduledEar(page: Page): Promise<void> {
           const period = run.gapMs + 90;
           const taps = (window.__AAR_EAR_TAPS__ ??= []);
           for (let beat = 0; beat < run.reps; beat += 1) {
-            const at = run.startedAt + run.leadMs + run.gapMs + beat * period + reaction;
+            // The first click sits at the lead; the lead is not a preamble to a
+            // gap. Every later one is a beat after its predecessor.
+            const at = run.startedAt + run.leadMs + beat * period + reaction;
             const markerAt = at - reaction;
             const wait = Math.max(0, at - performance.now());
             window.setTimeout(() => {
@@ -206,14 +211,14 @@ test('a marker that waits in the webview queue is still scored at its write time
   page,
 }) => {
   // The first train's events can sit in the webview's queue. The beat is the
-  // backend's write time, not the arrival: at 250 ms of queue the fast device's
-  // taps would read -190 ms — outside the -150 ms window — while the slow
+  // backend's write time, not the arrival: at 400 ms of queue the fast device's
+  // taps would read -340 ms — outside the -200 ms early window — while the slow
   // device's own latency would hide the same delay. The ear answers the
   // schedule, as a person answers the sound, not the event.
   await openApp(page);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Delay compensation', exact: true }).click();
-  await page.evaluate(() => window.__AAR__?.setToneDeliveryDelay(250));
+  await page.evaluate(() => window.__AAR__?.setToneDeliveryDelay(400));
   await installScheduledEar(page);
   const dialog = await openWizard(page);
   await pickBothDevices(dialog);
@@ -347,8 +352,27 @@ test('the wizard measures both devices and writes the compensation between them'
     }
   }
 
+  // The handover is one beat: the second train's first click lands a period
+  // after the first train's last one. A lead that waits a whole gap on top of
+  // itself turns that into nearly two beats of silence, and the silence is
+  // exactly what a person keeping the cadence — the thing the screen asks for —
+  // taps into: those taps answer no beat and the tally stalls at the switch.
+  const beatPeriod = GAP_MS + TONE_BURST_MS;
+  const lastOfFirst = tones.find(
+    (tone) => tone.run === 1 && tone.phase === 'start' && tone.index === CLICKS - 1,
+  );
+  const firstOfSecond = tones.find(
+    (tone) => tone.run === 2 && tone.phase === 'start' && tone.index === 0,
+  );
+  const handover = (firstOfSecond?.at ?? 0) - (lastOfFirst?.at ?? 0);
+  expect(handover).toBeGreaterThan(beatPeriod - 140);
+  expect(handover).toBeLessThan(beatPeriod + 200);
+
+  // The last press of the last train is due a reaction *after* its click was
+  // written, which can be a little after the run's schedule ends and the result
+  // screen appears. Wait for it rather than reading a half-finished list.
+  await expect.poll(async () => (await earTaps(page)).length).toBe(runs.length * CLICKS);
   const taps = await earTaps(page);
-  expect(taps).toHaveLength(runs.length * CLICKS);
 
   // The result screen: the slower device is the baseline and keeps 0, the other
   // is held back by the measured difference minus the engine's base pipeline —

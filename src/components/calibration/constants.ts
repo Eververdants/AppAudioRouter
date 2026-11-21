@@ -26,12 +26,31 @@ export const BEAT_PERIOD_MS = 700;
  *  minus the click. Mirrors `GAP_MS_DEFAULT` in `audio/calibration.rs`. */
 export const PHASE_GAP_MS = BEAT_PERIOD_MS - TONE_BURST_MS;
 
-/** Silence before a train's first click, so the device switch has a breath
- *  and the accent click arrives on a grid the tapper already holds. */
-export const PHASE_LEAD_MS = 900;
+/**
+ * Silence after a train's last click: long enough that the click finishes
+ * audibly, and long enough that the last press it earns still lands while the
+ * measure screen is up — the wizard hands the screen to its result on the same
+ * schedule, and a reaction that arrives after that has no button to press.
+ *
+ * Together with the lead it adds up to `PHASE_GAP_MS`, which is what keeps the
+ * grid unbroken across a device change: the last click of one train and the
+ * first click of the next are exactly one beat apart.
+ */
+export const PHASE_TAIL_MS = 250;
 
-/** Silence after a train's last click, before the next train's lead. */
-export const PHASE_TAIL_MS = 400;
+/**
+ * Silence before a train's first click — all of it: the click follows this
+ * directly, and every later one comes a beat after its predecessor. It is not a
+ * preamble to a gap as well.
+ *
+ * This is where the protocol asks the most of the person at the keyboard: the
+ * screen says keep tapping, so any silence between trains that is not a beat
+ * punishes exactly that. The old numbers put `900 + 400` ms there — nearly two
+ * beats — and the clicks that should have filled it waited a whole gap on top
+ * of the lead besides: the taps in that silence had no beat to answer, drew
+ * hollow ticks, and the tally stalled once per device, every run.
+ */
+export const PHASE_LEAD_MS = PHASE_GAP_MS - PHASE_TAIL_MS;
 
 /** Clicks per train. Nine beats give a fresh lock room to drop a few taps
  *  and still land the six a median needs. */
@@ -51,10 +70,23 @@ export const MAX_EXTENSIONS = 1;
 
 /** How far from its beat a tap may land and still count: this much
  *  anticipation before the click and this much of a slow ear after it are
- *  still a person tapping a beat they hear. Outside the window, the tap
- *  answers nothing — it draws a hollow tick and costs nothing. */
-export const TAP_EARLY_MS = 150;
-export const TAP_LATE_MS = 350;
+ *  still a person tapping a beat they hear.
+ *
+ *  The late side is generous on purpose. A tap's offset is measured from the
+ *  **write** time the backend stamps, so it carries the device's own output
+ *  latency — a Bluetooth endpoint's codec and radio hold the click back by a
+ *  fifth of a second before anyone can hear it — on top of the pump's
+ *  write-ahead and the person's reaction. A window tight enough to look tidy
+ *  here rejects a slow device wholesale: with ±350 the speakers scored and the
+ *  headphones did not, and after the clock fix the same failure moved to
+ *  whichever device was slower than the window.
+ *
+ *  A window this wide is safe because a tap is assigned by counting forward
+ *  from the cursor, never by proximity, and because beats are stamped when they
+ *  are *written*: the next beat's marker cannot be on the grid while a tap for
+ *  this one is being scored, since it has not been written yet. */
+export const TAP_EARLY_MS = 200;
+export const TAP_LATE_MS = 600;
 
 /** A device's median this far *before* its beats is the signature of a
  *  wrong-beat lock (a tap read as the next beat flips the reading to

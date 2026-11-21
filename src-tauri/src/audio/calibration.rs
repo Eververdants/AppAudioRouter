@@ -119,16 +119,24 @@ pub const TONE_REPS_DEFAULT: usize = 8;
 /// Upper bound on caller-supplied beats: one call is one train, and a train
 /// must never turn into a marathon.
 pub const TONE_REPS_MAX: usize = 12;
-/// Silence before a train's first click, and after its last one. The tail
-/// lets the last click finish audibly before the schedule ends. The wizard
-/// passes shorter values per call (see the module doc); these defaults
-/// describe a standalone single-device train.
-pub const LEAD_MS_DEFAULT: usize = 500;
-/// Silence before every click when the caller does not choose. With the 90 ms
-/// click this draws a 700 ms beat — roughly 86 BPM, the train the wizard's
-/// protocol is built around.
+/// Silence before a train's first click — the whole of it, not a preamble to a
+/// gap: the first click follows this directly and every later one a beat after
+/// its predecessor. The wizard passes its own lead per call (see
+/// `constants.ts`); the default describes a standalone train.
+pub const LEAD_MS_DEFAULT: usize = 360;
+/// Silence before every click **after the first**, when the caller does not
+/// choose. With the 90 ms click this draws a 700 ms beat — roughly 86 BPM, the
+/// train the wizard's protocol is built around.
 pub const GAP_MS_DEFAULT: usize = 610;
-pub const TAIL_MS_DEFAULT: usize = 900;
+/// Silence after a train's last click, so it finishes audibly before the
+/// schedule ends — and so the last press it earns still happens while the
+/// wizard's screen is up. Together with [`LEAD_MS_DEFAULT`] it adds up to
+/// [`GAP_MS_DEFAULT`], which makes the handover between two trains exactly one
+/// beat: the click's own length, the tail, and the next train's lead. A caller
+/// that plays several trains back to back — the wizard, one per device — then
+/// keeps the grid unbroken, which is what lets a person tap through a device
+/// change instead of tapping into silence.
+pub const TAIL_MS_DEFAULT: usize = 250;
 
 /// The run token a caller that names no run uses.
 ///
