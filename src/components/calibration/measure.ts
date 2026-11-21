@@ -7,19 +7,28 @@ export function median(values: number[]): number {
   return sorted[mid] ?? sorted[0] ?? 0;
 }
 
-/** The result screen's numbers, from the measured per-device medians.
+/**
+ * The result screen's numbers, from the measured per-device medians.
  *
- * The baseline starts as the slowest measured device — the only seat the
- * engine can fully align to, since the OS plays it directly and software
- * delay can only hold the others back — but a tapped row re-picks it. The
- * baseline writes 0 (always the group's smallest, so the delay order can
- * never push another device onto the seat) and every other device writes
- * how much it has to be held back to meet it, minus the pipeline a routed
- * copy carries before its delay value: `pipelineMsFor` answers with the
- * engine's own reading for a device that is mirrored right now, and the base
- * target for one that is not. A device the pipeline outruns — it measured
- * within the pipeline's reach of the baseline, or slower still — cannot be
- * caught up: it writes 0 and the result says how late it will stay. */
+ * The baseline starts as the slowest measured device — software delay can only
+ * hold a copy back, never advance it, so the latest one is the seat everyone
+ * else can reach — but a tapped row re-picks it. The baseline writes 0, and
+ * every other device writes the measured gap plus the one engine-side
+ * difference the gap does not contain:
+ *
+ *   `hold = (base − own) − (pipeline(own) − pipeline(base))`
+ *
+ * Both copies carry the engine's pipeline (`pipelineMsFor`: the depth before a
+ * delay value — base, source chain, branch alignment, the endpoint's own
+ * stream), and deducting only the device's own charges it for the baseline's as
+ * well. That is a whole pipeline too much — a hundred milliseconds and more
+ * once a source chain lands — and it is the difference between "measured 296,
+ * wrote 269" and the 400 the machine actually needs.
+ *
+ * A device the pipeline outruns — its own depth is deeper than the gap, so even
+ * 0 leaves it late — cannot be caught up: it writes 0 and the result says how
+ * late it will stay.
+ */
 export function computeHolds(
   offsets: Record<string, number>,
   baselineId: string,
@@ -27,15 +36,15 @@ export function computeHolds(
 ): { values: Record<string, number>; lagging: { id: string; diff: number; late: number }[] } {
   const baseOffset = offsets[baselineId];
   if (baseOffset === undefined) return { values: {}, lagging: [] };
+  const basePipeline = pipelineMsFor(baselineId);
   const values: Record<string, number> = { [baselineId]: 0 };
   const lagging: { id: string; diff: number; late: number }[] = [];
   for (const [id, offset] of Object.entries(offsets)) {
     if (id === baselineId) continue;
     const diff = Math.round(baseOffset - offset);
-    const pipelineMs = pipelineMsFor(id);
-    const hold = diff - pipelineMs;
+    const hold = diff - (pipelineMsFor(id) - basePipeline);
     if (hold < 0) {
-      lagging.push({ id, diff, late: pipelineMs - diff });
+      lagging.push({ id, diff, late: -hold });
       values[id] = 0;
     } else {
       values[id] = hold;

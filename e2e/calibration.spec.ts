@@ -1,5 +1,4 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { LATENCY_TARGET_MS } from '../src/lib/types';
 import { callsFor, calibrationRuns, calibrationTones, openApp } from './fixtures';
 import type { BridgeCalibrationRefusal } from './tauri/bridge';
 
@@ -375,13 +374,15 @@ test('the wizard measures both devices and writes the compensation between them'
   const taps = await earTaps(page);
 
   // The result screen: the slower device is the baseline and keeps 0, the other
-  // is held back by the measured difference minus the engine's base pipeline —
-  // the lateness a copy carries anyway. The expected number is computed from the
-  // raw presses rather than hardcoded, and the two sides may disagree by a
-  // millisecond because each handler reads the clock for itself.
+  // is held back by the measured difference, corrected only by the *difference*
+  // of the two engine depths — which is nothing here, because no route is
+  // running and both devices answer with the same base target. The expected
+  // number is computed from the raw presses rather than hardcoded, and the two
+  // sides may disagree by a millisecond because each handler reads the clock
+  // for itself.
   const offsetOf = (device: string) =>
     median(taps.filter((tap) => tap.device === device).map((tap) => tap.tapAt - tap.markerAt));
-  const expected = Math.max(0, Math.round(offsetOf(SLOW) - offsetOf(FAST)) - LATENCY_TARGET_MS);
+  const expected = Math.max(0, Math.round(offsetOf(SLOW) - offsetOf(FAST)));
 
   const rows = dialog.locator('button[aria-pressed]');
   await expect(rows).toHaveCount(2);

@@ -10,33 +10,45 @@ describe('median', () => {
 });
 
 describe('computeHolds', () => {
-  // Three devices measured against a slowest one. The engine mirrors the
-  // first copy right now, so the hook answers with the engine's own pipeline
-  // reading for it; the second copy is unrouted, and the hook answers with
-  // the base target a future engine will aim at.
+  // Three devices measured against a slowest one. The engine mirrors the first
+  // copy right now and reports a 100 ms pipeline for it; the second copy is
+  // unrouted, and the hook answers with the base target a future engine aims at;
+  // the baseline is unrouted too, so its 60 is the same base it would carry.
   const offsets = { routed: 340, unrouted: 410, baseline: 500 };
 
-  it('writes the baseline 0 and every other device its hold past the pipeline it carries anyway', () => {
+  it('writes the baseline 0 and every other device its measured gap minus the pipeline difference', () => {
     const { values, lagging } = computeHolds(offsets, 'baseline', (id) =>
       id === 'routed' ? 100 : 60,
     );
 
     expect(values.baseline).toBe(0);
-    // 160 ms measured gap, minus the 60 ms pipeline the copy arrives late by
-    // no matter what the delay says → 60 ms of its own compensation to hold.
-    expect(values.routed).toBe(60);
-    // 90 ms gap minus the 60 ms base → 30 ms.
-    expect(values.unrouted).toBe(30);
+    // 160 ms measured gap. The routed copy carries 100 ms of engine depth and
+    // the baseline 60, so 40 ms of the gap is the engine's doing and only the
+    // other 120 is this device's own compensation to hold.
+    expect(values.routed).toBe(120);
+    // Same engine depth on both sides: nothing to deduct, the gap is the value.
+    expect(values.unrouted).toBe(90);
     expect(lagging).toEqual([]);
   });
 
-  it('says how late a device the pipeline outruns will stay', () => {
-    const { values, lagging } = computeHolds({ fast: 450, baseline: 500 }, 'baseline', () => 60);
+  it('never deducts one side alone', () => {
+    // The bug this replaces: subtracting the device's pipeline and not the
+    // baseline's charges the copy for a depth the baseline carries too. With
+    // the same 100 ms on both sides the hold must stay the measured gap — the
+    // wizard wrote 100 ms less than the machine needed, every time.
+    const { values } = computeHolds({ copy: 300, baseline: 700 }, 'baseline', () => 100);
+    expect(values.copy).toBe(400);
+  });
 
-    // 50 ms measured gap against a 60 ms pipeline: even zero compensation
-    // leaves the copy 10 ms late.
+  it('says how late a device the pipeline outruns will stay', () => {
+    // The copy's engine depth is 110 ms deeper than the baseline's, and the
+    // measurement only found 50 ms between them: even at 0 it plays 60 ms late.
+    const { values, lagging } = computeHolds({ fast: 450, baseline: 500 }, 'baseline', (id) =>
+      id === 'fast' ? 130 : 20,
+    );
+
     expect(values.fast).toBe(0);
-    expect(lagging).toEqual([{ id: 'fast', diff: 50, late: 10 }]);
+    expect(lagging).toEqual([{ id: 'fast', diff: 50, late: 60 }]);
   });
 
   it('re-picking the baseline is pairwise arithmetic, not a re-measure', () => {
@@ -47,7 +59,7 @@ describe('computeHolds', () => {
 
     expect(values.faster).toBe(0);
     expect(values.slower).toBe(0);
-    expect(lagging).toEqual([{ id: 'slower', diff: -160, late: 220 }]);
+    expect(lagging).toEqual([{ id: 'slower', diff: -160, late: 160 }]);
   });
 });
 

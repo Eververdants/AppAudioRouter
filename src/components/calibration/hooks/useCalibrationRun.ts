@@ -23,10 +23,11 @@ import {
 import { mintRunToken } from '@/components/calibration/runToken';
 import type { MeasureFailure, Step, ToneMarker } from '@/components/calibration/types';
 import { useBackendEvent } from '@/hooks/useBackendEvent';
-import { LATENCY_TARGET_MS } from '@/lib/delay';
+import { LATENCY_TARGET_MS, formatDelaySigned } from '@/lib/delay';
 import { calibrationCancel, calibrationClock, calibrationStart } from '@/lib/invoke';
 import type { AudioDevice } from '@/lib/types';
 import { useRouterStore } from '@/stores/routerStore';
+import { deviceName } from '@/stores/router/pure/targets';
 
 /**
  * The run itself: the device-by-device trains, the taps they score, the
@@ -216,6 +217,24 @@ export function useCalibrationRun({
         }
         setMedians(scored);
         setBaselineId(baseline);
+        // The measurement, written down. A number that looks wrong on the
+        // result screen is otherwise a guess about which half of the
+        // arithmetic went where — the raw medians and the engine depth each
+        // one was corrected by are the two halves.
+        addLog(
+          t('log.calibrationMeasured', {
+            list: Object.entries(scored)
+              .map(([id, ms]) =>
+                t('log.calibrationMeasuredItem', {
+                  device: deviceName(id, devices),
+                  ms: formatDelaySigned(ms),
+                  pipeline: devicePipelineMs[id] ?? LATENCY_TARGET_MS,
+                }),
+              )
+              .join(' · '),
+          }),
+          'info',
+        );
         setStep('result');
       } catch (e: unknown) {
         if (!alive()) return;
@@ -363,11 +382,11 @@ export function useCalibrationRun({
 
   /**
    * The values the results screen shows, from the measured per-device
-   * medians — see `computeHolds` for the arithmetic. The deduction is the
-   * copy's actual pipeline depth where an engine is mirroring the device
-   * right now, and the base target where it is not: an unrouted device has no
-   * stream to read, and what a future engine will target is exactly that
-   * base.
+   * medians — see `computeHolds` for the arithmetic. The engine depth comes
+   * from the live route where an engine is mirroring the device right now, and
+   * from the base target where it is not: an unrouted device has no stream to
+   * read, and what a future engine will target is exactly that base — the same
+   * on both sides, so it cancels instead of skewing the number.
    */
   const computed = (() => {
     if (baselineId === null || !(baselineId in medians)) return null;

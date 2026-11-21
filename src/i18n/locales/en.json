@@ -266,6 +266,8 @@
     "whyTitle": "Open the signal-path diagnosis and see what happened along the path"
   },
   "log": {
+    "calibrationMeasured": "Measured: {{list}}",
+    "calibrationMeasuredItem": "{{device}} {{ms}} ms (pipeline {{pipeline}} ms)",
     "deviceRefreshed": "Device list refreshed ({{n}})",
     "deviceRefreshFailed": "Device refresh failed: {{error}}",
     "defaultDeviceFailed": "Failed to read the system default playback device: {{error}}",
