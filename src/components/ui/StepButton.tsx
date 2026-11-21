@@ -5,6 +5,12 @@ import { Icon, type IconName } from '@/components/ui/Icon';
  *
  * Flat rather than a filled circle, so it reads as a control belonging to the
  * field it steps rather than as a button standing on its own beside it.
+ *
+ * It steps on the press, not on the click: a 24px square beside a field is easy
+ * to clip by a few pixels before release, and a click that starts here but ends
+ * on the field activates nothing. Keyboard and assistive tech still arrive as a
+ * click with detail 0, so they step once; a pointer click is ignored because
+ * the press already did.
  */
 export function StepButton({
   label,
@@ -20,7 +26,12 @@ export function StepButton({
   return (
     <button
       type="button"
-      onClick={onClick}
+      onPointerDown={(e) => {
+        if (e.button === 0) onClick();
+      }}
+      onClick={(e) => {
+        if (e.detail === 0) onClick();
+      }}
       disabled={disabled}
       title={label}
       aria-label={label}

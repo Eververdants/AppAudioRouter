@@ -100,6 +100,44 @@ afterEach(() => {
 });
 
 describe('DelayStepper steps', () => {
+  it('steps on the press, and a pointer click does not step twice', () => {
+    // The reported failure: a press that drifts a few pixels before release
+    // used to activate nothing, because only a clean click counted. The press
+    // is the intent; the click that follows a pointer press must not repeat it.
+    remountRow();
+    const up = step('up');
+    act(() => {
+      up.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    });
+    expect(state.setDeviceDelayValue.mock.calls).toEqual([['dev-a', 5]]);
+    act(() => {
+      up.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    });
+    expect(state.setDeviceDelayValue.mock.calls).toEqual([['dev-a', 5]]);
+  });
+
+  it('steps once from a keyboard activation, whose click carries detail 0', () => {
+    remountRow();
+    act(() => {
+      step('up').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+    });
+    expect(state.setDeviceDelayValue.mock.calls).toEqual([['dev-a', 5]]);
+  });
+
+  it('steps on the press in the settings density too', () => {
+    // Same promise at the page's 24px plate button: the shared StepButton acts
+    // on the press, and the pointer click after it is not a second step.
+    const up = container?.querySelectorAll('button')[1];
+    if (up === undefined) throw new Error('the page stepper renders no buttons');
+    act(() => {
+      up.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    });
+    act(() => {
+      up.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    });
+    expect(state.setDeviceDelayValue.mock.calls).toEqual([['dev-a', 5]]);
+  });
+
   it('steps by the configured amount, up and down, from the buttons', () => {
     remountRow();
     click(step('up'));

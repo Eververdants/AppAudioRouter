@@ -14,8 +14,8 @@ import { useDelayValue } from '@/hooks/useDelayValue';
  * value — a number set in either place is what the other shows, and what every
  * route using that device plays at.
  *
- * Two densities, one behaviour. `row` sits in the stage's table: quiet 20px
- * buttons (with `hit`'s 24px target), no unit because the column header carries
+ * Two densities, one behaviour. `row` sits in the stage's table: quiet 24px
+ * buttons (with `hit`'s 32px target), no unit because the column header carries
  * it, and a dotted underline that says the figure is editable. `page` is the
  * settings form's fit: the plate buttons and the unit inside the field.
  *
@@ -105,7 +105,7 @@ export function DelayStepper({
       title={t('deviceDelay.hint', { step: stepLabel })}
       className={
         row
-          ? 'h-6 w-14 border-b border-dotted border-text-muted/40 bg-transparent text-center font-mono text-xs tabular-nums text-text-primary outline-none transition-colors hover:border-accent/50 focus:border-solid focus:border-accent/60'
+          ? 'h-6 w-12 border-b border-dotted border-text-muted/40 bg-transparent text-center font-mono text-xs tabular-nums text-text-primary outline-none transition-colors hover:border-accent/50 focus:border-solid focus:border-accent/60'
           : 'h-full w-[54px] bg-transparent text-right font-mono text-xs tabular-nums text-text-primary outline-none'
       }
     />
@@ -131,10 +131,22 @@ export function DelayStepper({
         type="button"
         data-delay-step={down ? 'down' : 'up'}
         disabled={down ? atMin : atMax}
-        onClick={() => nudge(direction)}
+        // Step on the press, not on the click. A 24px target beside a 48px
+        // field is easy to clip by a few pixels before release, and a click
+        // that starts on the button but ends on the field activates nothing —
+        // the press is the intent, and it is what the user sees answered.
+        onPointerDown={(e) => {
+          if (e.button === 0) nudge(direction);
+        }}
+        // Keyboard and assistive tech activate a button with a click whose
+        // detail is 0; a pointer click is ignored because the press already
+        // stepped. Without the distinction the pointer would step twice.
+        onClick={(e) => {
+          if (e.detail === 0) nudge(direction);
+        }}
         title={label}
         aria-label={label}
-        className="pressable hit grid h-5 w-5 place-items-center rounded-ctl text-text-secondary outline-none hover:bg-surface-hover hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
+        className="pressable hit grid h-6 w-6 place-items-center rounded-ctl text-text-secondary outline-none hover:bg-surface-hover hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
       >
         <Icon name={down ? 'minus' : 'plus'} size={10} strokeWidth={1.75} />
       </button>

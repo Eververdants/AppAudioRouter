@@ -30,7 +30,7 @@
     "valueLabel": "Delay compensation of {{device}} in milliseconds",
     "stepUp": "{{step}} later",
     "stepDown": "{{step}} earlier",
-    "hint": "Click the number to type it; arrow keys step by {{step}}, Shift for ten steps"
+    "hint": "Click the number to type it; ↑/↓ step by {{step}}, Shift for ten steps"
   },
   "sourceLevel": {
     "valueLabel": "Level this app gives the audio of {{process}}, in percent",

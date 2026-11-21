@@ -76,6 +76,32 @@ test("stepping a copy's delay writes the device's own number", async ({ page }) 
     .toMatchObject({ deviceId: 'speakers', delayMs: 150 });
 });
 
+test('a press that drifts off the minus still steps the delay, once', async ({ page }) => {
+  await openApp(page);
+  await landRoute(page, 'music.exe', ['TV', 'Speakers']);
+
+  const step = delayStep(page, 'Speakers', 'music.exe', 'down');
+  const box = await step.boundingBox();
+  if (box === null) throw new Error('the minus has no box');
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+
+  // Press on the minus and release a few pixels to the right, inside the value
+  // field: a real hand does this all the time with a trackpad. Only the press
+  // used to count as an activation, so the click was lost with the release.
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 20, cy, { steps: 2 });
+  await page.mouse.up();
+
+  await expect(
+    pairRow(page, 'Speakers', 'music.exe').locator('[data-row-value="delay"]'),
+  ).toHaveAttribute('data-delay-ms', '-10');
+  // The press stepped; the click that never landed on the button cannot add a
+  // second write.
+  await expect.poll(async () => (await callsFor(page, 'set_device_delay')).length).toBe(1);
+});
+
 test("the copy row's delay and the settings page are the same number", async ({ page }) => {
   await openApp(page);
   await landRoute(page, 'music.exe', ['TV', 'Speakers']);

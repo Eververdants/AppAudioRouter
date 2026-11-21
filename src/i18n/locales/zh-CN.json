@@ -30,7 +30,7 @@
     "valueLabel": "{{device}} 的延迟补偿（毫秒）",
     "stepUp": "增加 {{step}}",
     "stepDown": "减少 {{step}}",
-    "hint": "单击数字直接输入；方向键按 {{step}} 步进，按住 Shift 一次十步"
+    "hint": "单击数字直接输入；↑/↓ 按 {{step}} 步进，按住 Shift 一次十步"
   },
   "sourceLevel": {
     "valueLabel": "本应用对 {{process}} 的声音施加的电平（百分比）",
