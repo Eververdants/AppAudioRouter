@@ -73,6 +73,7 @@ export function PlanScreen({
         <tbody>
           {ids.map((id) => {
             const baseline = id === baselineId;
+            const native = computed.native.includes(id);
             const measured = medians[id];
             return (
               <tr key={id} className="border-b border-line last:border-b-0">
@@ -93,6 +94,9 @@ export function PlanScreen({
                     <span className="min-w-0 truncate">{deviceName(id)}</span>
                     {baseline && (
                       <span className="flex-none text-text-muted">{t('sync.roleBaseline')}</span>
+                    )}
+                    {!baseline && native && (
+                      <span className="flex-none text-text-muted">{t('sync.roleNative')}</span>
                     )}
                   </button>
                 </td>
@@ -128,18 +132,20 @@ export function PlanScreen({
         </p>
       ))}
 
-      {computed.lagging.map(({ id, diff, late }) => (
+      {computed.lagging.map(({ id, diff, late, native }) => (
         <p
           key={id}
           className="well mt-2 rounded-ctl px-3 py-2 text-xs leading-relaxed text-text-secondary"
         >
-          {diff < 0
-            ? t('calibration.laggingBehind', {
-                device: deviceName(id),
-                slow: -diff,
-                late,
-              })
-            : t('calibration.laggingClose', { device: deviceName(id), diff, late })}
+          {native
+            ? t('calibration.nativeEarly', { device: deviceName(id), early: late })
+            : diff < 0
+              ? t('calibration.laggingBehind', {
+                  device: deviceName(id),
+                  slow: -diff,
+                  late,
+                })
+              : t('calibration.laggingClose', { device: deviceName(id), diff, late })}
         </p>
       ))}
 
