@@ -7,8 +7,10 @@
 //! `feeds` (send one program's output into another's input, and the carrier pair
 //! that carries them), `taps` (the feed tap inside a duplication engine, shared
 //! by the route and the feed paths), `tuning` (device delays and shares, program
-//! levels and session volumes), `calibration` (the delay wizard's test tone),
-//! `memory` (remembered routes, and the "start clean" half of the tour),
+//! levels and session volumes), `calibration` (the sync assistant's beat
+//! measurement) and `audition` (its pulse train on every output, with the
+//! compensations moving live), `memory` (remembered routes, and the "start
+//! clean" half of the tour),
 //! `shell` (tray, autostart, startup notice, the allowlisted pages) and
 //! `identity` / `outcomes` (the executable name every program-side record is
 //! keyed by, and what a command leaves to report).
@@ -30,6 +32,7 @@
 //! Bodies were moved as they stood, so behaviour is the pre-split one — only the
 //! `mod` paths and the visibility of the helpers shared across them changed.
 
+pub(crate) mod audition;
 pub(crate) mod calibration;
 pub(crate) mod diagnostics;
 pub(crate) mod discovery;

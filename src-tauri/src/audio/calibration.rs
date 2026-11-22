@@ -1,8 +1,9 @@
 //!
-//! The measurement side of the delay-calibration wizard: play a steady beat
-//! train on one device and let the user tap along with it.
+//! The sync assistant's audio: the measurement side — a steady beat train on
+//! one device, tapped along with — and the listening side, which sounds the
+//! same pulse on every output with a compensation per device.
 //!
-//! The backend's job is only to make the beat predictable and to mark it. Each
+//! The measurement's job is only to make the beat predictable and to mark it. Each
 //! click is bracketed by two `calibration-tone` events — `start` when the
 //! click's first frame is written into the endpoint, `end` when the last one
 //! is — and both carry the backend's own write time (`at`). The frontend syncs
@@ -46,15 +47,20 @@
 //!
 //! - [`state`] — the one run at a time and the bookkeeping it leaves behind:
 //!   who may begin, what a cancel marks, and the guards that hand the busy flag
-//!   and the render event back.
+//!   and the render event back. Both players below play under it: a train and
+//!   the audition must never sound at once, and one cancel stops either.
 //! - [`schedule`] — what gets played when: the segment list, the fixed beat
 //!   the caller's gap draws, the two click waveforms (ordinary + accent), and
 //!   the bounds a caller's lead, gap and tail are clamped through.
-//! - [`player`] — the device I/O: the apartment, the endpoint, the mix format
-//!   read for its channel count and encoding, and the stream one train is
-//!   written through.
+//! - [`endpoint`] — the device I/O both players share: the apartment's
+//!   endpoint, the mix format read for its channel count and encoding, and one
+//!   initialized-but-not-started stream.
+//! - [`player`] — one beat train on one device, written through that stream.
 //! - [`pump`] — the render loop that feeds that stream and brackets each click
 //!   with the `calibration-tone` `start`/`end` pair the frontend times.
+//! - [`audition`] — the assistant's other half: every output sounding the same
+//!   pulse on one grid, each held back by a compensation the listening screen
+//!   can move while it plays.
 //!
 //! The constants below are the contract with the frontend — how long a burst
 //! sounds, how many a round asks for, the lead and tail it draws, and the token
@@ -62,6 +68,8 @@
 //! the rest of the crate names; tests stay with the code they cover, in these
 //! same files.
 
+pub mod audition;
+mod endpoint;
 mod player;
 mod pump;
 mod schedule;

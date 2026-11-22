@@ -1,4 +1,4 @@
-//! The delay wizard's beat train.
+//! The sync assistant's beat train.
 //!
 //! One run at a time, on a blocking thread of its own, cancellable, and bounded:
 //! the start command resolves when the whole train has played, so the
@@ -16,7 +16,7 @@ use tauri::{AppHandle, State};
 
 use crate::audio;
 
-/// Play the delay wizard's beat train on one device: `reps` clicks at a fixed
+/// Play the sync assistant's beat train on one device: `reps` clicks at a fixed
 /// beat period (`gap_ms + TONE_BURST_MS`), each click bracketed by a
 /// `calibration-tone` event pair (`start` when its first frame is written,
 /// `end` when its last one is), and the train's first click on the higher

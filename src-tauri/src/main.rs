@@ -122,8 +122,13 @@ fn main() {
             // the assignment after this process is gone, and a program left
             // pinned ignores the device the user picks afterwards.
             app.manage(audio::routing::PinnedRoutes::new());
-            // The delay wizard's tone player: one run at a time, cancellable.
+            // The sync assistant's players (beat train + audition): one run at a time,
+            // cancellable, and shared so the two can never sound at once.
             app.manage(audio::calibration::CalibrationState::default());
+            // The sync assistant's audition table: which device is held back by
+            // how much while the pulse train plays. The run gate above covers
+            // the sound itself, so a train and an audition can never overlap.
+            app.manage(audio::calibration::audition::AuditionState::default());
             // Whether this is a first run or an update, and therefore whether the
             // window should say something about assignments an older version may
             // have left behind.
@@ -267,6 +272,9 @@ fn main() {
             commands::calibration::calibration_start,
             commands::calibration::calibration_cancel,
             commands::calibration::calibration_clock,
+            commands::audition::audition_start,
+            commands::audition::audition_set_delay,
+            commands::audition::audition_stop,
             commands::memory::get_remembered_routes,
             commands::memory::clear_route,
             commands::tuning::set_device_volume,
@@ -356,6 +364,9 @@ fn on_run_event(app: &AppHandle, event: tauri::RunEvent) {
 /// cannot deadlock against the player thread, which only ever reads the flag. The
 /// pump then ends itself within one backstop interval.
 fn end_any_calibration(app: &AppHandle) {
+    // The audition's table goes first: the sound is stopped by the same epoch
+    // below, and a set nobody can hear must not take a value from a late press.
+    audio::calibration::audition::forget(app);
     if audio::calibration::cancel_live_run(app) {
         log::info!("the window cannot report it: ended the calibration burst in flight");
     }
