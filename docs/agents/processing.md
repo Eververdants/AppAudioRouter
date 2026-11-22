@@ -57,6 +57,13 @@ The rules that fall out of this and are not negotiable:
   padded to. `target = 基础管线 + 组内延迟差 + (组内最大链延迟 − 本分支链延迟)`.
   A chain that adds latency moves its branch's target; the accounting owns the
   difference, or enabling an EQ audibly pans the stereo image.
+- **Drift corrector** — the per-mirror rate that holds a branch on its
+  alignment line when the device's clock disagrees with the capture's
+  (`duplication/drift.rs`). The backlog is the observation; a PI controller
+  turns its error into a ±1000 ppm rate; the ring read advances fractionally
+  with linear interpolation. Not a fifth scope and not a stage — it is the
+  executor of the ledger above, living behind a ±2 ms band the discrete
+  settles keep for moved delays and stalls.
 
 ## Meters
 

@@ -78,13 +78,18 @@ AppAudioRouter/
 │           ├── duplication.rs   # 进程回环 → 多设备复制引擎（源静默后停放）+ 规范 f32 信号 + 每源电平估计的模块根 + duplication/：
 │           │                    #   format（捕获格式跟随主设备 + 规范 f32 重写）/ chain（源链与分支链 + 延迟账本）/
 │           │                    #   metering / mirror / shared / registry / manager / start / capture /
-│           │                    #   render / pump / mix / activation / inventory / primary_volume + tests/
+│           │                    #   render / pump / drift（时钟漂移：backlog 水位 PI + 分数插值读环，±2ms 带外才一次性
+│           │                    #   落回 target）/ mix / activation / inventory / primary_volume + tests/（含 30 分钟
+│           │                    #   100ppm soak 的验收）
 │           │                    #   （LATENCY_TARGET_MS 仍**声明在根文件**）
 │           ├── calibration.rs   # 同步校准的两套播放器（模块根：时钟、TONE_BURST_MS、NO_RUN_TOKEN）+ calibration/：
 │           │                    #   state（单跑闸门与世代计数，两个播放器共用）/ schedule（节拍串与两个 click 波形）/
-│           │                    #   endpoint（两个播放器共用的端点打开：混音格式、转换标志、缓冲深度）/
+│           │                    #   endpoint（两个播放器共用的格式决定：被服务路由的引擎捕获格式，否则系统默认；
+│           │                    #   打开走 render_open）/
 │           │                    #   player + pump（逐台节拍串 → calibration-tone 事件）/
 │           │                    #   audition（全设备同格脉冲 + 每台补偿可播放中调整，→ audition-ended）
+│           ├── render_open.rs   # 全应用唯一的共享模式渲染客户端打开走法：激活 → 探测 → 裸开/带转换的次序与回退 →
+│           │                    #   事件句柄 / 服务 / 缓冲深度（镜像与校准两个播放器共用，别开第二份）
 │           ├── levels.rs        # 每源电平表（只回 1 秒内的读数）
 │           └── notifications.rs # COM 通知线程 → audio-changed / session-activity 事件的模块根 + notifications/：
 │                                #   callbacks（三个 COM 回调）/ absence（缺席台账）/ walk（枚举走法）/ engine（sync）/ thread
