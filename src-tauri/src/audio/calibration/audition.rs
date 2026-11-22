@@ -186,12 +186,7 @@ fn play_inner(
     admitted_epoch: u64,
 ) -> Result<(), AudioError> {
     let mut streams = Vec::with_capacity(targets.len());
-    for Target {
-        id,
-        delay,
-        base_ms,
-    } in targets
-    {
+    for Target { id, delay, base_ms } in targets {
         streams.push(DeviceStream {
             stream: open_render_stream(&id)?,
             id,
@@ -438,17 +433,17 @@ mod tests {
     #[test]
     fn the_delay_table_is_replaced_rather_than_patched() {
         let state = AuditionState::default();
-        let first = state.install(&[
-            ("speakers".to_string(), 10, 60),
-            ("tv".to_string(), 20, 0),
-        ]);
+        let first = state.install(&[("speakers".to_string(), 10, 60), ("tv".to_string(), 20, 0)]);
         assert_eq!(first.len(), 2);
         state.set("speakers", 300);
         assert_eq!(first[0].delay.load(Ordering::SeqCst), 300);
         // Clamped to what the audition can represent.
         state.set("tv", 5_000);
         assert_eq!(first[1].delay.load(Ordering::SeqCst), MAX_DELAY_MS);
-        assert_eq!(first[0].base_ms, 60, "the route's base rides with the target");
+        assert_eq!(
+            first[0].base_ms, 60,
+            "the route's base rides with the target"
+        );
         assert_eq!(first[1].base_ms, 0);
 
         let second = state.install(&[("dac".to_string(), 0, 0)]);
@@ -487,7 +482,10 @@ mod tests {
         // A negative base (a malformed caller) is the native treatment, not a
         // phase that runs backwards, and the sum never leaves the period.
         assert_eq!(phase_frames(0, -500, RATE), 0);
-        assert_eq!(phase_frames(MAX_DELAY_MS, 60, RATE), MAX_DELAY_MS as usize * RATE as usize / 1000);
+        assert_eq!(
+            phase_frames(MAX_DELAY_MS, 60, RATE),
+            MAX_DELAY_MS as usize * RATE as usize / 1000
+        );
     }
 
     /// The pulse is deterministic: two renders are the same bytes, so the ear
