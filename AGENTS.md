@@ -60,7 +60,8 @@ AppAudioRouter/
 │       ├── single_instance.rs  # 单实例：命名互斥 + 命名事件（第二次启动唤出已有窗口）
 │       ├── platform.rs         # 这台 Windows 是什么：注册表读 OS build，20348 门槛的运行时判断
 │       ├── config.rs           # 配置持久化（app_data_dir 下各 json）的模块根 + config/ 子模块：
-│       │                       #   file_io / route_memory / delays / device_volumes / source_volumes /
+│       │                       #   file_io / route_memory / route_rules（路径模式 → 设备列表，Rust 侧匹配）/
+│       │                       #   delays / device_volumes / source_volumes /
 │       │                       #   primary_volumes / feed_memory / feed_carrier / app_settings /
 │       │                       #   window_state（主窗口几何：位置/大小/最大化，恢复前按显示器校验）/ profile（全部记忆与调音打成一个带 schema_version 的包，导入先备份）
 │       │                       #   （与 TS 配对的四枚常量仍**声明在根文件**，types.test.ts 按这个路径读它）：
@@ -228,6 +229,7 @@ AppAudioRouter/
 
 - 撤销是一个快照不是栈；记忆跟着撤销走（重路由用原 `remember` 标志，撤到空的那一条清掉的是这次 apply 写下的记忆；普通的 `stopRoute` 不动记忆，只认领 `autoRestoreDecided` 挡自动恢复）。
 - 自动恢复「一个 pid 只试一次」的 Set **故意不按存活清理**；`restoreRememberedRoutes` 必须排在 `releaseStaleRoutes` 之后。
+- **路由规则排在记忆之后**：路径匹配在 Rust（`matched_rule` 搭会话载荷，`exe_path` 永不出 Rust）、落地在前端 `restoreRuleRoutes`——与记忆恢复同一条队列、同一枚 `autoRestoreDecided`、同样 `remember: false` 不写记忆；exe 带记忆条目时规则一律不碰；规则应用不进撤销快照，删规则不停它已应用的路由（细节见 state.md 的规则小节）。
 
 **路由页与前端**（[board-ui.md](docs/agents/board-ui.md)）
 

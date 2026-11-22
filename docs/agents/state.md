@@ -26,6 +26,22 @@
     （`refreshDevices` / `refreshSessions` / `loadRememberedRoutes` / `toggleAutoRemember` / 载体与送入记忆的到达），
     只有一处记得排队，其它四处就又开始并发了。
   - 设置页「已记忆的路由」列出这些 exe，✕ 调 `clear_route` 忘记。程序替用户做了决定，就得能在同一个地方撤回。
+- **路由规则是记忆的泛化层（2026-11-22 起），永远排在记忆之后**：`route-rules.json` 存"路径模式 → 设备列表"（`config/route_rules.rs`），
+  一条规则覆盖一片程序（"steamapps 下的全部 → 电视"），补的是 exe 级记忆对"一个启动器拉起几十个 exe"的空隙。规矩：
+  - **匹配在 Rust、路径不出 Rust**：`enumerate_sessions` 在手握镜像路径的那一步逐会话匹配，胜者的 id 以 `matched_rule`
+    搭会话载荷过线（`skip_serializing_if`）——前端拿到的是"命中了哪条规则"，不是路径本身。
+  - **记忆优先、规则兜底**：exe 带任何记忆条目（无论那条记忆的设备还在不在）规则一律不碰——记忆是"对这个 exe 的具体回答"，
+    规则是"这一片程序的默认"。`pickRuleTargets`（`pure/memory.ts`）里这一条在 claim 之前。
+  - **与记忆恢复共用同一套纪律**：同一条 `queueAssignmentWork` 队列、紧跟 `restoreRememberedRoutes` 之后排队
+    （顺序就是优先级），共用 `autoRestoreDecided`（一个 pid 只自动决定一次；手动停过的永不回装）、
+    同样的"设备全离开就跳过"、"applying 时退避"、同样的合并守卫与 reconcile。触发它的排队点：refreshDevices /
+    refreshSessions / toggleAutoRemember / loadRouteRules / saveRouteRule——少接一处就是"规则写了却不动"。
+  - **规则应用是自动动作**：`remember: false`（规则本身是持久意图，不写 exe 记忆）、不进撤销快照；成功后记
+    `ruleAppliedExes`（exe → 规则 id）给舞台层词用。删除规则**不停**它已应用的路由（删记忆的既有语义同款），
+    层词由舞台模型读规则表自清。
+  - **规则跟着 `autoRemember` 主闸**：开关关着规则待命（设置页的规则 Block 有一行状态词），与"开关关着时记忆不是用户的意图"同一条哲学。
+  - 匹配语义：字面量 = 大小写不敏感的**子串**（模式先转义，`Program Files (x86)` 的括号就是括号）；正则 = `(?i)` 原样编译。
+    保存时 Rust 校验可编译性，拒绝即错误卡；正则缓存按规则表代数失效（`RouteRulesInner` 的 generation）。
 - **记忆的送入同样会自动恢复**（`restoreRememberedFeeds`），规矩与路由恢复同款：等列表与记忆都到位（`refreshSessions` 之后、
   `loadFeeds` 与 `loadFeedCarrier` 之后各调一次，谁最后到谁生效），一个 (源 pid, 目标 exe) 只试一次（`feedRestoreDecided`，
   同样不按存活清理——换载体时会整表清空、规则重立）。

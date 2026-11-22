@@ -1,7 +1,29 @@
 # 路由页与看板 UI 规范（专题）
 
-> 本文是 [AGENTS.md](../../AGENTS.md) 的专题延伸。改 `rack/DeviceRack`、`ProgramRail`、`DiagnosticsSheet`、`Toast`、`SettingsPage`、舞台行与行内数值、组色带布局之前先读这里；每条 ⚠️ 都是踩过的坑。材质与令牌见 [theme.md](./theme.md)。
+> 本文是 [AGENTS.md](../../AGENTS.md) 的专题延伸。改 `rack/DeviceRack`、`ProgramRail`、`DiagnosticsSheet`、`Toast`、`SettingsPage`、舞台行与行内数值、组色带布局之前先读这里；每条 ⚠️ 都是踩过的坑。
 > **最新口径在最上面**；2026-11-20 之前的小节按轮次倒序记录——交互被改写时旧小节就地作废，留着是为了不把删过的东西再拿回来。
+
+---
+
+## ⚠️ 2026-11-22：路由规则分区与「来自规则」层词（现行）
+
+- **规则 Block 在设置页 → 路由**，紧跟「已记忆的路由」之后：规则的语义就是记忆的泛化，读者心智同处，
+  **不新增第六个 Rail 分区**（那要同时动 `SettingsSection` 类型、`SECTION_ICONS`、`SECTIONS`、`useSectionLabel`
+  四处 + Icon 一枚，成本不成比例）。Block 内每条规则一行组（`RouteRuleRow`）：启用 `Switch` + 模式输入
+  （dotted underline，Enter 落库 / Escape 弃稿还焦点——**延迟字段那套键位法，不是 Select 那套**）+
+  「文字/正则」`SegmentedControl`（独立 `layoutId`）+ 行尾 ✕；设备是**芯片勾选**（选中带序号 = 路由顺序，
+  首位即主输出；再点移出；离开的设备保留芯片并写 `deviceGone`）。全部字段改动即存，与载体下拉同一条纪律。
+  - ⚠️ 每条规则的 `SegmentedControl` **必须带按规则 id 的独立 `layoutId`**——多条规则共用一个 id 会让滑动键
+    飞到别的行去。零设备时一行状态词（`settings.ruleNoDevices`），`autoRemember` 关着时 Block 顶部一行状态词
+    （`settings.rulesGateOff`）——两者都是状态词，不是引导句。
+  - e2e 钩子：`data-rule-row={id}` / `data-rule-pattern` / `data-rule-device={id}` / `data-rule-delete` / `data-add-rule`。
+- **「来自规则」层词在色带（`ProgramBand`）**，`rack.fromRule`，muted `text-xs`，跟在名字后面——层词是
+  「值/状态来自哪一层」的合法说明文字，与份额的 `rack.layerRoute|layerDevice` 同一家。落位的证据：组头已是
+  程序级事实的容纳处（feedsCount 先例），而"来自规则"描述整条路由的来源，不是某行输出的属性；
+  **别把它塞进输出行的角色格**——那格是 Main/Copy/System 的。
+  - ⚠️ 词的存废由**模型算**（`buildStageModel` 的 `fromRule`）：`ruleAppliedExes[exe]` 命中、规则还在、且
+    路由列表仍与规则 `device_ids` 逐位相等。任何手动改动（插上/拔出/换主/停止）改变列表、删除规则丢掉条目，
+    词自己消失——**不要**在各动作里手写"清层词"的调用点，那是第二份真相。
 
 ---
 

@@ -589,6 +589,16 @@ README、发布说明、设置页说明、错误卡文案，四处一起改；�
 
 ---
 
+## 14. SAR 调研追记（2026-11-22）
+
+对 [SynchronousAudioRouter](https://github.com/eiz/SynchronousAudioRouter)（GPL-3.0，内核驱动路线）做了一次完整调研，结论记录在此，避免后人重读一遍仓库：
+
+- **核心手法不可采用，也已不需要**：SAR 的"同步"来自 WaveRT 虚拟声卡 + 单一时钟域（DAW 的 ASIO 钟经共享内存位置寄存器指挥所有虚拟流），这依赖内核驱动——与"无第三方 exe 依赖、不自带虚拟声卡"两条硬线正面冲突，且用户态没有任何公开 API 能创建端点（端点 = PnP 音频设备枚举的产物；AVStream/PortCls 内核限定，UMDF 无音频分支）。本应用的用户态答案（PI 水位漂移修正 + ±2 ms 带外落回 + 节拍校准）与它解决的不是同一个问题，方向相反、互不可替代。
+- **已落地**：① 按进程路径的路由规则层（借其 regex 匹配进程 + 字面量默认/正则可选的输入思路，自有实现：`config/route_rules.rs` + 设置页"路由规则"，记忆优先、规则兜底）；② "generation 双读"防撕裂思想落成诊断计数器（`EngineShared.pops_after_shutdown`，`duplication/tests/retired_pops.rs`）。
+- **远期备忘：ASIO 门面（不建议现在做）**。SAR 的 `SarAsio/wrapper.cpp` + `tinyasio` 把"物理通道 + 全部虚拟端点"打包成一个多声道 ASIO 设备暴露给 DAW。对本应用意味着 DAW 可把每条路由的副本当多声道 I/O 抓走，但代价是：HKLM 注册的 ASIO COM DLL、32/64 位双构建（SAR 为 wow64 单独建表）、代码签名与安装面，与"无第三方 exe 依赖"的精神相悖；"送入程序"已覆盖大部分 DAW 场景。**前置条件：出现真实的用户需求（有 DAW 用户点名要 ASIO 入口）再立项**；立项时注意 SAR 是 GPL-3.0，思路可鉴、代码不可抄。
+
+---
+
 ## 附录 A · 证据索引
 
 | 结论                  | 证据                                                                                                                             |
