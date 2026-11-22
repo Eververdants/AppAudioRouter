@@ -40,6 +40,9 @@ use crate::audio;
 /// command's promise as "this train is done" and the events as the timeline
 /// itself. Only one run exists at a time; `calibration_cancel` ends the
 /// current one within a backstop interval.
+// Tauri commands carry their State params in the signature, so the argument
+// count is fixed by the framework — same allowance the route command carries.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn calibration_start(
     device_id: String,

@@ -31,6 +31,9 @@ use super::TONE_REPS_MAX;
 /// `cancel_epoch` still holds the `admitted_epoch` it was admitted under.
 /// Returns when the sequence is done, or an error when the device could not be
 /// opened, fails mid-stream, or the run was cancelled.
+// The signature is the run's contract — the schedule numbers, the epoch pair,
+// the app the markers ride on — one parameter each, none removable.
+#[allow(clippy::too_many_arguments)]
 pub fn play_test_tone(
     device_id: &str,
     reps: usize,
@@ -60,6 +63,10 @@ pub fn play_test_tone(
     result
 }
 
+// The clamped arguments and the epoch pair come through as separate values,
+// the way the outer entry hands them over — none belongs in a struct of its
+// own at this size.
+#[allow(clippy::too_many_arguments)]
 fn play_test_tone_inner(
     device_id: &str,
     reps: usize,
