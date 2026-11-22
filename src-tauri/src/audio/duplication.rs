@@ -88,8 +88,6 @@
 
 use std::time::Duration;
 
-/// Shared-mode stream buffer, in hundreds of nanoseconds (200 ms).
-const STREAM_BUFFER_DURATION: i64 = 2_000_000;
 /// Render threads poll the shutdown flag at this interval when idle.
 const RENDER_WAIT_MS: u32 = 250;
 /// Capture thread polls process liveness at this interval when silent.

@@ -12,6 +12,7 @@ pub mod duplication;
 pub mod levels;
 pub mod notifications;
 pub mod process_meta;
+pub mod render_open;
 pub mod routing;
 pub mod sessions;
 

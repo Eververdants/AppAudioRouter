@@ -5,8 +5,12 @@
 //! helpers every failure path funnels through: [`mirror_ready`] (one device done
 //! initializing, which is what lets the start gate open and the latency readings
 //! exist) and [`fail_mirror`] (one device out of service, reported on its own so
-//! the rest of the route keeps playing). [`EventGuard`] exists so a failure inside
-//! that window cannot leak the kernel handle.
+//! the rest of the route keeps playing). The opening itself is the app's one
+//! shared sequence (`audio::render_open`), so a mirror's stream takes the same
+//! probe, the same flag order and the same buffer request the calibration
+//! players take; what stays here is what only a mirror knows: the engine's
+//! canonical format to ask for, whether the endpoint needed conversion, and the
+//! endpoint's own stream latency.
 //!
 //! The two teardown steps the capture thread calls are here as well:
 //! [`hold_after_lost_copies`] (the engine keeps its seat with no copy left to make)
@@ -20,22 +24,16 @@ use std::time::Duration;
 use log::warn;
 use serde_json::json;
 use tauri::{AppHandle, Emitter};
-use windows::core::PCWSTR;
-use windows::Win32::Foundation::{CloseHandle, HANDLE};
-use windows::Win32::Media::Audio::{
-    IAudioClient, IAudioRenderClient, IMMDeviceEnumerator, MMDeviceEnumerator,
-    AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
-    AUDCLNT_STREAMFLAGS_EVENTCALLBACK, AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, WAVEFORMATEX,
-};
-use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
-use windows::Win32::System::Threading::CreateEventW;
+use windows::Win32::Foundation::HANDLE;
+use windows::Win32::Media::Audio::{IAudioClient, IAudioRenderClient};
 
+use crate::audio::render_open::open_render_client;
 use crate::audio::AudioError;
 
 use super::mirror::MirrorChannel;
 use super::pump::render_run;
 use super::shared::{EngineShared, ExitReason};
-use super::{CAPTURE_WAIT_MS, STREAM_BUFFER_DURATION};
+use super::CAPTURE_WAIT_MS;
 use crate::audio::process_is_running;
 
 /// Entry point of one mirror's render thread.
@@ -220,29 +218,14 @@ pub(super) fn join_render_threads(
     }
 }
 
-/// A kernel event handle that closes itself unless somebody takes ownership.
-///
-/// It exists for the window between `CreateEventW` and the session that is
-/// supposed to own the handle: `Initialize`, `SetEventHandle`, `GetService` and
-/// `GetBufferSize` all sit in that window and all can fail, and each failure
-/// used to leave the handle open for the life of the app — one per mirror, per
-/// retry, on a tray-resident process whose devices come and go. On the success
-/// path `std::mem::forget` disarms it, and `RenderSession`'s own `Drop` closes
-/// the handle exactly once, as it always has.
-struct EventGuard(HANDLE);
-
-impl Drop for EventGuard {
-    fn drop(&mut self) {
-        // SAFETY: this guard is the only owner, and the handle it holds came
-        // from CreateEventW. A session that took the handle forgot this guard,
-        // so no path closes the same handle twice.
-        unsafe {
-            let _ = CloseHandle(self.0);
-        }
-    }
-}
-
 /// A fully initialized render client, not yet started.
+///
+/// The event handle is this session's to close: it was handed over by
+/// `open_render_client` (whose own guard covers only the failures inside the
+/// open), and it must stay valid for the life of the client — it is what paces
+/// an event-driven stream. The struct's field order is the drop order: the
+/// render client goes before the audio client, and the kernel event the audio
+/// client names closes last.
 pub(super) struct RenderSession {
     pub(super) client: IAudioClient,
     pub(super) render: IAudioRenderClient,
@@ -252,141 +235,30 @@ pub(super) struct RenderSession {
 
 impl Drop for RenderSession {
     fn drop(&mut self) {
-        // SAFETY: balances CreateEventW in open_render_session.
+        // SAFETY: this session took the handle from open_render_client and is
+        // its only owner from there on; it is closed exactly once, here.
         unsafe {
-            let _ = CloseHandle(self.event);
+            let _ = windows::Win32::Foundation::CloseHandle(self.event);
         }
     }
 }
 
 /// Open and initialize one mirror's render client, without starting it.
+///
+/// The open itself is the app's one shared sequence (`audio::render_open`);
+/// what this wrapper adds is the mirror's two facts: the engine's canonical
+/// capture format is what the client is asked to speak, and whether the
+/// endpoint needed the conversion flags is what the diagnosis reports.
 fn open_render_session(
     shared: &EngineShared,
     mirror: &MirrorChannel,
 ) -> Result<RenderSession, AudioError> {
-    let com_err =
-        |what: &str, e: windows::core::Error| AudioError::Api(format!("{what} failed: {e}"));
-    let device_id = mirror.device_id.clone();
-    let enumerator: IMMDeviceEnumerator = unsafe {
-        // SAFETY: MMDeviceEnumerator is the registered coclass.
-        CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
-            .map_err(|e| com_err("CoCreateInstance", e))?
-    };
-    let wide: Vec<u16> = device_id.encode_utf16().chain(std::iter::once(0)).collect();
-    // SAFETY: wide is NUL-terminated and outlives the call.
-    let device = unsafe {
-        enumerator
-            .GetDevice(PCWSTR(wide.as_ptr()))
-            .map_err(|e| com_err("GetDevice", e))?
-    };
-    // SAFETY: activating IAudioClient on an active render device.
-    let client: IAudioClient = unsafe {
-        device
-            .Activate(CLSCTX_ALL, None)
-            .map_err(|e| com_err("Activate(IAudioClient)", e))?
-    };
-    let event = unsafe {
-        // SAFETY: unnamed auto-reset event; owned by RenderSession.
-        CreateEventW(None, false, false, None).map_err(|e| com_err("CreateEventW", e))?
-    };
-    let guard = EventGuard(event);
-    // SAFETY: format is a complete WAVEFORMATEX(EXTENSIBLE) copied from the
-    // route's primary device's mix format; auto-convert adapts it to this
-    // device when the device does not speak it itself.
-    let format = unsafe { &*(shared.format.as_ptr() as *const WAVEFORMATEX) };
-    // Ask the endpoint first: a device that accepts the engine's format
-    // natively is opened without the conversion flags, so Windows does no
-    // sample translation behind the user's back — and the diagnosis has
-    // nothing to apologize for. Whether the translation ended up running is
-    // decided by the path that actually opened, not by the probe alone: a
-    // device that lied to the probe is still heard, through the other path.
-    let probe_native =
-        crate::audio::capabilities::accepts_shared_format(&client, &device_id, format);
-    let convert = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
-    let (bare, with_convert) = (
-        AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
-        AUDCLNT_STREAMFLAGS_EVENTCALLBACK | convert,
-    );
-    // SAFETY: shared-mode event-driven render; periodicity must be 0.
-    // AUTOCONVERTPCM lets the shared capture format stand in for this device's
-    // own engine mix; an endpoint that rejects the conversion path still works
-    // without it, so the fallback is the opposite flags exactly as the capture
-    // side does — a mirror that fails to initialize is a device the user hears
-    // nothing from.
-    let (native, initialized) = unsafe {
-        if probe_native {
-            match client.Initialize(
-                AUDCLNT_SHAREMODE_SHARED,
-                bare,
-                STREAM_BUFFER_DURATION,
-                0,
-                format,
-                None,
-            ) {
-                Ok(()) => (true, Ok(())),
-                Err(e) => (
-                    false,
-                    client
-                        .Initialize(
-                            AUDCLNT_SHAREMODE_SHARED,
-                            with_convert,
-                            STREAM_BUFFER_DURATION,
-                            0,
-                            format,
-                            None,
-                        )
-                        .map_err(|_| e),
-                ),
-            }
-        } else {
-            match client.Initialize(
-                AUDCLNT_SHAREMODE_SHARED,
-                with_convert,
-                STREAM_BUFFER_DURATION,
-                0,
-                format,
-                None,
-            ) {
-                Ok(()) => (false, Ok(())),
-                Err(e) => (
-                    true,
-                    client
-                        .Initialize(
-                            AUDCLNT_SHAREMODE_SHARED,
-                            bare,
-                            STREAM_BUFFER_DURATION,
-                            0,
-                            format,
-                            None,
-                        )
-                        .map_err(|_| e),
-                ),
-            }
-        }
-    };
-    initialized.map_err(|e| com_err("Initialize(render)", e))?;
-    mirror.converted.store(!native, Ordering::Relaxed);
-    unsafe {
-        client
-            .SetEventHandle(event)
-            .map_err(|e| com_err("SetEventHandle(render)", e))?;
-    }
-    let render: IAudioRenderClient = unsafe {
-        client
-            .GetService()
-            .map_err(|e| com_err("GetService(IAudioRenderClient)", e))?
-    };
-    // SAFETY: GetBufferSize on an initialized client; frames are in units of
-    // the requested (capture) format, matching the ring buffers.
-    let buffer_frames = unsafe {
-        client
-            .GetBufferSize()
-            .map_err(|e| com_err("GetBufferSize", e))?
-    } as usize;
+    let opened = open_render_client(&mirror.device_id, &shared.format)?;
+    mirror.converted.store(!opened.native, Ordering::Relaxed);
     // SAFETY: GetStreamLatency on an initialized client; it reports in 100 ns
     // units how far ahead of the hardware this client's frames are queued, i.e.
     // the endpoint's own contribution to the total.
-    match unsafe { client.GetStreamLatency() } {
+    match unsafe { opened.client.GetStreamLatency() } {
         // Not clamped upwards: a value this large would mean the endpoint is
         // already broken, and reporting it beats reporting a plausible lie.
         Ok(hns) => mirror.stream_latency_ms.store(
@@ -395,13 +267,10 @@ fn open_render_session(
         ),
         Err(e) => warn!("GetStreamLatency failed for {}: {e}", mirror.device_id),
     }
-    // The session takes the handle with it; disarming the guard here is what
-    // keeps the close to exactly once.
-    std::mem::forget(guard);
     Ok(RenderSession {
-        client,
-        render,
-        event,
-        buffer_frames,
+        client: opened.client,
+        render: opened.render,
+        event: opened.event,
+        buffer_frames: opened.buffer_frames,
     })
 }

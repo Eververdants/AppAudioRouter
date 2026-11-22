@@ -40,8 +40,9 @@ use super::render::{
 };
 use super::shared::{note_audio, EngineShared, ExitReason};
 use super::DuplicationManager;
-use super::{CAPTURE_WAIT_MS, PRE_ROLL_TIMEOUT, STREAM_BUFFER_DURATION};
+use super::{CAPTURE_WAIT_MS, PRE_ROLL_TIMEOUT};
 use crate::audio::process_is_running;
+use crate::audio::render_open::STREAM_BUFFER_DURATION;
 
 /// Entry point of an engine's capture thread.
 pub(super) fn capture_main(shared: Arc<EngineShared>, app: AppHandle) {
