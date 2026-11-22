@@ -24,6 +24,12 @@ use super::TONE_REPS_MAX;
 
 /// Play one beat train on `device_id`, bracketing each click with events.
 ///
+/// `group_format` is the capture format of the route that serves the device,
+/// when one does: the stream is then initialized with exactly the bytes a real
+/// copy of that route is initialized with, so the click takes the conversion
+/// path the route plays through. `None` falls back to the default endpoint's
+/// mix format — the shape a not-yet-routed copy would speak.
+///
 /// `lead_ms` is the silence before the first click, `gap_ms` the silence
 /// before every click — the beat period is `gap_ms + TONE_BURST_MS`, the grid
 /// the tapper locks onto — and `tail_ms` the silence after the last one.
@@ -36,6 +42,7 @@ use super::TONE_REPS_MAX;
 #[allow(clippy::too_many_arguments)]
 pub fn play_test_tone(
     device_id: &str,
+    group_format: Option<Vec<u8>>,
     reps: usize,
     lead_ms: usize,
     gap_ms: usize,
@@ -51,6 +58,7 @@ pub fn play_test_tone(
     let com_owned = crate::audio::init_com()?;
     let result = play_test_tone_inner(
         device_id,
+        group_format,
         reps,
         lead_ms,
         gap_ms,
@@ -69,6 +77,7 @@ pub fn play_test_tone(
 #[allow(clippy::too_many_arguments)]
 fn play_test_tone_inner(
     device_id: &str,
+    group_format: Option<Vec<u8>>,
     reps: usize,
     lead_ms: usize,
     gap_ms: usize,
@@ -79,7 +88,7 @@ fn play_test_tone_inner(
 ) -> Result<(), AudioError> {
     let com_err =
         |what: &str, e: windows::core::Error| AudioError::Api(format!("{what} failed: {e}"));
-    let stream = open_render_stream(device_id)?;
+    let stream = open_render_stream(device_id, group_format.as_deref())?;
     let schedule = build_schedule(stream.sample_rate, reps, lead_ms, gap_ms, tail_ms);
     // Two waveforms, one length: the accent that opens the train and the
     // ordinary click every later beat replays.

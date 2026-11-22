@@ -76,18 +76,22 @@ pub struct AuditionState {
 impl AuditionState {
     /// Replace the table with `targets`, returning the player's ordered view of
     /// it — one atomic per device, in the order the devices were given. Each
-    /// target is `(device, compensation, base depth)` in milliseconds.
-    pub fn install(&self, targets: &[(String, i64, i64)]) -> Vec<Target> {
+    /// target is `(device, compensation, base depth, capture format)` — the
+    /// first three in milliseconds, the last being the route format the
+    /// device's stream is opened with (the command resolves it; a device no
+    /// route serves carries `None` and speaks the default mix format).
+    pub fn install(&self, targets: &[(String, i64, i64, Option<Vec<u8>>)]) -> Vec<Target> {
         let mut slots = self.write_slots();
         slots.clear();
         let mut ordered = Vec::with_capacity(targets.len());
-        for (id, delay, base_ms) in targets {
+        for (id, delay, base_ms, format) in targets {
             let slot = Arc::new(AtomicI64::new(clamp_delay(*delay)));
             slots.insert(id.clone(), slot.clone());
             ordered.push(Target {
                 id: id.clone(),
                 delay: slot,
                 base_ms: *base_ms,
+                format: format.clone(),
             });
         }
         ordered
@@ -127,10 +131,16 @@ fn clamp_delay(ms: i64) -> i64 {
 /// engine's pipeline before its delay value, the output Windows plays natively
 /// carries none of it, and the pulse grid has to reproduce that difference or
 /// the ear certifies a sync the route never reaches.
+///
+/// `format` is the capture format of the route that serves the device, when
+/// one does: the stream is then initialized with exactly the bytes a real copy
+/// is initialized with, so the pulse takes the route's conversion path. `None`
+/// speaks the default mix format — the shape a future copy would take.
 pub(crate) struct Target {
     pub(crate) id: String,
     pub(crate) delay: Arc<AtomicI64>,
     pub(crate) base_ms: i64,
+    pub(crate) format: Option<Vec<u8>>,
 }
 
 /// Where in the period a device's pulse sits, in frames: its compensation plus
@@ -152,6 +162,11 @@ struct DeviceStream {
     delay: Arc<AtomicI64>,
     /// The route's base depth for this output, in milliseconds.
     base_ms: i64,
+    /// The pulse this stream replays, rendered at the stream's own rate and
+    /// channel count. One per stream rather than one for the set: the devices
+    /// of a set may speak different route formats, and a pulse rendered at one
+    /// rate played into a stream of another would be the wrong length.
+    pulse: Vec<f32>,
     /// Frames written since this stream started — its own phase clock.
     written: u64,
 }
@@ -186,22 +201,24 @@ fn play_inner(
     admitted_epoch: u64,
 ) -> Result<(), AudioError> {
     let mut streams = Vec::with_capacity(targets.len());
-    for Target { id, delay, base_ms } in targets {
+    for Target {
+        id,
+        delay,
+        base_ms,
+        format,
+    } in targets
+    {
+        let stream = open_render_stream(&id, format.as_deref())?;
+        let pulse = render_pulse(stream.sample_rate, stream.channels);
         streams.push(DeviceStream {
-            stream: open_render_stream(&id)?,
+            stream,
             id,
             delay,
             base_ms,
+            pulse,
             written: 0,
         });
     }
-    let (sample_rate, channels) = {
-        let first = &streams[0];
-        (first.stream.sample_rate, first.stream.channels)
-    };
-    let pulse = render_pulse(sample_rate, channels);
-    let period = PERIOD_MS as usize * sample_rate as usize / 1000;
-    let burst = PULSE_MS * sample_rate as usize / 1000;
 
     for stream in &streams {
         // SAFETY: Start on a fully initialized client.
@@ -213,14 +230,7 @@ fn play_inner(
                 .map_err(|e| AudioError::Api(format!("Start({}) failed: {e}", stream.id)))?;
         }
     }
-    let result = pump(
-        &mut streams,
-        &pulse,
-        period,
-        burst,
-        cancel_epoch,
-        admitted_epoch,
-    );
+    let result = pump(&mut streams, cancel_epoch, admitted_epoch);
     for stream in &streams {
         // SAFETY: Stop on a started client; errors during teardown are ignored —
         // the stream dies with the client either way.
@@ -234,9 +244,6 @@ fn play_inner(
 /// Service every stream until the epoch moves or a stream fails.
 fn pump(
     streams: &mut [DeviceStream],
-    pulse: &[f32],
-    period: usize,
-    burst: usize,
     cancel_epoch: &AtomicU64,
     admitted_epoch: u64,
 ) -> Result<(), AudioError> {
@@ -245,7 +252,7 @@ fn pump(
             return Ok(());
         }
         for stream in streams.iter_mut() {
-            write_block(stream, pulse, period, burst)?;
+            write_block(stream)?;
         }
         // The first device's render event is the loop's clock: it fires once
         // per period while a stream runs, and the timeout only keeps a stop
@@ -259,18 +266,16 @@ fn pump(
 
 /// Top one stream up towards the padding target, with its pulse phase taken
 /// from the device's current compensation.
-fn write_block(
-    stream: &mut DeviceStream,
-    pulse: &[f32],
-    period: usize,
-    burst: usize,
-) -> Result<(), AudioError> {
+fn write_block(stream: &mut DeviceStream) -> Result<(), AudioError> {
     let com_err = |what: &str, e: windows::core::Error| {
         AudioError::Api(format!("{what}({}) failed: {e}", stream.id))
     };
+    let sample_rate = stream.stream.sample_rate;
+    let channels = stream.stream.channels;
+    let period = PERIOD_MS as usize * sample_rate as usize / 1000;
+    let burst = PULSE_MS * sample_rate as usize / 1000;
     let client = &stream.stream.client;
     let render = &stream.stream.render;
-    let channels = stream.stream.channels;
     let buffer_frames = stream.stream.buffer_frames;
     // SAFETY: padding query on a started render client.
     let padding = unsafe {
@@ -278,8 +283,8 @@ fn write_block(
             .GetCurrentPadding()
             .map_err(|e| com_err("GetCurrentPadding", e))?
     } as usize;
-    let target = (PADDING_TARGET_MS * stream.stream.sample_rate as usize / 1000)
-        .min(buffer_frames.saturating_sub(1));
+    let target =
+        (PADDING_TARGET_MS * sample_rate as usize / 1000).min(buffer_frames.saturating_sub(1));
     let budget = target
         .saturating_sub(padding)
         .min(buffer_frames.saturating_sub(padding));
@@ -289,7 +294,7 @@ fn write_block(
     let delay_frames = phase_frames(
         stream.delay.load(Ordering::SeqCst),
         stream.base_ms,
-        stream.stream.sample_rate,
+        sample_rate,
     );
     let mut phase = phase_at(stream.written as usize, delay_frames, period);
     // SAFETY: `budget` frames were just reported free; the pointer is valid
@@ -301,7 +306,7 @@ fn write_block(
         let dst = core::slice::from_raw_parts_mut(dst.cast::<f32>(), budget * channels);
         for frame in 0..budget {
             let out = &mut dst[frame * channels..(frame + 1) * channels];
-            match pulse_frame(pulse, channels, phase, burst) {
+            match pulse_frame(&stream.pulse, channels, phase, burst) {
                 Some(sample) => out.fill(sample),
                 None => out.fill(0.0),
             }
@@ -433,7 +438,10 @@ mod tests {
     #[test]
     fn the_delay_table_is_replaced_rather_than_patched() {
         let state = AuditionState::default();
-        let first = state.install(&[("speakers".to_string(), 10, 60), ("tv".to_string(), 20, 0)]);
+        let first = state.install(&[
+            ("speakers".to_string(), 10, 60, None),
+            ("tv".to_string(), 20, 0, Some(b"fmt".to_vec())),
+        ]);
         assert_eq!(first.len(), 2);
         state.set("speakers", 300);
         assert_eq!(first[0].delay.load(Ordering::SeqCst), 300);
@@ -445,8 +453,12 @@ mod tests {
             "the route's base rides with the target"
         );
         assert_eq!(first[1].base_ms, 0);
+        // The route format rides with the target too: a stream is opened with
+        // the route's own bytes, not the system default's.
+        assert_eq!(first[0].format, None);
+        assert_eq!(first[1].format.as_deref(), Some(b"fmt".as_slice()));
 
-        let second = state.install(&[("dac".to_string(), 0, 0)]);
+        let second = state.install(&[("dac".to_string(), 0, 0, None)]);
         state.set("speakers", 50);
         assert_eq!(
             first[0].delay.load(Ordering::SeqCst),

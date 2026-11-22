@@ -16,10 +16,11 @@
 use log::{info, warn};
 use serde::Deserialize;
 use serde_json::json;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::audio;
 use crate::audio::calibration::audition;
+use crate::audio::duplication::DuplicationManager;
 
 /// One output in the audition, with the compensation to give it and the base
 /// depth the real route adds before that compensation.
@@ -62,12 +63,18 @@ pub async fn audition_start(
         .begin(token)
         .map_err(|refusal| refusal.message().to_string())?;
     let (guard, cancel_epoch) = state.worker_tokens();
-    // Installed before the thread starts, so a slider moved in the same tick as
-    // the start still finds its device.
+    // The route's own capture format, per device, resolved before the player
+    // thread starts: a pulse then takes the same conversion path the route's
+    // copies take, and a set that spans two routes speaks each route's format.
+    // A device in no route carries None and speaks the default mix format.
+    let duplications = app.state::<DuplicationManager>();
     let targets = slots.install(
         &devices
             .into_iter()
-            .map(|target| (target.id, target.delay_ms, target.base_ms))
+            .map(|target| {
+                let format = duplications.engine_format_for_device(&target.id);
+                (target.id, target.delay_ms, target.base_ms, format)
+            })
             .collect::<Vec<_>>(),
     );
     std::thread::spawn(move || {

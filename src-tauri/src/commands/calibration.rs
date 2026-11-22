@@ -12,9 +12,10 @@
 //! because a webview that went away cannot ask.
 
 use log::info;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use crate::audio;
+use crate::audio::duplication::DuplicationManager;
 
 /// Play the sync assistant's beat train on one device: `reps` clicks at a fixed
 /// beat period (`gap_ms + TONE_BURST_MS`), each click bracketed by a
@@ -73,11 +74,20 @@ pub async fn calibration_start(
         }
     };
     let (guard, cancel_epoch) = state.worker_tokens();
+    // The route's own capture format, when a live engine serves the calibrated
+    // device: the click then takes the conversion path the route actually
+    // plays through — the whole point of the shared open — instead of the
+    // system default's. A device in no route falls back to the default mix
+    // format, the shape a future copy would speak.
+    let group_format = app
+        .state::<DuplicationManager>()
+        .engine_format_for_device(&device_id);
     tokio::task::spawn_blocking(move || {
         // The guard hands the busy flag back on every exit, panics included.
         let _guard = guard;
         audio::calibration::play_test_tone(
             &device_id,
+            group_format,
             reps.unwrap_or(audio::calibration::TONE_REPS_DEFAULT),
             lead_ms.unwrap_or(audio::calibration::LEAD_MS_DEFAULT),
             gap_ms.unwrap_or(audio::calibration::GAP_MS_DEFAULT),
