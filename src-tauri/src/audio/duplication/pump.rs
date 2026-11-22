@@ -97,6 +97,26 @@ pub(super) fn render_run(
 /// backlog exactly on its target in one cycle. Hardware latency (e.g. a
 /// Bluetooth codec's buffer) adds on top of this and is outside software
 /// control.
+/// One render cycle's read of ring data, with the retire crossing counted.
+///
+/// The render thread's guard against a retirement is the `shutdown` check at
+/// the top of its loop — so a retire that lands *after* that check but before
+/// the pop hands the thread ring data a stopping engine no longer owns. One
+/// Relaxed re-read after the pop costs nothing on this thread and turns that
+/// crossing into a count the diagnostics snapshot can name, instead of leaving
+/// it an invisible race (see `EngineShared`'s `pops_after_shutdown`).
+pub(super) fn pop_counted(
+    shared: &EngineShared,
+    mirror: &MirrorChannel,
+    need: usize,
+    chunk: &mut Vec<f32>,
+) {
+    mirror.pop(need, shared.channels, chunk);
+    if shared.shutdown.load(Ordering::Relaxed) {
+        shared.pops_after_shutdown.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
 fn pump_render(
     shared: &Arc<EngineShared>,
     mirror: &Arc<MirrorChannel>,
@@ -169,7 +189,7 @@ fn pump_render(
             // the corrector holds; whatever the read does not consume goes
             // straight back (see `restore_front`).
             let need = ((allowed as f64) * (1.0 + rate / 1_000_000.0)).ceil() as usize + 2;
-            mirror.pop(need, shared.channels, &mut chunk);
+            pop_counted(shared, mirror, need, &mut chunk);
             if chunk.is_empty() && corrector.idle() {
                 // The pipeline ran dry (fast clock or a silent source); keep
                 // the engine fed with silence until data returns. This must run

@@ -158,6 +158,20 @@ impl DuplicationManager {
             .collect()
     }
 
+    /// How many render cycles each engine served after its shutdown was set,
+    /// per pid: the count of retire-vs-render crossings (see `EngineShared`'s
+    /// `pops_after_shutdown`). The diagnosis reads it to name a torn read the
+    /// user may have heard at the moment a route was replaced; nothing else
+    /// asks. Engines already removed from the registry report nothing — the
+    /// exit log carries their final figure.
+    pub fn retired_pop_counts_by_pid(&self) -> HashMap<u32, u64> {
+        let engines = self.engines.lock().unwrap_or_else(|e| e.into_inner());
+        engines
+            .iter()
+            .map(|(pid, engine)| (*pid, engine.pops_after_shutdown.load(Ordering::Relaxed)))
+            .collect()
+    }
+
     /// The endpoint each engine's feed tap writes into, per pid — one entry per
     /// engine that carries a tap. The diagnosis reads it to say whether the
     /// carrier is actually being written; nothing else asks.

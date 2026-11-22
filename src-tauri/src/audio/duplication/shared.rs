@@ -170,6 +170,15 @@ pub(super) struct EngineShared {
     /// How many times the capture loop has woken up. Diagnostic, as the mirror
     /// counterpart is.
     pub(super) capture_wakeups: AtomicU64,
+    /// How many render cycles popped frames after `shutdown` was set — data
+    /// served while a retirement (stop, eviction, a replacement start) was
+    /// tearing this engine down. A cycle that begins after `shutdown` exits at
+    /// once, so a non-zero count means the retire raced a render cycle that was
+    /// already past its guard: the pop it served may have been torn half-written.
+    /// Diagnostic only — the retirement itself is correct, this is the evidence
+    /// of how often the two threads crossed. Goes into the engine's exit log
+    /// and the diagnostics snapshot.
+    pub(super) pops_after_shutdown: AtomicU64,
     /// When the engine was created. Origin for the wake summary below and for
     /// how long the source has been quiet.
     pub(super) started: Instant,

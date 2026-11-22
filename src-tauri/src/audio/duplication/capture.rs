@@ -76,11 +76,12 @@ pub(super) fn capture_main(shared: Arc<EngineShared>, app: AppHandle) {
         .map(|m| m.wakeups.load(Ordering::Relaxed))
         .sum();
     info!(
-        "engine for PID {} ran {:?}: {} capture waits, {} mirror waits",
+        "engine for PID {} ran {:?}: {} capture waits, {} mirror waits, {} pops after shutdown",
         shared.pid,
         shared.started.elapsed(),
         shared.capture_wakeups.load(Ordering::Relaxed),
-        mirror_wakes
+        mirror_wakes,
+        shared.pops_after_shutdown.load(Ordering::Relaxed)
     );
     let outcome = app
         .state::<DuplicationManager>()

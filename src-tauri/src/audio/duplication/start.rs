@@ -288,6 +288,7 @@ impl DuplicationManager {
             go: AtomicBool::new(false),
             ready_count: AtomicUsize::new(0),
             capture_wakeups: AtomicU64::new(0),
+            pops_after_shutdown: AtomicU64::new(0),
             started: Instant::now(),
             last_audio_ms: AtomicU64::new(0),
         });
