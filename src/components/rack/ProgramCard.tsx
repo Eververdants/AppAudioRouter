@@ -86,6 +86,7 @@ export function ProgramCard({
         name={program.name}
         subject={isSubjectLive}
         feedCount={feedCount}
+        outputIds={program.deviceIds}
       />
 
       <div>

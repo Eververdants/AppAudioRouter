@@ -1,4 +1,3 @@
-import { type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DelayRow } from '@/components/settings/DelayRow';
 import { ROW_BUTTON_CLASS, Row } from '@/components/settings/Row';
@@ -8,32 +7,24 @@ import type { AudioDevice } from '@/lib/types';
 import { useRouterStore } from '@/stores/routerStore';
 
 /**
- * Delay compensation, as the page's fourth section: the wizard's entry, the step
- * the −/+ buttons move by, and one row per device.
+ * Delay compensation, as the page's fourth section: the sync assistant's entry,
+ * the step the −/+ buttons move by, and one row per device.
  *
- * A device is edited here whether or not a route is using it: the number
- * belongs to the hardware, so the row on the routing page and this one show the
- * same value, and a value set here is what the next route inherits.
+ * The entry opens the same assistant a route group's band opens, and passes
+ * what is routed so a settings visit starts where the person was working. The
+ * rows below stay because they are the assistant's advanced half: a value the
+ * ear wants outside a measurement is still one press away, and a device is
+ * edited here whether or not a route is using it — the number belongs to the
+ * hardware, so the row on the routing page and this one show the same value.
  */
-export function DelaySection({
-  devices,
-  setCalibrationOpen,
-  calibrateButtonRef,
-}: {
-  devices: AudioDevice[];
-  /** Opens the wizard. The page owns that state — it is an overlay above the
-   *  paper, not a row of this section — and stands down its own Escape listener
-   *  for as long as the wizard is open. */
-  setCalibrationOpen: (open: boolean) => void;
-  /** The opener, so the wizard can hand the keyboard back to the control that
-   *  asked for it. */
-  calibrateButtonRef: RefObject<HTMLButtonElement | null>;
-}) {
+export function DelaySection({ devices }: { devices: AudioDevice[] }) {
   const { t } = useTranslation();
   const delayStepMs = useRouterStore((s) => s.delayStepMs);
   const setDelayStep = useRouterStore((s) => s.setDelayStep);
   const devicesError = useRouterStore((s) => s.devicesError);
   const refreshDevices = useRouterStore((s) => s.refreshDevices);
+  const openSync = useRouterStore((s) => s.openSync);
+  const routedPids = useRouterStore((s) => s.routedPids);
 
   return (
     <>
@@ -41,8 +32,7 @@ export function DelaySection({
         <div className="flex flex-col items-end gap-2">
           <button
             type="button"
-            ref={calibrateButtonRef}
-            onClick={() => setCalibrationOpen(true)}
+            onClick={() => openSync(Object.values(routedPids).flat())}
             disabled={devices.length < 2}
             className={ROW_BUTTON_CLASS}
           >

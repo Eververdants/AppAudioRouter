@@ -43,9 +43,8 @@
     "valueLabel": "{{device}} 的音量，相对最响的一台"
   },
   "calibration": {
-    "title": "校准延迟",
-    "intro": "选至少两台设备。设备会逐台跟着节拍出声：跟着节拍点按（空格也行），切到下一台时不要停。",
-    "pickDevices": "选择要校准的设备（至少两台）",
+    "intro": "至少选择两个输出。它们依次播放各自的节拍——跟着点按（空格也行），换输出时不要停。测量后 AAR 给出补偿量，最后再用耳朵微调。",
+    "pickDevices": "选择要同步的输出（至少两个）",
     "picked": "已选",
     "deviceGone": "一台已经离开的设备",
     "start": "开始测量",
@@ -58,17 +57,37 @@
     "failed": "测量失败：{{error}}",
     "retry": "重测",
     "cancel": "取消",
-    "baselineNote": "以「{{name}}」为对齐基准——它补偿为 0，其余设备作为副本被压后到与它一致。路由时建议把基准设备作为第一台（主输出）。",
-    "rolePrimary": "基准",
-    "roleCopy": "副本",
-    "rebaseHint": "点任意一行可改选基准——只重算数字，不会重测。",
     "suspect": "「{{device}}」的读数可疑——点按比节拍早得反常，多半是数错了拍。建议「重新测量」一次再应用。",
     "laggingBehind": "「{{device}}」测得比基准还慢约 {{slow}} ms：软件延迟只能把声音压后、不能变快，无法追平——它仍会比基准晚约 {{late}} ms。",
     "laggingClose": "「{{device}}」与基准只差 {{diff}} ms，不足引擎基准管线（60 ms）：无法完全对齐，已写 0，它仍会比基准晚约 {{late}} ms。",
     "applyFailed": "写入没有全部成功；可重试，或到下方逐设备列表手动检查。",
-    "apply": "应用并完成",
-    "applying": "应用中…",
     "again": "重新测量"
+  },
+  "sync": {
+    "title": "同步校准",
+    "planNote": "以「{{name}}」为基准，其余输出各补上差值。",
+    "colDevice": "输出",
+    "colMeasured": "测量",
+    "colCompensation": "补偿",
+    "roleBaseline": "基准",
+    "rebaseHint": "选择另一行可换基准——只重算数值，不会重新测量。",
+    "addedNote": "最快的一路会晚 {{ms}} ms 开始。同步只让快的输出等慢的，不会让慢的变快。",
+    "startListen": "试听",
+    "previewStopped": "试听已停止。",
+    "previewFailed": "试听无法播放：{{error}}",
+    "previewAgain": "重新试听",
+    "step": "步进",
+    "trimUp": "{{device}}：增加 {{step}} ms",
+    "trimDown": "{{device}}：减少 {{step}} ms",
+    "holdOriginal": "按住试听未补偿",
+    "compareOriginal": "正在试听未补偿",
+    "compareCompensated": "正在试听补偿后",
+    "resetRecommended": "恢复推荐值",
+    "back": "返回",
+    "save": "保存并完成",
+    "saving": "保存中…",
+    "listening_one": "试听中 · {{count}} 路输出",
+    "listening_other": "试听中 · {{count}} 路输出"
   },
   "primaryVolume": {
     "hint": "程序自己的会话音量，只降这一路，副本会被等比补回。下限 5%——想让它静音而副本继续，换一台当主输出，再把这台当副本调到 0"
@@ -116,7 +135,9 @@
     "roleCopy": "副本",
     "roleSystem": "系统",
     "roleSystemTitle": "Windows 直接把它播到这里，本应用还没有接管。",
-    "colRole": "角色"
+    "colRole": "角色",
+    "sync": "同步",
+    "syncTitle": "同步「{{process}}」的输出"
   },
   "settings": {
     "title": "设置",
@@ -139,9 +160,9 @@
     "closeToTray": "关闭窗口时最小化到托盘",
     "autostart": "开机自动启动",
     "delays": "延迟补偿",
-    "delayCalibrate": "辅助校准",
+    "delayCalibrate": "同步校准",
     "delayCalibrateNeedsTwo": "需要两台以上输出设备：一台先响，一台追上来。",
-    "delayCalibrateAction": "开始校准…",
+    "delayCalibrateAction": "打开助手",
     "delayStep": "调节步进",
     "sourceLevelsAlign": "对齐电平",
     "sourceLevelsAlignAction": "对齐",
@@ -361,7 +382,9 @@
     "feedRemovedStuck": "送入已撤下，但 Windows 仍把 {{processes}} 固定在载体上——需在设置里重置每应用音频输出才能还回来",
     "feedRestoreCleanupFailed": "一条送入在恢复途中被撤下，但没能跟着拆干净：{{error}}",
     "feedRestored": "已按记忆恢复送入：「{{source}}」→「{{target}}」的输入",
-    "feedTapFailed": "「{{source}}」的送入断了：音频没能继续写进载体"
+    "feedTapFailed": "「{{source}}」的送入断了：音频没能继续写进载体",
+    "syncSaved": "同步已保存：{{list}}",
+    "syncSavedItem": "{{device}} {{ms}} ms"
   },
   "diag": {
     "title": "诊断",

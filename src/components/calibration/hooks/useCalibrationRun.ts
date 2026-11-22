@@ -45,17 +45,13 @@ import { deviceName } from '@/stores/router/pure/targets';
 export function useCalibrationRun({
   devices,
   selectedIds,
-  onClose,
 }: {
   /** The devices on the machine right now: the write skips the ones that left. */
   devices: AudioDevice[];
   /** The devices the selection screen has checked, read once at 开始测量. */
   selectedIds: string[];
-  /** Closes the dialog once every device has taken its number. */
-  onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const setDeviceDelayValue = useRouterStore((s) => s.setDeviceDelayValue);
   const devicePipelineMs = useRouterStore((s) => s.devicePipelineMs);
   const addLog = useRouterStore((s) => s.addLog);
 
@@ -80,8 +76,6 @@ export function useCalibrationRun({
   const [medians, setMedians] = useState<Record<string, number>>({});
   const [baselineId, setBaselineId] = useState<string | null>(null);
   const [failure, setFailure] = useState<MeasureFailure | null>(null);
-  const [applying, setApplying] = useState(false);
-  const [applyFailed, setApplyFailed] = useState(false);
 
   // The measurement runs across async boundaries (events, resolving
   // commands), so the mutable side lives in refs the callbacks can trust.
@@ -235,7 +229,7 @@ export function useCalibrationRun({
           }),
           'info',
         );
-        setStep('result');
+        setStep('plan');
       } catch (e: unknown) {
         if (!alive()) return;
         // A stop the loop did not order (see `isStaleRunMessage`) is not a
@@ -270,7 +264,6 @@ export function useCalibrationRun({
     scorer.current = new TapScorer(BEAT_PERIOD_MS, TAP_EARLY_MS, TAP_LATE_MS);
     measuring.current = true;
     setFailure(null);
-    setApplyFailed(false);
     setExtending(false);
     setOffsets({});
     setHistory([]);
@@ -398,45 +391,6 @@ export function useCalibrationRun({
     .filter(([, value]) => value < -SUSPECT_MS)
     .map(([id]) => id);
 
-  const apply = useCallback(async () => {
-    if (!computed) return;
-    const myRun = runId.current;
-    setApplying(true);
-    try {
-      // Write and nothing else: the calibration is the settings page touching
-      // what belongs to each device, and a live route it leaves alone. The
-      // baseline keeps the smallest value by construction (0, with every
-      // other device clamped at 0 or above), so the delay order cannot
-      // preview or land a different seat than the wizard assigned.
-      for (const [deviceId, value] of Object.entries(computed.values)) {
-        // Escape and unmount both bump `runId`: a write the user walked out
-        // of stops here rather than landing the rest of its numbers and
-        // closing a dialog that is already gone.
-        if (runId.current !== myRun) return;
-        // A device that left since its own train cannot take a number: the
-        // backend refuses it, and the refusal would stand forever — this
-        // screen would have no way through, and the devices still here would
-        // never be written. Every value is a difference against the baseline,
-        // so the rest stay correct even when the baseline itself has gone.
-        if (!devices.some((device) => device.id === deviceId)) continue;
-        // The store never rejects — a refused value rolls back and logs — so
-        // the boolean is the only failure signal here. Stop on the first one
-        // and keep the results screen up to say so, instead of closing as if
-        // every device had taken its number.
-        if (!(await setDeviceDelayValue(deviceId, value))) {
-          setApplyFailed(true);
-          return;
-        }
-      }
-      if (runId.current !== myRun) return;
-      onClose();
-    } catch {
-      setApplyFailed(true);
-    } finally {
-      setApplying(false);
-    }
-  }, [computed, devices, onClose, setDeviceDelayValue]);
-
   return {
     step,
     setStep,
@@ -454,14 +408,10 @@ export function useCalibrationRun({
     failure,
     baselineId,
     setBaselineId,
-    applyFailed,
-    setApplyFailed,
-    applying,
     computed,
     beginMeasure,
     retryNoTaps,
     tap,
     cancelRun,
-    apply,
   };
 }

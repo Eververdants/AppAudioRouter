@@ -43,9 +43,8 @@
     "valueLabel": "Volume of {{device}}, relative to the loudest device"
   },
   "calibration": {
-    "title": "Calibrate delays",
-    "intro": "Pick at least two devices. Each plays its own train of beats in turn — tap along (Space works too), and keep tapping as the next device takes over.",
-    "pickDevices": "Devices to calibrate (at least two)",
+    "intro": "Pick at least two outputs. Each plays its own train of beats in turn — tap along (Space works too), and keep tapping as the next output takes over. AAR turns the taps into compensation you can trim by ear.",
+    "pickDevices": "Outputs to sync (at least two)",
     "picked": "picked",
     "deviceGone": "a device that has left",
     "start": "Start measuring",
@@ -58,17 +57,37 @@
     "failed": "Measuring failed: {{error}}",
     "retry": "Retry",
     "cancel": "Cancel",
-    "baselineNote": "Aligned on {{name}} — it keeps compensation 0, and every other device is held back to meet it. When routing, make the baseline the first device (the primary output).",
-    "rolePrimary": "Baseline",
-    "roleCopy": "Copy",
-    "rebaseHint": "Tap any row to re-pick the baseline — the numbers are recomputed, nothing is measured again.",
     "suspect": "{{device}} reads suspiciously early — its taps answered the wrong beat. Measure again before applying.",
     "laggingBehind": "{{device}} measured about {{slow}} ms slower than the baseline: software delay can only hold sound back, never make it earlier, so this one cannot catch up — it will stay about {{late}} ms behind the baseline.",
     "laggingClose": "{{device}} differs from the baseline by only {{diff}} ms, less than the engine's base pipeline (60 ms): it cannot fully align. Written as 0, it will stay about {{late}} ms behind the baseline.",
     "applyFailed": "Not every value was written; retry, or check the per-device list below by hand.",
-    "apply": "Apply & finish",
-    "applying": "Applying…",
     "again": "Measure again"
+  },
+  "sync": {
+    "title": "Sync assistant",
+    "planNote": "Aligned on {{name}}. Every other output is held back to meet it.",
+    "colDevice": "Output",
+    "colMeasured": "Measured",
+    "colCompensation": "Compensation",
+    "roleBaseline": "baseline",
+    "rebaseHint": "Pick another row to make it the baseline — the numbers are recomputed, nothing is measured again.",
+    "addedNote": "The quickest output now starts {{ms}} ms later. Syncing only holds outputs back; it never makes a slow one faster.",
+    "startListen": "Preview",
+    "previewStopped": "Preview stopped.",
+    "previewFailed": "Preview could not play: {{error}}",
+    "previewAgain": "Preview again",
+    "step": "Step",
+    "trimUp": "{{device}}: {{step}} ms more",
+    "trimDown": "{{device}}: {{step}} ms less",
+    "holdOriginal": "Hold to hear it without compensation",
+    "compareOriginal": "Playing without compensation",
+    "compareCompensated": "Playing with compensation",
+    "resetRecommended": "Recommended values",
+    "back": "Back",
+    "save": "Save & finish",
+    "saving": "Saving…",
+    "listening_one": "Previewing · {{count}} output",
+    "listening_other": "Previewing · {{count}} outputs"
   },
   "primaryVolume": {
     "hint": "The program's own session volume: only this path drops, and the copies are compensated. It floors at 5% — to mute this device while the copies play on, make another device primary and turn this one down as a copy"
@@ -116,7 +135,9 @@
     "roleCopy": "Copy",
     "roleSystem": "System",
     "roleSystemTitle": "Windows plays this programme here; the app is not routing it yet.",
-    "colRole": "Role"
+    "colRole": "Role",
+    "sync": "Sync",
+    "syncTitle": "Line up {{process}}’s outputs"
   },
   "settings": {
     "title": "Settings",
@@ -139,9 +160,9 @@
     "closeToTray": "Minimize to tray when closed",
     "autostart": "Start with Windows",
     "delays": "Delay compensation",
-    "delayCalibrate": "Assistant calibration",
+    "delayCalibrate": "Sync assistant",
     "delayCalibrateNeedsTwo": "Needs two output devices: one to hear first, one to catch up with.",
-    "delayCalibrateAction": "Calibrate…",
+    "delayCalibrateAction": "Open assistant",
     "delayStep": "Step size",
     "sourceLevelsAlign": "Align levels",
     "sourceLevelsAlignAction": "Align",
@@ -361,7 +382,9 @@
     "feedRemovedStuck": "Removed the feed, but Windows still has {{processes}} fixed to the carrier — reset per-app audio output in the settings to hand it back",
     "feedRestoreCleanupFailed": "A feed removed while it was being restored could not be taken back down: {{error}}",
     "feedRestored": "Restored the remembered feed: {{source}} → {{target}}'s input",
-    "feedTapFailed": "The feed from {{source}} stopped: its audio is no longer reaching the carrier"
+    "feedTapFailed": "The feed from {{source}} stopped: its audio is no longer reaching the carrier",
+    "syncSaved": "Synced {{list}}",
+    "syncSavedItem": "{{device}} {{ms}} ms"
   },
   "diag": {
     "title": "Diagnostics",

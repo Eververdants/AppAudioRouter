@@ -16,14 +16,15 @@ import { useRouterStore } from '@/stores/routerStore';
 import { useCalibrationRun } from './useCalibrationRun';
 
 /**
- * The run pipeline's promise about a stop, and the write's promise about a
- * walk-out.
+ * The run pipeline's promise about a stop, and the screen it hands its result
+ * to.
  *
  * A refusal the backend raises on its own ends a run the user started: it must
  * leave an error line naming the refusal, so the record can tell it from a
- * deliberate cancel — which bumps `runId` first and writes nothing. And a write
- * the user Escaped out of must stop at its next checkpoint: the value already
- * landed stays, the rest are not sent, and the dialog is not closed again.
+ * deliberate cancel — which bumps `runId` first and writes nothing. A run that
+ * completes hands the plan screen its medians; the write happens at the end of
+ * the assistant, not here, so nothing on the measurement path touches a
+ * device.
  *
  * The backend is a scriptable fake installed with `mockIPC` (events included);
  * the store and its translations are the real ones — the log line is the thing
@@ -46,16 +47,13 @@ const SUPERSEDED = 'calibration superseded (this run was cancelled before it sta
 /** What the fake backend does on each call; a test sets these before beginning. */
 const fake = {
   start: (): Promise<void> => Promise.resolve(),
-  write: (): Promise<void> => Promise.resolve(),
   finish: null as (() => void) | null,
   refuse: null as ((error: Error) => void) | null,
   release: null as (() => void) | null,
 };
 
-/** Every `calibration_start` the run made, and every `set_device_delay`. */
+/** Every `calibration_start` the run made. */
 const starts: Record<string, unknown>[] = [];
-const writes: { deviceId: string; delayMs: number }[] = [];
-let closed = 0;
 
 type View = ReturnType<typeof useCalibrationRun>;
 let current: View | null = null;
@@ -63,13 +61,7 @@ let root: Root | null = null;
 let container: HTMLDivElement | null = null;
 
 function Probe() {
-  current = useCalibrationRun({
-    devices: DEVICES,
-    selectedIds: SELECTED,
-    onClose: () => {
-      closed += 1;
-    },
-  });
+  current = useCalibrationRun({ devices: DEVICES, selectedIds: SELECTED });
   return null;
 }
 
@@ -94,11 +86,8 @@ beforeEach(() => {
     deviceDelays: {},
     devicePipelineMs: {},
   });
-  closed = 0;
-  writes.length = 0;
   starts.length = 0;
   fake.start = () => Promise.resolve();
-  fake.write = () => Promise.resolve();
   fake.finish = null;
   fake.refuse = null;
   fake.release = null;
@@ -109,9 +98,6 @@ beforeEach(() => {
         case 'calibration_start':
           starts.push(args);
           return fake.start();
-        case 'set_device_delay':
-          writes.push({ deviceId: String(args.deviceId), delayMs: Number(args.delayMs) });
-          return fake.write();
         case 'get_active_duplications':
           return [];
         default:
@@ -144,8 +130,8 @@ async function playTrain(taps = CLICKS_PER_PHASE): Promise<void> {
   });
 }
 
-/** A whole run: one train per device, and the result screen comes up. */
-async function measureToResult(): Promise<void> {
+/** A whole run: one train per device, and the plan screen comes up. */
+async function measureToPlan(): Promise<void> {
   fake.start = () =>
     new Promise<void>((resolve) => {
       fake.finish = resolve;
@@ -156,12 +142,12 @@ async function measureToResult(): Promise<void> {
   });
   await playTrain();
   await playTrain();
-  expect(current?.step).toBe('result');
+  expect(current?.step).toBe('plan');
 }
 
 describe('useCalibrationRun', () => {
   it('drives one train per device and writes nothing on the train itself', async () => {
-    await measureToResult();
+    await measureToPlan();
     expect(starts).toHaveLength(2);
     for (const [index, call] of starts.entries()) {
       expect(call.deviceId).toBe(DEVICES[index]?.id);
@@ -194,7 +180,7 @@ describe('useCalibrationRun', () => {
     expect(starts[0]?.deviceId).toBe('speakers');
     expect(starts[1]?.deviceId).toBe('speakers');
     expect(starts[2]?.deviceId).toBe('tv');
-    expect(current?.step).toBe('result');
+    expect(current?.step).toBe('plan');
   });
 
   it('lands a device with no taps in the failure panel, and the retry plays only it', async () => {
@@ -220,7 +206,7 @@ describe('useCalibrationRun', () => {
       current?.retryNoTaps();
     });
     await playTrain();
-    expect(current?.step).toBe('result');
+    expect(current?.step).toBe('plan');
     expect(starts).toHaveLength(4);
     expect(starts[3]?.deviceId).toBe('tv');
   });
@@ -254,41 +240,5 @@ describe('useCalibrationRun', () => {
       fake.refuse?.(new Error('calibration cancelled'));
     });
     expect(useRouterStore.getState().logs).toEqual([]);
-  });
-
-  it('apply writes every device and closes once when nothing interrupts', async () => {
-    useRouterStore.setState({ deviceDelays: { speakers: 120, tv: 80 } });
-    await measureToResult();
-    await act(async () => {
-      await current?.apply();
-    });
-    expect(writes.map((entry) => entry.delayMs)).toEqual([0, 0]);
-    expect(closed).toBe(1);
-  });
-
-  it('Escape mid-apply stops the remaining writes and does not close again', async () => {
-    useRouterStore.setState({ deviceDelays: { speakers: 120, tv: 80 } });
-    await measureToResult();
-    fake.write = () =>
-      new Promise<void>((resolve) => {
-        fake.release = resolve;
-      });
-    await act(async () => {
-      void current?.apply();
-    });
-    expect(writes).toHaveLength(1);
-    // What the dialog's Escape does: cancel the run, then close the surface.
-    act(() => {
-      current?.cancelRun();
-    });
-    act(() => {
-      root?.unmount();
-    });
-    root = null;
-    await act(async () => {
-      fake.release?.();
-    });
-    expect(writes).toHaveLength(1);
-    expect(closed).toBe(0);
   });
 });

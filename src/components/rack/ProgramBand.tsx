@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Icon } from '@/components/ui/Icon';
 import { ProcessIcon } from '@/components/ui/ProcessIcon';
 import { ScrubReadout } from '@/components/ui/ScrubReadout';
 import { PRIMARY_VOLUME_MAX, SOURCE_LEVEL_MAX } from '@/lib/types';
@@ -7,7 +8,10 @@ import { useRouterStore } from '@/stores/routerStore';
 /**
  * The band a programme's group opens with: its icon, its name, the lamp that
  * says it is sounding, and — when it is the programme the plugs are aimed at —
- * its own source gain.
+ * its own source gain. A group with more than one output also carries the way
+ * into the sync assistant here: the group is the unit that needs aligning, so
+ * the verb belongs to the line that names it, not to a settings page three
+ * clicks away.
  *
  * Shared by a routed group and by the preview of a selection that has no route
  * yet, so "the selected programme carries the gain, and only it" is written
@@ -20,6 +24,7 @@ export function ProgramBand({
   name,
   subject,
   feedCount = 0,
+  outputIds,
 }: {
   /** The executable the gain and the sounding lamp are keyed by. */
   exe: string;
@@ -29,11 +34,15 @@ export function ProgramBand({
   subject: boolean;
   /** How many inputs this programme's audio feeds. */
   feedCount?: number;
+  /** This programme's outputs. Two or more is a group that can be aligned; a
+   *  preview with no route passes none and carries no entry. */
+  outputIds?: string[];
 }) {
   const { t } = useTranslation();
   const sourceVolumes = useRouterStore((s) => s.sourceVolumes);
   const setSourceVolume = useRouterStore((s) => s.setSourceVolume);
   const soundingExes = useRouterStore((s) => s.soundingExes);
+  const openSync = useRouterStore((s) => s.openSync);
 
   const sounding = soundingExes[exe.toLowerCase()] === true;
   const gain = sourceVolumes[exe] ?? PRIMARY_VOLUME_MAX;
@@ -72,11 +81,24 @@ export function ProgramBand({
           }}
         />
       )}
-      {feedCount > 0 && (
-        <span className="ml-auto flex-none text-xs text-text-muted">
-          {t('rail.feedsCount', { n: feedCount })}
-        </span>
-      )}
+      <span className="ml-auto flex flex-none items-center gap-3">
+        {outputIds !== undefined && outputIds.length > 1 && (
+          <button
+            type="button"
+            data-sync-group={exe}
+            onClick={() => openSync(outputIds)}
+            title={t('rack.syncTitle', { process: name })}
+            aria-label={t('rack.syncTitle', { process: name })}
+            className="pressable flex items-center gap-1 rounded-ctl px-1.5 py-1 text-xs text-text-muted outline-none hover:bg-surface-hover hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+          >
+            <Icon name="delay" size={11} strokeWidth={1.6} />
+            {t('rack.sync')}
+          </button>
+        )}
+        {feedCount > 0 && (
+          <span className="text-xs text-text-muted">{t('rail.feedsCount', { n: feedCount })}</span>
+        )}
+      </span>
     </div>
   );
 }

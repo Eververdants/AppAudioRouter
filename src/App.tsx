@@ -7,6 +7,7 @@ import { LogPanel } from '@/components/LogPanel';
 import { ProgramRail } from '@/components/ProgramRail';
 import { SettingsPage } from '@/components/SettingsPage';
 import { StartupWizard } from '@/components/StartupWizard';
+import { SyncAssistant } from '@/components/SyncAssistant';
 import { TitleBar } from '@/components/TitleBar';
 import { Toast } from '@/components/Toast';
 import { useBackendEvent } from '@/hooks/useBackendEvent';
@@ -69,6 +70,11 @@ export default function App() {
   const view = useRouterStore((s) => s.view);
   const setView = useRouterStore((s) => s.setView);
   const diagnosticsOpen = useRouterStore((s) => s.diagnosticsOpen);
+  // The sync assistant is opened by two surfaces — a route group's band and the
+  // settings page — and stands over the window, so the window owns it.
+  const devices = useRouterStore((s) => s.devices);
+  const syncOpen = useRouterStore((s) => s.syncOpen);
+  const closeSync = useRouterStore((s) => s.closeSync);
   const unreadErrors = useRouterStore((s) => s.unreadErrors);
   const startupNoticeLoaded = useRouterStore((s) => s.startupNoticeLoaded);
   // Settings is a push, not a peer: leaving it returns to wherever the user
@@ -340,10 +346,14 @@ export default function App() {
       )}
 
       {/* Last children, so they cover every surface: the standing offer to undo
-          the route that was just applied, the card for what just failed, and
-          the diagnostics sheet they can call up over whatever is standing. */}
+          the route that was just applied, the card for what just failed, the
+          diagnostics sheet they can call up, and the sync assistant a group's
+          band or the settings page opens. */}
       <Toast />
       {diagnosticsOpen && <DiagnosticsSheet />}
+      {syncOpen !== null && (
+        <SyncAssistant devices={devices} initialIds={syncOpen} onClose={closeSync} />
+      )}
     </div>
   );
 }

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { DelayCalibration } from '@/components/DelayCalibration';
 import { AboutSection } from '@/components/settings/AboutSection';
 import { AppearanceSection } from '@/components/settings/AppearanceSection';
 import { BackgroundSection } from '@/components/settings/BackgroundSection';
@@ -27,18 +26,22 @@ import { useRouterStore } from '@/stores/routerStore';
  * itself is still one flat paper: a rail, a hairline, and rows.
  *
  * What stays in this file is the page's own choreography: which section is
- * showing, the one entrance-only arrival that carries it in, the Escape that
- * closes the page (and stands down for whatever has the focus), and the delay
- * wizard that floats above the paper with the button that opened it as its
- * landing spot for the keyboard. `settings/*` holds the line shapes (`Row`,
- * `Block`, `DelayRow`, `RememberedChip`), the rail, the six sections, and the
- * two facts the sections ask about — which programs are duplicating, and what
- * each section is called. A section reads the store fields only it uses; the
- * device list arrives as a prop because this page needs it too, for the wizard.
+ * showing, the one entrance-only arrival that carries it in, and the Escape
+ * that closes the page (and stands down for whatever has the focus). The sync
+ * assistant is not mounted here — a route group opens the same one, so the
+ * window owns it (see `App.tsx`); the page only yields Escape to it.
+ * `settings/*` holds the line shapes (`Row`, `Block`, `DelayRow`,
+ * `RememberedChip`), the rail, the six sections, and the two facts the sections
+ * ask about — which programs are duplicating, and what each section is called.
+ * A section reads the store fields only it uses; the device list arrives as a
+ * prop because several sections share it.
  */
 export function SettingsPage({ onBack }: { onBack: () => void }) {
   const devices = useRouterStore((s) => s.devices);
   const diagnosticsOpen = useRouterStore((s) => s.diagnosticsOpen);
+  // The sync assistant is the window's now (a route group opens the same one);
+  // this page only stands down its own Escape while it is up.
+  const syncOpen = useRouterStore((s) => s.syncOpen);
   const { theme, setTheme } = useTheme();
   const { language, setLanguage } = useLanguage();
   const sectionLabel = useSectionLabel();
@@ -58,11 +61,6 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
   // first for the same memory write and backup).
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileNote, setProfileNote] = useState<string | null>(null);
-  // The delay wizard; mounted over the page while it runs. The button keeps a
-  // ref because the wizard takes the keyboard when it closes: the caret goes
-  // back to the control that opened it, not to the top of the window.
-  const [calibrationOpen, setCalibrationOpen] = useState(false);
-  const calibrateButtonRef = useRef<HTMLButtonElement | null>(null);
   // The section that is already on the paper when the page opens lands in
   // place; only a *change* of section plays the arrival. A ref rather than
   // state: it is read on the section's own mount, so it has to be a value that
@@ -71,16 +69,6 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     firstSection.current = false;
   }, []);
-
-  // The wizard is mounted outside the section column (it is an overlay, not a
-  // row), so switching away from 「延迟补偿」 does not unmount it on its own: a
-  // measurement would keep playing short tones over a page that no longer shows
-  // them. Closing it here is the stop — the wizard's own unmount cancels a live
-  // run — and it resets for the same reason the section state does: the page
-  // records the start of a visit, not where the user parked.
-  useEffect(() => {
-    if (section !== 'delays') setCalibrationOpen(false);
-  }, [section]);
 
   useEffect(() => {
     // Capture phase, and the key is consumed: this page is a full surface, and
@@ -93,12 +81,12 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
       // Escape belongs to the control that has the focus first: the delay
       // stepper's field, the carrier dropdowns — a listbox that closes
       // itself on Escape carries `data-owns-escape`, so the page stands down
-      // for it rather than taking the whole surface down with it. The delay
-      // wizard and the diagnostics sheet own the key for their whole open
+      // for it rather than taking the whole surface down with it. The sync
+      // assistant and the diagnostics sheet own the key for their whole open
       // life, the same bargain: each hangs its own window capture listener,
       // and stopPropagation cannot keep a same-node listener from firing, so
       // the page yields rather than closing underneath the sheet.
-      if (calibrationOpen || diagnosticsOpen || isEditableTarget(e.target)) return;
+      if (syncOpen !== null || diagnosticsOpen || isEditableTarget(e.target)) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
         onBack();
@@ -106,7 +94,7 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onBack, calibrationOpen, diagnosticsOpen]);
+  }, [onBack, syncOpen, diagnosticsOpen]);
 
   return (
     <div className="flex h-full min-h-0">
@@ -160,13 +148,7 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
 
             {section === 'background' && <BackgroundSection />}
 
-            {section === 'delays' && (
-              <DelaySection
-                devices={devices}
-                setCalibrationOpen={setCalibrationOpen}
-                calibrateButtonRef={calibrateButtonRef}
-              />
-            )}
+            {section === 'delays' && <DelaySection devices={devices} />}
 
             {section === 'about' && (
               <AboutSection
@@ -180,27 +162,6 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
           </motion.div>
         </div>
       </div>
-
-      {/* The delay wizard reads devices that are already on the page; it sits
-          above the paper like every other surface does. */}
-      {calibrationOpen && (
-        <DelayCalibration
-          devices={devices}
-          onClose={() => {
-            setCalibrationOpen(false);
-            // The key goes back to the button that opened the dialog — unless
-            // that button has since been switched off (both devices left while
-            // the wizard was up, and its own gate is `devices.length < 2`):
-            // `focus()` on a disabled control does nothing, and the caret would
-            // be left at the document root, where the next Tab starts the whole
-            // window over again. The title bar's Settings key opened this page
-            // and is always there and always able.
-            const opener = calibrateButtonRef.current;
-            if (opener !== null && !opener.disabled) opener.focus();
-            else document.querySelector<HTMLElement>('header [data-view="settings"]')?.focus();
-          }}
-        />
-      )}
     </div>
   );
 }
