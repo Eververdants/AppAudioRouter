@@ -37,7 +37,11 @@
 //! The tests in `duplication/tests/drift` run the pair against simulated
 //! clocks, including the thirty-minute soak the model is accepted by.
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
+// The fixed-period feed is the soak simulation's; the render thread never
+// names a `Duration`.
+#[cfg(test)]
+use std::time::Duration;
 
 use super::mirror::MirrorChannel;
 use super::shared::EngineShared;
@@ -91,6 +95,10 @@ pub(super) struct DriftCorrector {
 /// The interval source of one corrector, as [`DriftCorrector`]'s docs say.
 enum Clock {
     Real(Option<Instant>),
+    /// The soak simulation's feed (see `duplication/tests/drift`): every cycle
+    /// spans one fixed period of simulated time, since a simulated clock
+    /// cannot fabricate `Instant`s in the past.
+    #[cfg(test)]
     Fixed(Duration),
 }
 
@@ -108,6 +116,7 @@ impl DriftCorrector {
     /// A corrector whose every cycle spans `period` of simulated time — the
     /// soak simulation's feed (see `duplication/tests/drift`), which drives
     /// the same `settle` the render thread does.
+    #[cfg(test)]
     pub(super) fn with_fixed_period(period: Duration) -> Self {
         Self {
             clock: Clock::Fixed(period),
@@ -143,6 +152,7 @@ impl DriftCorrector {
                     interval
                 }
             },
+            #[cfg(test)]
             Clock::Fixed(period) => period,
         };
         let error_ms = error_frames as f64 * 1_000.0 / sample_rate.max(1) as f64;

@@ -86,7 +86,7 @@ fn soak(drift_ppm: f64, cycles: usize, bump_delay_at: Option<usize>) -> (Vec<i64
         consumed_acc -= consumed as f64;
         padding = padding.saturating_sub(consumed);
         // The capture delivered one period's worth at the reference clock.
-        for (frame, slot) in produced.chunks_mut(CHANNELS).enumerate() {
+        for slot in produced.chunks_mut(CHANNELS) {
             written += 1;
             slot.fill(written as f32);
         }
@@ -102,8 +102,9 @@ fn soak(drift_ppm: f64, cycles: usize, bump_delay_at: Option<usize>) -> (Vec<i64
         }
         let rate = drift::settle(&mut corrector, &shared, mirror, error, Instant::now());
 
-        let allowed =
-            (target as usize).saturating_sub(padding).min(DEVICE_BUFFER_FRAMES - padding);
+        let allowed = (target as usize)
+            .saturating_sub(padding)
+            .min(DEVICE_BUFFER_FRAMES - padding);
         if allowed > 0 {
             let need = (((allowed as f64) * (1.0 + rate / 1_000_000.0)).ceil() as usize + 2)
                 .min(mirror.buffered_frames(CHANNELS));
