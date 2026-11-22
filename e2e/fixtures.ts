@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import {
   DEFAULT_STATE,
   installBridge,
+  type BridgeAuditionRun,
   type BridgeCalibrationRun,
   type BridgeDevice,
   type BridgeSession,
@@ -73,6 +74,24 @@ export async function calibrationRuns(page: Page): Promise<BridgeCalibrationRun[
 /** Every `calibration-tone` marker the fake played, with its page-clock instant. */
 export async function calibrationTones(page: Page): Promise<BridgeToneMarker[]> {
   return page.evaluate(() => window.__AAR__?.calibrationTones() ?? []);
+}
+
+/**
+ * The audition runs the sync assistant started.
+ *
+ * The preview is the one part of the assistant that leaves no mark on the
+ * screen: a spec that reads only the sliders cannot tell a train that played
+ * from one that never opened, or a stop from a run left sounding.
+ */
+export async function auditionRuns(page: Page): Promise<BridgeAuditionRun[]> {
+  return page.evaluate(() => window.__AAR__?.auditionRuns() ?? []);
+}
+
+/** Every value pressed into the audition while it played. */
+export async function auditionSets(
+  page: Page,
+): Promise<{ id: string; delayMs: number; at: number }[]> {
+  return page.evaluate(() => window.__AAR__?.auditionSets() ?? []);
 }
 
 /**

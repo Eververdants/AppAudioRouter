@@ -116,6 +116,33 @@ export interface BridgeToneMarker {
   at: number;
 }
 
+/** One admitted run of the sync assistant's audition, as
+ *  `commands::audition::audition_start` admits it. The fake has no speakers, so
+ *  what it keeps is the table the values were asked for — the same table the
+ *  real player's atomics hold. */
+export interface BridgeAuditionRun {
+  /** The `run` token it was admitted under. */
+  token: number;
+  /** Page-clock instant the command was answered. */
+  startedAt: number;
+  /** Null while it is still playing. */
+  endedAt: number | null;
+  /** Ended because `audition_stop` (or a cancel) was asked to. */
+  cancelled: boolean;
+  /** `(device_id, delay_ms)` — the compensation in force when the run ended. */
+  delays: [string, number][];
+}
+
+/** The audition's books: the run that is sounding (if any), every run there
+ *  ever was, and every value pressed while one was. */
+export interface BridgeAuditionBooks {
+  run: BridgeAuditionRun | null;
+  runs: BridgeAuditionRun[];
+  /** Every accepted `audition_set_delay`, in order. A value for a device that
+   *  is not in the run is not recorded: the real table ignores it. */
+  sets: { id: string; delayMs: number; at: number }[];
+}
+
 /** The tone player's books, as one piece of the fake's state: `CalibrationState`'s
  *  busy flag and its two staleness marks, the runs it admitted, and every marker
  *  it played. */
@@ -164,6 +191,8 @@ export interface BridgeRuntimeState extends BridgeState {
   readyGenerations: Record<string, number>;
   /** The delay wizard's tone player, books and all. */
   calibration: BridgeCalibrationBooks;
+  /** The sync assistant's audition, books and all. */
+  audition: BridgeAuditionBooks;
   /** Every command the frontend sent, in order. */
   calls: BridgeCall[];
   /** The next engine generation: `apply_route` hands these out in order. */
@@ -210,6 +239,10 @@ export interface BridgeConstants {
   SOURCE_VOLUME_NEUTRAL: number;
   /** `config::SOURCE_VOLUME_MAX`: the ceiling a program's own level may reach. */
   SOURCE_VOLUME_MAX: number;
+  /** `audition::PERIOD_MS` / `audition::MAX_DELAY_MS`: the audition's grid, and
+   *  the largest compensation it represents (deliberately below the period). */
+  AUDITION_PERIOD_MS: number;
+  AUDITION_MAX_DELAY_MS: number;
 }
 
 /** The shared page-side context: the one thing the command domain modules touch,
@@ -258,6 +291,10 @@ export interface BridgeHandle {
   /** Deliver tone markers this many ms after their write, to model a busy
    *  webview queue. The marker's own `at` still names the write. */
   setToneDeliveryDelay: (ms: number) => void;
+  /** Every audition run the sync assistant started, in order. */
+  auditionRuns: () => BridgeAuditionRun[];
+  /** Every `audition_set_delay` the fake accepted, in order. */
+  auditionSets: () => { id: string; delayMs: number; at: number }[];
 }
 
 /** The IPC surface `@tauri-apps/api/core` looks for on the global. The package

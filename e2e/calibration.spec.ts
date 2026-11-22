@@ -1,40 +1,46 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { callsFor, calibrationRuns, calibrationTones, openApp } from './fixtures';
+import {
+  auditionRuns,
+  auditionSets,
+  callsFor,
+  calibrationRuns,
+  calibrationTones,
+  landRoute,
+  openApp,
+} from './fixtures';
 import type { BridgeCalibrationRefusal } from './tauri/bridge';
 
 /**
- * The delay-calibration wizard, measured against the fake tone player.
+ * The sync assistant, measured against the fake tone player and the fake
+ * audition.
  *
- * The wizard is the app's one place where a *person* is part of the pipeline:
- * the backend writes a beat train into one endpoint — a click every
- * `gap + TONE_BURST_MS`, the train's first click on the accent — bracketing
- * every click with two `calibration-tone` markers (`start` on its first frame,
- * `end` on its last), and resolves only once the schedule has been written.
- * The user taps along with the beat and keeps tapping while the next device's
- * train takes over — one grid across the whole run — and a device's number is
- * the median distance between its taps and the beats they answered. Everything
- * the devices share — the personal tap bias, the write-ahead padding, event
- * delivery — cancels in the difference, and that difference is the whole
- * product.
+ * The assistant is the app's one place where a *person* is part of the
+ * pipeline. Its first half is the beat measurement: the backend writes a beat
+ * train into one endpoint — a click every `gap + TONE_BURST_MS`, the train's
+ * first click on the accent — bracketing every click with two
+ * `calibration-tone` markers, and resolves only once the schedule has been
+ * written. The user taps along and keeps tapping while the next output's train
+ * takes over — one grid across the whole run — and a device's number is the
+ * median distance between its taps and the beats they answered.
  *
- * So the fake models the player's own rules rather than a friendlier stand-in:
+ * Its second half is the proposal and the ear. The plan screen shows the
+ * measured offsets and the compensation that follows from them; the listening
+ * screen starts a pulse train on every output at once (`audition_start`) and
+ * moves the values live (`audition_set_delay`). Nothing is written until 保存:
+ * the assistant proposes, the user trims, and one press lands the numbers.
+ *
+ * So the fake models the players' own rules rather than a friendlier stand-in:
  * one train per call, the caller's lead, gap and tail clamped to the bounds
  * `calibration/schedule.rs` clamps to, a fixed beat drawn by the caller's gap,
  * a marker pair bracketing exactly `TONE_BURST_MS`, a busy flag that admits one
  * run, and a cancel that makes the in-flight run reject with the player's own
- * words. It also models `CalibrationState::begin`'s two staleness marks — a
- * cancel naming a run refuses that run's start with `"calibration superseded"`,
- * an unnamed one that finds no train sounding refuses whatever start lands
- * next — and holds the admission gate open so a spec can put a cancel inside
- * the window the run token exists for. Its clock is real, which is what makes
- * this spec slow (~15 s) and honest: there is no way to measure a latency
- * without waiting for one.
+ * words. The audition shares that gate — a train and a preview must never sound
+ * at once — and clamps a value below its period, as
+ * `audio/calibration/audition.rs` does.
  *
  * The ear is scripted, and it lives inside the page for that reason: a tap has
  * to land inside the window around its beat, and routing it through the test
- * runner would put a variable-sized round trip inside the measurement itself. It subscribes through the same door the app does — a callback id
- * handed to `plugin:event|listen` — and answers every click's `start` marker
- * with a real `pointerdown` on the wizard's tap zone, which is the whole panel.
+ * runner would put a variable-sized round trip inside the measurement itself.
  */
 
 test.describe.configure({ timeout: 180_000 });
@@ -48,11 +54,10 @@ const TONE_BURST_MS = 90;
 const READINGS = 6;
 /** `CLICKS_PER_PHASE`: beats per train. */
 const CLICKS = 9;
-/** `PHASE_LEAD_MS` / `PHASE_GAP_MS` / `PHASE_TAIL_MS`: the wizard's own numbers.
+/** `PHASE_LEAD_MS` / `PHASE_GAP_MS` / `PHASE_TAIL_MS`: the assistant's own numbers.
  *  The lead is the whole silence before a train's first click, and with the tail
  *  it makes one gap — so the handover is exactly one beat and the grid a person
- *  taps on does not break when the train changes device. That is what makes the
- *  ear's "tap every beat, never stop" the protocol rather than a hope. */
+ *  taps on does not break when the train changes device. */
 const LEAD_MS = 360;
 const GAP_MS = 610;
 const TAIL_MS = 250;
@@ -63,6 +68,10 @@ const TAIL_MS = 250;
  *  compensation rather than a clamped zero. */
 const FAST_REACTION_MS = 60;
 const SLOW_REACTION_MS = 240;
+/** The assistant's own trim step, and two presses of it. */
+const TRIM_STEP = 5;
+const TRIM_PRESSES = 2;
+
 /** One press the scripted ear made, and the marker it answered. */
 interface EarTap {
   device: string;
@@ -77,12 +86,18 @@ declare global {
   }
 }
 
-/** The wizard, opened from the settings page's delay section. */
+/** The assistant, opened from the settings page's delay section. */
 async function openWizard(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: 'Calibrate…', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Calibrate delays' });
+  await page.getByRole('button', { name: 'Open assistant', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Sync assistant' });
   await expect(dialog).toBeVisible();
   return dialog;
+}
+
+/** Walk into settings, on the delay section. */
+async function openDelaySection(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Delay compensation', exact: true }).click();
 }
 
 /** Check the two devices this run measures. */
@@ -100,10 +115,10 @@ interface EarOptions {
 
 /**
  * Install the ear: answer every click's `start` marker with a press of the
- * wizard's tap zone — the whole panel — `fastMs` after it while one device's
- * train plays and `slowMs` after it while the other's does. The ear taps every
- * beat of every train, which is the protocol: the grid never restarts, so the
- * beats each tap answers are the ones it continues.
+ * assistant's tap button, `fastMs` after it while one device's train plays and
+ * `slowMs` after it while the other's does. The ear taps every beat of every
+ * train, which is the protocol: the grid never restarts, so the beats each tap
+ * answers are the ones it continues.
  */
 async function installEar(page: Page): Promise<void> {
   await page.evaluate(
@@ -198,7 +213,7 @@ async function earTaps(page: Page): Promise<EarTap[]> {
   return page.evaluate(() => window.__AAR_EAR_TAPS__ ?? []);
 }
 
-/** The press the other two agree with — the wizard's own `median`. */
+/** The press the other two agree with — the assistant's own `median`. */
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = sorted[Math.floor(sorted.length / 2)];
@@ -215,14 +230,13 @@ test('a marker that waits in the webview queue is still scored at its write time
   // device's own latency would hide the same delay. The ear answers the
   // schedule, as a person answers the sound, not the event.
   await openApp(page);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Delay compensation', exact: true }).click();
+  await openDelaySection(page);
   await page.evaluate(() => window.__AAR__?.setToneDeliveryDelay(400));
   await installScheduledEar(page);
   const dialog = await openWizard(page);
   await pickBothDevices(dialog);
   await dialog.getByRole('button', { name: 'Start measuring' }).click();
-  // The result, not a transient count: under load the measure screen can pass
+  // The proposal, not a transient count: under load the measure screen can pass
   // from 0 to 2 valid taps between polls, and the point here is that both
   // trains were measured at all.
   await expect(dialog).toContainText('Aligned on', { timeout: 120_000 });
@@ -233,8 +247,7 @@ test('the tap button is the only place a pointer answers a beat', async ({ page 
   // score against yet, but it must not read as a dead control. The door is one
   // large button, and the card around it is not a hidden second one.
   await openApp(page);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Delay compensation', exact: true }).click();
+  await openDelaySection(page);
   const dialog = await openWizard(page);
   await pickBothDevices(dialog);
   await dialog.getByRole('button', { name: 'Start measuring' }).click();
@@ -253,7 +266,36 @@ test('the tap button is the only place a pointer answers a beat', async ({ page 
   await expect(dialog).toHaveCount(0);
 });
 
-test('the wizard measures both devices and writes the compensation between them', async ({
+test('a group with more than one output carries the way into the assistant', async ({ page }) => {
+  // The assistant is not only a settings page: the unit that needs aligning is
+  // one programme's outputs, so the group's own band opens it — with those
+  // outputs already checked, which is the common case down to no presses.
+  await openApp(page);
+  await landRoute(page, 'music.exe', ['TV', 'Speakers']);
+  const entry = page.locator('[data-sync-group="music.exe"]');
+  await expect(entry).toBeVisible();
+  await entry.click();
+
+  const dialog = page.getByRole('dialog', { name: 'Sync assistant' });
+  await expect(dialog).toBeVisible();
+  // The picked word rides the button's accessible name, so the row is addressed
+  // by its device name and whichever suffix it wears.
+  await expect(dialog.getByRole('button', { name: /^TV( picked)?$/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(dialog.getByRole('button', { name: /^Speakers( picked)?$/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  // The key goes back to the band, the control that opened the dialog.
+  await expect(entry).toBeFocused();
+});
+
+test('the assistant measures, proposes, previews, trims by ear and writes once', async ({
   page,
 }) => {
   // A stalled measurement is otherwise unreadable, because the tone player runs
@@ -264,11 +306,11 @@ test('the wizard measures both devices and writes the compensation between them'
     console.log('[calibration] uncaught error in the page:', error.message);
   });
 
-  // A stored delay on the slow device, so the wizard's `0` for it is a change the
-  // backend is really asked for rather than a no-op the store answers silently.
+  // A stored delay on the slow device, so the assistant's `0` for it is a
+  // change the backend is really asked for rather than a no-op the store
+  // answers silently.
   await openApp(page, { delays: [[SLOW, 500]] });
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Delay compensation', exact: true }).click();
+  await openDelaySection(page);
 
   // ---- leaving mid-train stops the sound
   let dialog = await openWizard(page);
@@ -368,12 +410,12 @@ test('the wizard measures both devices and writes the compensation between them'
   expect(handover).toBeLessThan(beatPeriod + 200);
 
   // The last press of the last train is due a reaction *after* its click was
-  // written, which can be a little after the run's schedule ends and the result
+  // written, which can be a little after the run's schedule ends and the plan
   // screen appears. Wait for it rather than reading a half-finished list.
   await expect.poll(async () => (await earTaps(page)).length).toBe(runs.length * CLICKS);
   const taps = await earTaps(page);
 
-  // The result screen: the slower device is the baseline and keeps 0, the other
+  // The plan screen: the slower device is the baseline and keeps 0, the other
   // is held back by the measured difference, corrected only by the *difference*
   // of the two engine depths — which is nothing here, because no route is
   // running and both devices answer with the same base target. The expected
@@ -389,36 +431,70 @@ test('the wizard measures both devices and writes the compensation between them'
   const baseline = rows.filter({ hasText: 'TV' });
   const copy = rows.filter({ hasText: 'Speakers' });
   await expect(baseline).toHaveAttribute('aria-pressed', 'true');
-  await expect(baseline).toContainText('—');
   await expect(copy).toHaveAttribute('aria-pressed', 'false');
-  const shownDigits = (await copy.innerText()).match(/\+(\d+) ms/)?.[1];
-  expect(shownDigits).toBeDefined();
-  const shown = Number(shownDigits);
-  expect(Math.abs(shown - expected)).toBeLessThanOrEqual(2);
+  // Both columns are on the row: what was measured, and what is proposed.
+  // Read rather than hardcoded: the two sides may disagree by a millisecond
+  // because each handler reads the clock for itself.
+  const proposedDigits = (await dialog.locator(`[data-sync-comp="${FAST}"]`).innerText()).match(
+    /\+(\d+) ms/,
+  )?.[1];
+  expect(proposedDigits).toBeDefined();
+  const proposed = Number(proposedDigits);
+  expect(Math.abs(proposed - expected)).toBeLessThanOrEqual(2);
 
-  // Apply writes the numbers and nothing else: no route is replayed to hand the
-  // baseline the primary seat, which is the promise the wizard makes.
-  await dialog.getByRole('button', { name: 'Apply & finish' }).click();
+  // ---- the preview: one pulse train, every output, the proposed values
+  await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(dialog).toContainText('Previewing · 2 outputs');
+  const previews = await auditionRuns(page);
+  expect(previews).toHaveLength(1);
+  expect(previews[0]?.delays).toEqual([
+    [SLOW, 0],
+    [FAST, proposed],
+  ]);
+
+  // ---- the ear trims it: two steps up on the copy
+  const trimmed = proposed + TRIM_STEP * TRIM_PRESSES;
+  const more = dialog.getByRole('button', { name: `Speakers: ${TRIM_STEP} ms more` });
+  await more.click();
+  await more.click();
+  await expect(dialog.locator(`[data-sync-value="${FAST}"]`)).toHaveText(`+${trimmed} ms`);
+
+  // ---- the comparison is a hold: zeroes while held, the trimmed values back
+  await dialog.locator('[data-hold-original]').click();
+  const sets = await auditionSets(page);
+  const lastFour = sets.slice(-4).map((entry) => [entry.id, entry.delayMs]);
+  expect(lastFour).toEqual([
+    [SLOW, 0],
+    [FAST, 0],
+    [SLOW, 0],
+    [FAST, trimmed],
+  ]);
+
+  // ---- one write, at the end, and nothing else is touched
+  await dialog.getByRole('button', { name: 'Save & finish' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Calibrate…' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Open assistant' })).toBeFocused();
 
   const written = await callsFor(page, 'set_device_delay');
   expect(written.map((call) => call.args)).toMatchObject([
     { deviceId: SLOW, delayMs: 0 },
-    { deviceId: FAST, delayMs: shown },
+    { deviceId: FAST, delayMs: trimmed },
   ]);
   expect(await callsFor(page, 'apply_route')).toHaveLength(0);
+
+  // The preview does not outlive the assistant.
+  await expect.poll(async () => (await auditionRuns(page))[0]?.endedAt ?? null).not.toBeNull();
 
   // `DelayConfig::set`: a 0 leaves no entry behind, so the books hold exactly the
   // one device that had to be held back.
   const persisted = await page.evaluate(() => window.__AAR__?.state.delays ?? []);
-  expect(persisted).toEqual([[FAST, shown]]);
+  expect(persisted).toEqual([[FAST, trimmed]]);
 
   // And the settings page's own rows say what was written — the same numbers,
   // read from the store that asked the backend for them. The field prints the
   // sign, because positive is the direction that holds a device back.
   await expect(page.getByLabel('Delay compensation of Speakers in milliseconds')).toHaveValue(
-    `+${shown}`,
+    `+${trimmed}`,
   );
   await expect(page.getByLabel('Delay compensation of TV in milliseconds')).toHaveValue('0');
 });
@@ -429,7 +505,7 @@ test('the wizard measures both devices and writes the compensation between them'
  *  worker polls the body, while the sync `calibration_cancel` is answered the
  *  moment the IPC thread reads it. That hand-off is the only way a cancel can
  *  outrank the start it was pressed against, and one thread cannot cross the two
- *  by itself — so a held start sits between the wizard's `invoke` and the
+ *  by itself — so a held start sits between the assistant's `invoke` and the
  *  player's admission until this opens the gate, and the spec says which of the
  *  two landed first instead of racing for it. */
 async function holdStarts(page: Page, hold: boolean): Promise<void> {
@@ -441,7 +517,7 @@ async function refusalsOf(page: Page): Promise<BridgeCalibrationRefusal[]> {
   return page.evaluate(() => window.__AAR__?.calibrationRefusals() ?? []);
 }
 
-/** The `run` the wizard's first start carried, and the one its first cancel
+/** The `run` the assistant's first start carried, and the one its first cancel
  *  named — the pair the backend tells a stale start apart from a live burst. */
 async function startAndCancelTokens(page: Page): Promise<{ start: unknown; cancel: unknown }> {
   const starts = await callsFor(page, 'calibration_start');
@@ -449,12 +525,11 @@ async function startAndCancelTokens(page: Page): Promise<{ start: unknown; cance
   return { start: starts[0]?.args.run, cancel: cancels[0]?.args.run };
 }
 
-test('a start that lands after the wizard cancelled is refused, and the wizard starts over', async ({
+test('a start that lands after the assistant cancelled is refused, and it starts over', async ({
   page,
 }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Delay compensation', exact: true }).click();
+  await openDelaySection(page);
   const dialog = await openWizard(page);
   await pickBothDevices(dialog);
 
@@ -478,14 +553,14 @@ test('a start that lands after the wizard cancelled is refused, and the wizard s
   const refused = await refusalsOf(page);
   expect(refused).toHaveLength(1);
   expect(refused[0]?.token).toBe(start);
-  // The player's own words, which is what the wizard sorts its stale paths by.
+  // The player's own words, which is what the assistant sorts its stale paths by.
   expect(refused[0]?.message).toContain('calibration superseded');
   // A refused start takes nothing: no run, no marker, no sound to be missed.
   expect(await calibrationRuns(page)).toHaveLength(0);
   expect(await calibrationTones(page)).toHaveLength(0);
 
-  // The wizard does not report a stop it ordered: the loop is already stale, so
-  // the refusal never becomes the failure panel and never reaches the toast.
+  // The assistant does not report a stop it ordered: the loop is already stale,
+  // so the refusal never becomes the failure panel and never reaches the toast.
   await expect(dialog).not.toContainText('Measuring failed');
   await expect(page.getByRole('alert')).toHaveCount(0);
 
@@ -503,12 +578,11 @@ test('a start that lands after the wizard cancelled is refused, and the wizard s
   expect(await refusalsOf(page)).toHaveLength(1);
 });
 
-test('a refusal nobody in the wizard asked for is no error card, and its mark is spent', async ({
+test('a refusal nobody in the assistant asked for is no error card, and its mark is spent', async ({
   page,
 }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Delay compensation', exact: true }).click();
+  await openDelaySection(page);
   const dialog = await openWizard(page);
   await pickBothDevices(dialog);
 
@@ -518,7 +592,7 @@ test('a refusal nobody in the wizard asked for is no error card, and its mark is
 
   // The shell's own stop — `main.rs`'s window teardown, which reaches
   // `CalibrationState::cancel` with no run to name and finds the player silent.
-  // Nothing in the wizard knows about it: its loop is still the current one.
+  // Nothing in the assistant knows about it: its loop is still the current one.
   await page.evaluate(() => void window.__TAURI_INTERNALS__.invoke('calibration_cancel', {}));
   const { start, cancel } = await startAndCancelTokens(page);
   expect(start).toBeGreaterThan(0);
@@ -534,7 +608,7 @@ test('a refusal nobody in the wizard asked for is no error card, and its mark is
   expect(refused[0]?.message).toContain('calibration superseded');
   expect(await calibrationRuns(page)).toHaveLength(0);
 
-  // A stop the loop did not order is not a measurement that failed: the wizard
+  // A stop the loop did not order is not a measurement that failed: the assistant
   // says nothing, and hands the screen back rather than freezing on a train
   // that will never sound.
   await expect(dialog).not.toContainText('Measuring failed');

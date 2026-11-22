@@ -77,6 +77,11 @@ export function bridgeConstants(): void {
   /** `config::SOURCE_VOLUME_MAX`: a program's own level may amplify up to this,
    *  and `SourceVolumeMap::store` refuses anything past it rather than clamping. */
   const SOURCE_VOLUME_MAX = 400;
+  /** `audition::PERIOD_MS` / `audition::MAX_DELAY_MS`: the audition's grid and
+   *  the largest compensation it can represent. The second sits below the first
+   *  on purpose — a delay that reached the period would sound like none. */
+  const AUDITION_PERIOD_MS = 1000;
+  const AUDITION_MAX_DELAY_MS = 900;
 
   window.__AAR_CONSTANTS__ = {
     TONE_BURST_MS,
@@ -100,5 +105,7 @@ export function bridgeConstants(): void {
     PRIMARY_VOLUME_MIN_PERCENT,
     SOURCE_VOLUME_NEUTRAL,
     SOURCE_VOLUME_MAX,
+    AUDITION_PERIOD_MS,
+    AUDITION_MAX_DELAY_MS,
   };
 }

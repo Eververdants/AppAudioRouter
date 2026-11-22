@@ -1,4 +1,5 @@
 import type {
+  BridgeAuditionBooks,
   BridgeBoot,
   BridgeCalibrationBooks,
   BridgeDevice,
@@ -72,6 +73,14 @@ export function bridgeCore(initial: BridgeState): void {
       held: false,
       queue: [] as (() => void)[],
     } as BridgeCalibrationBooks,
+    /** The sync assistant's audition: the run that is sounding and the values
+     *  pressed while it played. It shares the calibration gate above, exactly as
+     *  the real commands share `CalibrationState`. */
+    audition: {
+      run: null,
+      runs: [],
+      sets: [],
+    } as BridgeAuditionBooks,
     calls: [] as { cmd: string; args: Record<string, unknown> }[],
     generation: 0,
     failing: [...(initial.failing ?? [])],
@@ -196,6 +205,8 @@ export function bridgeCore(initial: BridgeState): void {
     setToneDeliveryDelay: (ms: number) => {
       state.calibration.deliveryDelayMs = Math.max(0, ms);
     },
+    auditionRuns: () => state.audition.runs,
+    auditionSets: () => state.audition.sets,
     holdCalibrationStarts: (hold: boolean) => {
       const books = state.calibration;
       books.held = hold;

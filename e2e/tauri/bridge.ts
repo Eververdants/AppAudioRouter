@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { registerAuditionCommands } from './audition';
 import { registerCalibrationCommands } from './calibration';
 import { bridgeConstants } from './constants';
 import { registerDiscoveryCommands } from './discovery';
@@ -62,6 +63,7 @@ export async function installBridge(page: Page, state: BridgeState): Promise<voi
   await page.addInitScript(registerMemoryCommands);
   await page.addInitScript(registerTuningCommands);
   await page.addInitScript(registerCalibrationCommands);
+  await page.addInitScript(registerAuditionCommands);
   await page.addInitScript(registerShellCommands);
 }
 
@@ -72,6 +74,7 @@ export async function installBridge(page: Page, state: BridgeState): Promise<voi
 export { DEFAULT_STATE } from './graph';
 
 export type {
+  BridgeAuditionRun,
   BridgeCalibrationRefusal,
   BridgeCalibrationRun,
   BridgeDevice,
