@@ -20,15 +20,15 @@
 
 Windows itself lets a program play to one output at a time. App Audio Router lifts that: pick a program, pick one or more playback devices, and its audio goes to all of them at once — live, without restarting it — or into another program's input, so Discord can hear Spotify the way a microphone would. Everything is done with the Windows Core Audio API from a single native binary: no helper executable, and no driver bundled or installed for routing (feeding another program runs through a loopback endpoint pair you install and pick once in Settings).
 
-| | |
-|---|---|
-| **Platform** | Windows 11 (multi-device output and feeds need build 20348+); Windows 10 runs single-device routing only |
-| **Latest version** | 2.4.0 |
-| **Installer** | MSI or NSIS setup from [Releases](https://github.com/Eververdants/AppAudioRouter/releases) |
-| **Licence** | MIT |
-| **UI languages** | English, Simplified Chinese |
-| **External dependencies** | None for routing. Feeds run through a loopback endpoint pair you install and pick yourself |
-| **Built with** | Tauri 2, Rust, React 19, TypeScript, TailwindCSS, Vite |
+|                           |                                                                                                          |
+| ------------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Platform**              | Windows 11 (multi-device output and feeds need build 20348+); Windows 10 runs single-device routing only |
+| **Latest version**        | 2.4.0                                                                                                    |
+| **Installer**             | MSI or NSIS setup from [Releases](https://github.com/Eververdants/AppAudioRouter/releases)               |
+| **Licence**               | MIT                                                                                                      |
+| **UI languages**          | English, Simplified Chinese                                                                              |
+| **External dependencies** | None for routing. Feeds run through a loopback endpoint pair you install and pick yourself               |
+| **Built with**            | Tauri 2, Rust, React 19, TypeScript, TailwindCSS, Vite                                                   |
 
 ## Screenshots
 
@@ -52,18 +52,18 @@ The rack is the whole app: the programs making sound in the list on the left, an
 
 ## How it compares
 
-| Capability | **App Audio Router** | Windows per-app output | Virtual-cable mixer (Voicemeeter / VB-CABLE class) | Per-app default switcher (EarTrumpet class) |
-|---|---|---|---|---|
-| One app → several devices at once | **Yes** | No — one output per app | Yes, through mixer buses | No |
-| Applies to an already-running app | **Yes** | Yes | Yes | Yes |
-| Per-device delay alignment for Bluetooth | **Yes** — signed ms per device | No | Manual, per bus | No |
-| Per-device loudness balance | **Yes** — 0–100 % per device | No | Yes, via bus gain | No |
-| One app → another app's input | **Yes** (2.3.0, through a loopback pair) | No | No | Yes (virtual channels) |
-| Requires a virtual audio driver | **Routing: no. Feeds: a loopback pair you install** | — | Yes | — |
-| Remembers the route per application | **Yes**, automatically | Yes (the same Windows setting) | Configured in Windows | Inherits the Windows setting |
-| Cost | **Free, MIT licensed** | Bundled with Windows | Free or pay-what-you-want | Free, MIT licensed |
+| Capability                               | **App Audio Router**                                | Windows per-app output         | Virtual-cable mixer (Voicemeeter / VB-CABLE class) | Per-app default switcher (EarTrumpet class) |
+| ---------------------------------------- | --------------------------------------------------- | ------------------------------ | -------------------------------------------------- | ------------------------------------------- |
+| One app → several devices at once        | **Yes**                                             | No — one output per app        | Yes, through mixer buses                           | No                                          |
+| Applies to an already-running app        | **Yes**                                             | Yes                            | Yes                                                | Yes                                         |
+| Per-device delay alignment for Bluetooth | **Yes** — signed ms per device                      | No                             | Manual, per bus                                    | No                                          |
+| Per-device loudness balance              | **Yes** — 0–100 % per device                        | No                             | Yes, via bus gain                                  | No                                          |
+| One app → another app's input            | **Yes** (2.3.0, through a loopback pair)            | No                             | No                                                 | Yes (virtual channels)                      |
+| Requires a virtual audio driver          | **Routing: no. Feeds: a loopback pair you install** | —                              | Yes                                                | —                                           |
+| Remembers the route per application      | **Yes**, automatically                              | Yes (the same Windows setting) | Configured in Windows                              | Inherits the Windows setting                |
+| Cost                                     | **Free, MIT licensed**                              | Bundled with Windows           | Free or pay-what-you-want                          | Free, MIT licensed                          |
 
-*The other columns describe publicly documented behaviour of those approaches; check their own documentation for the current feature set.*
+_The other columns describe publicly documented behaviour of those approaches; check their own documentation for the current feature set._
 
 ## Install
 
@@ -88,7 +88,7 @@ The rack is the whole app: the programs making sound in the list on the left, an
 ## Good to know
 
 - Remembered routes are matched on executable name, not on a path or a PID.
-- Delay compensation can only *add* latency; the earliest device of a route is the reference. A mirrored copy carries about 60 ms of pipeline latency, and a feed arrives at its target about 60–100 ms after the source's own output.
+- Delay compensation can only _add_ latency; the earliest device of a route is the reference. A mirrored copy carries about 60 ms of pipeline latency, and a feed arrives at its target about 60–100 ms after the source's own output. A group can only be brought into line when the output Windows plays natively is the _latest_ one — the assistant says so and names the amount when the native output is the early one, because no software delay can hold it back.
 - While a program is routed, Windows keeps a fixed output device stored for it (that is the mechanism that moves a running program's audio). It is handed back when the route stops, when the app quits, and by **Settings → Reset per-app output** — which, since Windows keeps no author on those records, also releases assignments you made by hand in the volume mixer.
 - Routes for system-critical processes are refused rather than half-applied.
 - Which device a program plays through is read from its **own audio sessions**, not from the system default: a program that picks its output device itself (a game, a recorder, a player with a device menu) is shown on that device, the same one the Windows volume mixer and CheVolume report. When no session can be read, the app says unknown instead of guessing a device.
