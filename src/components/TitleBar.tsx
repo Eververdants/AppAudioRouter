@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import type { WorkView } from '@/lib/types';
 import { SPRING_GLIDE } from '@/lib/motion';
+import appIcon from '@/assets/app-icon.png';
 import {
   closeWindow,
   isWindowMaximized,
@@ -26,8 +27,9 @@ const ITEMS: { id: WorkView; labelKey: NavKey; icon: IconName }[] = [
   { id: 'settings', labelKey: 'shell.nav.settings', icon: 'settings' },
 ];
 
-/** Window control button, the size of a Windows 11 caption button and quiet
- *  enough not to compete with the work area under it. */
+/** A Windows caption button: 46px wide, the full height of the bar, square
+ *  and flush against the window's right edge, like every native frame. Close
+ *  carries the one fill of colour Windows itself gives it. */
 function WindowControl({
   label,
   onClick,
@@ -45,8 +47,10 @@ function WindowControl({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`grid h-8 w-8 place-items-center rounded-ctl text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary ${
-        danger ? 'hover:!text-error' : ''
+      className={`grid h-full w-[46px] place-items-center text-text-muted transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 ${
+        danger
+          ? 'hover:bg-error hover:text-bg-primary'
+          : 'hover:bg-surface-hover hover:text-text-primary'
       }`}
     >
       <Icon name={icon} size={12} strokeWidth={1.5} />
@@ -104,36 +108,13 @@ export function TitleBar({
       role="toolbar"
       aria-label={t('productName')}
       data-tauri-drag-region
-      className="relative z-20 flex h-10 flex-none select-none items-center gap-2 pl-4 pr-2"
+      className="relative z-20 flex h-10 flex-none select-none items-center gap-2 pl-4"
     >
       <div className="flex items-center gap-2">
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 26 26"
-          fill="none"
-          className="text-accent"
-          aria-hidden="true"
-        >
-          <rect
-            x="1.2"
-            y="1.2"
-            width="23.6"
-            height="23.6"
-            rx="6"
-            stroke="currentColor"
-            strokeOpacity="0.35"
-            strokeWidth="1.4"
-          />
-          <path
-            d="M4.6 13c2 0 2.3-4.4 4.3-4.4s2.3 6.2 4.1 6.2 2.1-8 4-8S19.8 13 21.8 13"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-        <span className="text-xs font-medium tracking-tight text-text-secondary">Audio Router</span>
+        <img src={appIcon} alt="" aria-hidden="true" className="h-4 w-4" />
+        <span className="text-xs font-medium tracking-tight text-text-secondary">
+          {t('productName')}
+        </span>
       </div>
 
       {/* The three places, on the bar itself. There is no recessed track
@@ -185,7 +166,7 @@ export function TitleBar({
         })}
       </nav>
 
-      <div className="ml-auto flex items-center">
+      <div className="ml-auto flex h-full">
         <WindowControl
           label={t('titleBar.minimize')}
           onClick={() => void minimizeWindow()}
