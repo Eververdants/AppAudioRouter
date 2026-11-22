@@ -21,12 +21,20 @@ use tauri::{AppHandle, Emitter, State};
 use crate::audio;
 use crate::audio::calibration::audition;
 
-/// One output in the audition, with the compensation to give it.
+/// One output in the audition, with the compensation to give it and the base
+/// depth the real route adds before that compensation.
+///
+/// `base_ms` is 0 for the output Windows plays natively and the engine's base
+/// pipeline for a copy. It is part of the preview's grid, not a value the
+/// listening screen edits: without it the preview would be one pipeline short
+/// of the route and the ear would hear a sync the route never reaches.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuditionTarget {
     pub id: String,
     pub delay_ms: i64,
+    #[serde(default)]
+    pub base_ms: i64,
 }
 
 /// Start the pulse train on every target and return once it is playing.
@@ -59,7 +67,7 @@ pub async fn audition_start(
     let targets = slots.install(
         &devices
             .into_iter()
-            .map(|target| (target.id, target.delay_ms))
+            .map(|target| (target.id, target.delay_ms, target.base_ms))
             .collect::<Vec<_>>(),
     );
     std::thread::spawn(move || {

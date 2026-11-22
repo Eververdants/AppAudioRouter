@@ -330,8 +330,9 @@ export function SyncAssistant({
             startListen={() => {
               setSaveFailed(false);
               // The press is the start: the values the plan proposed are what
-              // the preview plays until the ear moves them.
-              void audition.play(computed.values);
+              // the preview plays until the ear moves them — with the route's
+              // own base depth, so the preview is the route's timing.
+              void audition.play(computed.values, computed.native);
               setStep('listen');
             }}
           />
@@ -344,6 +345,7 @@ export function SyncAssistant({
             <ListenScreen
               devices={devices}
               baselineId={baselineId}
+              nativeIds={computed.native}
               recommended={computed.values}
               deviceName={deviceName}
               saving={saving}

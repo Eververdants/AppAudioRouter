@@ -208,11 +208,16 @@ export async function calibrationCancel(run?: number): Promise<void> {
   await invoke('calibration_cancel', { run });
 }
 
-/** One output in the sync assistant's audition: the device, and the
- *  compensation the pulse train should give it. */
+/** One output in the sync assistant's audition: the device, the compensation
+ *  the pulse train should give it, and the base depth the real route adds
+ *  before that compensation (60 ms for a copy, 0 for the output Windows plays
+ *  natively). The preview has to carry the base too, or its grid would be one
+ *  pipeline short of the route and the ear would certify a sync that does not
+ *  exist. */
 export interface AuditionTarget {
   id: string;
   delayMs: number;
+  baseMs: number;
 }
 
 /**

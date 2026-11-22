@@ -60,6 +60,7 @@
     "suspect": "{{device}} reads suspiciously early — its taps answered the wrong beat. Measure again before applying.",
     "laggingBehind": "{{device}} measured about {{slow}} ms slower than the baseline: software delay can only hold sound back, never make it earlier, so this one cannot catch up — it will stay about {{late}} ms behind the baseline.",
     "laggingClose": "{{device}} differs from the baseline by only {{diff}} ms, less than the engine's base pipeline (60 ms): it cannot fully align. Written as 0, it will stay about {{late}} ms behind the baseline.",
+    "nativeEarly": "{{device}} is about {{early}} ms ahead of the baseline, but Windows plays this output directly and AAR has no branch to delay — this group can only be aligned by making the slower output the main output.",
     "applyFailed": "Not every value was written; retry, or check the per-device list below by hand.",
     "again": "Measure again"
   },
@@ -70,6 +71,7 @@
     "colMeasured": "Measured",
     "colCompensation": "Compensation",
     "roleBaseline": "baseline",
+    "roleNative": "main output",
     "rebaseHint": "Pick another row to make it the baseline — the numbers are recomputed, nothing is measured again.",
     "addedNote": "The quickest output now starts {{ms}} ms later. Syncing only holds outputs back; it never makes a slow one faster.",
     "startListen": "Preview",

@@ -36,6 +36,7 @@ const TRIM_STEPS = [1, 5, 10] as const;
 export function ListenScreen({
   devices,
   baselineId,
+  nativeIds,
   recommended,
   deviceName,
   saving,
@@ -47,6 +48,10 @@ export function ListenScreen({
   /** The live device list; a device that left drops its row and its sound. */
   devices: AudioDevice[];
   baselineId: string;
+  /** Outputs Windows plays natively. Their row has no branch of ours to
+   *  delay, so it is read-only here: nudging it would move the preview and
+   *  not the route. */
+  nativeIds: readonly string[];
   /** The proposal from the plan screen — the starting point and the reset. */
   recommended: Record<string, number>;
   deviceName: (id: string) => string;
@@ -109,7 +114,7 @@ export function ListenScreen({
       {!playing && failure !== null && (
         <button
           type="button"
-          onClick={() => void play(draft)}
+          onClick={() => void play(draft, nativeIds)}
           className="pressable plate mt-2 rounded-ctl px-3 py-1 text-xs font-medium text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {t('sync.previewAgain')}
@@ -119,7 +124,8 @@ export function ListenScreen({
       <div className="mt-3">
         {rows.map((device) => {
           const baseline = device.id === baselineId;
-          const value = baseline ? 0 : (draft[device.id] ?? 0);
+          const native = nativeIds.includes(device.id);
+          const value = baseline || native ? 0 : (draft[device.id] ?? 0);
           return (
             <div
               key={device.id}
@@ -133,6 +139,16 @@ export function ListenScreen({
                 <span className="flex flex-none items-center gap-2 text-xs text-text-muted">
                   {t('sync.roleBaseline')}
                   <span className="w-14 text-right font-mono tabular-nums text-text-primary">
+                    0
+                  </span>
+                </span>
+              ) : native ? (
+                <span className="flex flex-none items-center gap-2 text-xs text-text-muted">
+                  {t('sync.roleNative')}
+                  <span
+                    data-sync-value={device.id}
+                    className="w-16 text-right font-mono text-xs tabular-nums text-text-primary"
+                  >
                     0
                   </span>
                 </span>

@@ -5,9 +5,11 @@
 //! later each device is; the plan turns that into one number per device; only
 //! the user can say whether the result actually sounds aligned, and that needs
 //! the sound in the room. So this player writes the same short pulse into every
-//! endpoint on one grid, offset per device by its compensation, and keeps
-//! writing while the sliders move — no restart, no re-open, and therefore no
-//! click from an endpoint coming back up.
+//! endpoint on one grid, offset per device by its compensation **plus the
+//! route's base depth for that output** — 60 ms for a copy, none for the output
+//! Windows plays natively — so the preview's grid is the route's grid, and it
+//! keeps writing while the sliders move — no restart, no re-open, and therefore
+//! no click from an endpoint coming back up.
 //!
 //! One thread owns all the streams and one loop services them. That is what
 //! makes the grid common: every stream is started from the same loop in the
@@ -48,8 +50,11 @@ pub const MAX_DELAY_MS: i64 = 900;
 /// The pulse's length. Short enough to be a tick, long enough to carry a
 /// little low end on a small speaker.
 const PULSE_MS: usize = 25;
-/// The write-ahead both players keep, so a preview carries the same depth a
-/// routed copy does.
+/// The write-ahead the audition keeps in the endpoint buffer. This is all a
+/// device buffer can hold in shared mode (the request is clamped to the engine
+/// period); the copy's ring depth is not reproduced here, it is added to every
+/// copy's pulse analytically (see [`phase_frames`]) so the preview's *timing*
+/// is the route's even though the buffer is not.
 const PADDING_TARGET_MS: usize = 50;
 /// Backstop on the wait for a device's render event: the event is the pacing,
 /// this only bounds how long a stop can go unnoticed.
@@ -70,15 +75,20 @@ pub struct AuditionState {
 
 impl AuditionState {
     /// Replace the table with `targets`, returning the player's ordered view of
-    /// it — one atomic per device, in the order the devices were given.
-    pub fn install(&self, targets: &[(String, i64)]) -> Vec<(String, Arc<AtomicI64>)> {
+    /// it — one atomic per device, in the order the devices were given. Each
+    /// target is `(device, compensation, base depth)` in milliseconds.
+    pub fn install(&self, targets: &[(String, i64, i64)]) -> Vec<Target> {
         let mut slots = self.write_slots();
         slots.clear();
         let mut ordered = Vec::with_capacity(targets.len());
-        for (id, delay) in targets {
+        for (id, delay, base_ms) in targets {
             let slot = Arc::new(AtomicI64::new(clamp_delay(*delay)));
             slots.insert(id.clone(), slot.clone());
-            ordered.push((id.clone(), slot));
+            ordered.push(Target {
+                id: id.clone(),
+                delay: slot,
+                base_ms: *base_ms,
+            });
         }
         ordered
     }
@@ -111,11 +121,37 @@ fn clamp_delay(ms: i64) -> i64 {
     ms.clamp(0, MAX_DELAY_MS)
 }
 
+/// One output in the running audition: the device, the compensation the
+/// listening screen moves while it plays, and the route's base depth for that
+/// device. The base is what makes the preview the route: a copy carries the
+/// engine's pipeline before its delay value, the output Windows plays natively
+/// carries none of it, and the pulse grid has to reproduce that difference or
+/// the ear certifies a sync the route never reaches.
+pub(crate) struct Target {
+    pub(crate) id: String,
+    pub(crate) delay: Arc<AtomicI64>,
+    pub(crate) base_ms: i64,
+}
+
+/// Where in the period a device's pulse sits, in frames: its compensation plus
+/// the route's base depth for that output. `base_ms` is clamped to a sane,
+/// non-negative depth — a caller that hands over nonsense gets the native
+/// treatment, not a negative phase that would move the pulse backwards — and
+/// the **sum** is clamped at [`MAX_DELAY_MS`] so a pulse can never wrap onto
+/// its own next beat and read as no delay at all. Only the preview clamps: the
+/// value the plan computes and the route plays is never touched by this.
+fn phase_frames(delay_ms: i64, base_ms: i64, sample_rate: u32) -> usize {
+    let total_ms = clamp_delay(delay_ms) + base_ms.clamp(0, MAX_DELAY_MS);
+    total_ms.min(MAX_DELAY_MS) as usize * sample_rate as usize / 1000
+}
+
 /// Why one stream stopped before the run was cancelled.
 struct DeviceStream {
     id: String,
     stream: RenderStream,
     delay: Arc<AtomicI64>,
+    /// The route's base depth for this output, in milliseconds.
+    base_ms: i64,
     /// Frames written since this stream started — its own phase clock.
     written: u64,
 }
@@ -127,7 +163,7 @@ struct DeviceStream {
 /// compare a partial set. Returns `Ok(())` when the run was cancelled, and the
 /// device's own complaint when a stream fails under it.
 pub fn play(
-    targets: Vec<(String, Arc<AtomicI64>)>,
+    targets: Vec<Target>,
     cancel_epoch: &AtomicU64,
     admitted_epoch: u64,
 ) -> Result<(), AudioError> {
@@ -145,16 +181,22 @@ pub fn play(
 }
 
 fn play_inner(
-    targets: Vec<(String, Arc<AtomicI64>)>,
+    targets: Vec<Target>,
     cancel_epoch: &AtomicU64,
     admitted_epoch: u64,
 ) -> Result<(), AudioError> {
     let mut streams = Vec::with_capacity(targets.len());
-    for (id, delay) in targets {
+    for Target {
+        id,
+        delay,
+        base_ms,
+    } in targets
+    {
         streams.push(DeviceStream {
             stream: open_render_stream(&id)?,
             id,
             delay,
+            base_ms,
             written: 0,
         });
     }
@@ -249,9 +291,11 @@ fn write_block(
     if budget == 0 {
         return Ok(());
     }
-    let delay_frames = clamp_delay(stream.delay.load(Ordering::SeqCst)) as usize
-        * stream.stream.sample_rate as usize
-        / 1000;
+    let delay_frames = phase_frames(
+        stream.delay.load(Ordering::SeqCst),
+        stream.base_ms,
+        stream.stream.sample_rate,
+    );
     let mut phase = phase_at(stream.written as usize, delay_frames, period);
     // SAFETY: `budget` frames were just reported free; the pointer is valid
     // until ReleaseBuffer, and is `budget * channels` floats wide.
@@ -394,30 +438,56 @@ mod tests {
     #[test]
     fn the_delay_table_is_replaced_rather_than_patched() {
         let state = AuditionState::default();
-        let first = state.install(&[("speakers".to_string(), 10), ("tv".to_string(), 20)]);
+        let first = state.install(&[
+            ("speakers".to_string(), 10, 60),
+            ("tv".to_string(), 20, 0),
+        ]);
         assert_eq!(first.len(), 2);
         state.set("speakers", 300);
-        assert_eq!(first[0].1.load(Ordering::SeqCst), 300);
+        assert_eq!(first[0].delay.load(Ordering::SeqCst), 300);
         // Clamped to what the audition can represent.
         state.set("tv", 5_000);
-        assert_eq!(first[1].1.load(Ordering::SeqCst), MAX_DELAY_MS);
+        assert_eq!(first[1].delay.load(Ordering::SeqCst), MAX_DELAY_MS);
+        assert_eq!(first[0].base_ms, 60, "the route's base rides with the target");
+        assert_eq!(first[1].base_ms, 0);
 
-        let second = state.install(&[("dac".to_string(), 0)]);
+        let second = state.install(&[("dac".to_string(), 0, 0)]);
         state.set("speakers", 50);
         assert_eq!(
-            first[0].1.load(Ordering::SeqCst),
+            first[0].delay.load(Ordering::SeqCst),
             300,
             "a device from the old set is not reachable any more"
         );
         assert_eq!(second.len(), 1);
-        assert_eq!(second[0].1.load(Ordering::SeqCst), 0);
+        assert_eq!(second[0].delay.load(Ordering::SeqCst), 0);
         state.clear();
         state.set("dac", 90);
         assert_eq!(
-            second[0].1.load(Ordering::SeqCst),
+            second[0].delay.load(Ordering::SeqCst),
             0,
             "a cleared set takes no values"
         );
+    }
+
+    /// The preview carries the route's base depth, not just the compensation:
+    /// a copy's pulse sits one engine pipeline later than the native output's
+    /// at the same value, which is exactly the difference the route will have.
+    #[test]
+    fn a_copy_pulse_carries_the_route_base_on_top_of_its_compensation() {
+        const RATE: u32 = 48_000;
+        let native = phase_frames(0, 0, RATE);
+        let copy = phase_frames(0, 60, RATE);
+        assert_eq!(native, 0);
+        assert_eq!(copy, 60 * RATE as usize / 1000);
+        // A live trim moves both by the same amount; the base never drifts.
+        assert_eq!(
+            phase_frames(250, 60, RATE) - phase_frames(250, 0, RATE),
+            copy - native
+        );
+        // A negative base (a malformed caller) is the native treatment, not a
+        // phase that runs backwards, and the sum never leaves the period.
+        assert_eq!(phase_frames(0, -500, RATE), 0);
+        assert_eq!(phase_frames(MAX_DELAY_MS, 60, RATE), MAX_DELAY_MS as usize * RATE as usize / 1000);
     }
 
     /// The pulse is deterministic: two renders are the same bytes, so the ear

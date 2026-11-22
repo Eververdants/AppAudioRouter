@@ -60,6 +60,7 @@
     "suspect": "「{{device}}」的读数可疑——点按比节拍早得反常，多半是数错了拍。建议「重新测量」一次再应用。",
     "laggingBehind": "「{{device}}」测得比基准还慢约 {{slow}} ms：软件延迟只能把声音压后、不能变快，无法追平——它仍会比基准晚约 {{late}} ms。",
     "laggingClose": "「{{device}}」与基准只差 {{diff}} ms，不足引擎基准管线（60 ms）：无法完全对齐，已写 0，它仍会比基准晚约 {{late}} ms。",
+    "nativeEarly": "「{{device}}」比基准早约 {{early}} ms，但这台是主输出、由 Windows 直接播放，AAR 没有可延迟的分支——只有把更慢的一台设为主输出，这组才能真正同步。",
     "applyFailed": "写入没有全部成功；可重试，或到下方逐设备列表手动检查。",
     "again": "重新测量"
   },
@@ -70,6 +71,7 @@
     "colMeasured": "测量",
     "colCompensation": "补偿",
     "roleBaseline": "基准",
+    "roleNative": "主输出",
     "rebaseHint": "选择另一行可换基准——只重算数值，不会重新测量。",
     "addedNote": "最快的一路会晚 {{ms}} ms 开始。同步只让快的输出等慢的，不会让慢的变快。",
     "startListen": "试听",

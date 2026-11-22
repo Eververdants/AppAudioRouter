@@ -3,13 +3,14 @@ import { mintRunToken } from '@/components/calibration/runToken';
 import type { AuditionEnded } from '@/components/calibration/types';
 import { useBackendEvent } from '@/hooks/useBackendEvent';
 import { auditionSetDelay, auditionStart, auditionStop } from '@/lib/invoke';
+import { LATENCY_TARGET_MS } from '@/lib/delay';
 import type { AudioDevice } from '@/lib/types';
 
 /** What the listening screen gets to work with. */
 export interface Audition {
   playing: boolean;
   failure: string | null;
-  play: (values: Record<string, number>) => Promise<void>;
+  play: (values: Record<string, number>, nativeIds: readonly string[]) => Promise<void>;
   stop: () => void;
   setDelay: (deviceId: string, delayMs: number) => void;
   applyAll: (values: Record<string, number>) => void;
@@ -48,10 +49,22 @@ export function useAudition(devices: AudioDevice[]): Audition {
   const deviceIds = useRef<string[]>([]);
   deviceIds.current = devices.map((device) => device.id);
 
-  const play = useCallback(async (values: Record<string, number>) => {
+  const play = useCallback(async (values: Record<string, number>, nativeIds: readonly string[]) => {
     const targets = Object.entries(values)
       .filter(([id]) => deviceIds.current.includes(id))
-      .map(([id, delayMs]) => ({ id, delayMs: Math.round(delayMs) }));
+      .map(([id, delayMs]) => {
+        // The native head of the route has no branch of ours to delay: its
+        // pulse stays on the preview's own zero, and no value written for it
+        // can move it — exactly as the route will behave after saving. Every
+        // other output carries the route's base pipeline on top of its
+        // compensation, so the preview's grid is the route's grid.
+        const native = nativeIds.includes(id);
+        return {
+          id,
+          delayMs: native ? 0 : Math.round(delayMs),
+          baseMs: native ? 0 : LATENCY_TARGET_MS,
+        };
+      });
     if (targets.length === 0) return;
     const my = attempt.current + 1;
     attempt.current = my;
