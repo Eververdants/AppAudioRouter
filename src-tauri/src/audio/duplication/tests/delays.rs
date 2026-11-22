@@ -31,6 +31,19 @@ fn the_earliest_device_of_the_group_is_the_reference() {
     assert_eq!(target_frames(&shared, &shared.mirrors[1]), 4_800 + 9_600);
 }
 
+/// The contract the sync assistant's arithmetic is built on: the values it
+/// writes are absolute holds against the route's native head, which always
+/// writes 0 (Windows plays that device itself, so no positive value could be
+/// applied there). With a zero on the head, every copy plays at exactly the
+/// hold the assistant computed — the applied value is the written value.
+#[test]
+fn the_assistants_values_apply_as_written_when_the_head_writes_zero() {
+    let shared = engine(&[0, 180], 0, true);
+    assert_eq!(group_min_delay_ms(&shared), 0);
+    assert_eq!(target_frames(&shared, &shared.mirrors[0]), 4_800);
+    assert_eq!(target_frames(&shared, &shared.mirrors[1]), 4_800 + 8_640);
+}
+
 #[test]
 fn every_device_carries_its_own_absolute_delay() {
     // Three devices at 0 / 50 / 250 ms keep their exact 50 ms and 250 ms
