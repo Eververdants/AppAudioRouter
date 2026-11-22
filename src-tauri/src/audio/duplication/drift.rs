@@ -37,7 +37,7 @@
 //! The tests in `duplication/tests/drift` run the pair against simulated
 //! clocks, including the thirty-minute soak the model is accepted by.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::mirror::MirrorChannel;
 use super::shared::EngineShared;
@@ -75,10 +75,12 @@ pub(super) struct DriftCorrector {
     /// The learned part of that correction — the error integral, clamped to
     /// the authority so a windup can never exceed what the rate can spend.
     integral_ppm: f64,
-    /// When the controller was last fed an error. Real elapsed time, not a
-    /// cycle count: a parked thread or a preempted one must not read as a
-    /// run of short periods when it wakes.
-    last_tick: Option<Instant>,
+    /// Where the controller's intervals come from: the render thread stamps
+    /// each cycle with a real instant (so a parked or preempted thread never
+    /// reads as a run of short periods), and the soak simulation feeds one
+    /// fixed period per cycle, because a simulated clock cannot fabricate
+    /// `Instant`s in the past.
+    clock: Clock,
     /// How far into the carried frame the read position sits, `0.0 ≤ frac < 1`.
     frac: f64,
     /// The frame the read position sits inside: the interpolation's left
@@ -86,14 +88,30 @@ pub(super) struct DriftCorrector {
     carry: Vec<f32>,
 }
 
+/// The interval source of one corrector, as [`DriftCorrector`]'s docs say.
+enum Clock {
+    Real(Option<Instant>),
+    Fixed(Duration),
+}
+
 impl DriftCorrector {
     pub(super) fn new() -> Self {
         Self {
             rate_ppm: 0.0,
             integral_ppm: 0.0,
-            last_tick: None,
+            clock: Clock::Real(None),
             frac: 0.0,
             carry: Vec::new(),
+        }
+    }
+
+    /// A corrector whose every cycle spans `period` of simulated time — the
+    /// soak simulation's feed (see `duplication/tests/drift`), which drives
+    /// the same `settle` the render thread does.
+    pub(super) fn with_fixed_period(period: Duration) -> Self {
+        Self {
+            clock: Clock::Fixed(period),
+            ..Self::new()
         }
     }
 
@@ -112,13 +130,23 @@ impl DriftCorrector {
     /// be re-earned). The first call only starts the clock: there is no
     /// interval to integrate over yet.
     fn update(&mut self, error_frames: i64, sample_rate: u32, now: Instant) {
-        let Some(last) = self.last_tick else {
-            self.last_tick = Some(now);
-            return;
+        let interval = match self.clock {
+            // The first real stamp only starts the clock.
+            Clock::Real(ref mut last) => match *last {
+                None => {
+                    *last = Some(now);
+                    return;
+                }
+                Some(previous) => {
+                    let interval = now.duration_since(previous);
+                    *last = Some(now);
+                    interval
+                }
+            },
+            Clock::Fixed(period) => period,
         };
-        self.last_tick = Some(now);
         let error_ms = error_frames as f64 * 1_000.0 / sample_rate.max(1) as f64;
-        let seconds = now.duration_since(last).as_secs_f64();
+        let seconds = interval.as_secs_f64();
         // The integral is clamped to the authority itself, so a persistent
         // error can wind the learned rate exactly as far as the output clamp
         // allows and no further — the P term can then never be pushed out of
@@ -131,7 +159,7 @@ impl DriftCorrector {
     }
 
     /// The current rate correction, in ppm.
-    fn rate(&self) -> f64 {
+    pub(super) fn rate(&self) -> f64 {
         self.rate_ppm
     }
 
@@ -175,10 +203,25 @@ impl DriftCorrector {
         for _ in 0..out_frames {
             let k = pos as usize;
             let f = (pos - k as f64) as f32;
-            for channel in 0..channels {
-                let a = seq_sample(&self.carry, chunk, k, channel, channels);
-                let b = seq_sample(&self.carry, chunk, k + 1, channel, channels);
-                out.push(a + (b - a) * f);
+            // The common case — both neighbours inside the freshly popped
+            // chunk, no carry straddled — reads straight out of the chunk with
+            // plain indexing. The slow path answers to the carried frame and
+            // to silence past the end; a division and a bounds-checked get per
+            // sample in the hot loop is CPU the render thread spends on
+            // nothing, and the soak makes the difference visible in seconds.
+            if k >= carry_frames && k + 1 < total_frames {
+                let base = (k - carry_frames) * channels;
+                for channel in 0..channels {
+                    let a = chunk[base + channel];
+                    let b = chunk[base + channels + channel];
+                    out.push(a + (b - a) * f);
+                }
+            } else {
+                for channel in 0..channels {
+                    let a = seq_sample(&self.carry, chunk, k, channel, channels);
+                    let b = seq_sample(&self.carry, chunk, k + 1, channel, channels);
+                    out.push(a + (b - a) * f);
+                }
             }
             pos += step;
             // The position cannot advance past the data it reads: output past
