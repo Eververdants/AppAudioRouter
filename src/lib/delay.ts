@@ -23,6 +23,17 @@ export const DEFAULT_DELAY_STEP_MS = 10;
 const DELAY_STEP_MIN_MS = 1;
 const DELAY_STEP_MAX_MS = 1000;
 
+/**
+ * The largest compensation the sync assistant's audition can play, in
+ * milliseconds. Mirrors `MAX_DELAY_MS` in
+ * `src-tauri/src/audio/calibration/audition.rs`: its pulse repeats once a
+ * second, and a value that reached the period would sound like no delay at
+ * all. This bounds the assistant's own ± only — the per-device list on the
+ * settings page still writes what a route will play, and a route's delay range
+ * is the engine's.
+ */
+export const SYNC_TRIM_MAX_MS = 900;
+
 /** localStorage key holding the preferred step, next to the aar-theme /
  * aar-language keys written by the boot script. */
 export const DELAY_STEP_STORAGE_KEY = 'aar-delay-step';

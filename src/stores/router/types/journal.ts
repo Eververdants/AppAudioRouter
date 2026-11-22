@@ -32,6 +32,16 @@ export interface JournalState {
    * this silent" would have picked in.
    */
   diagnosticsPid: number | null;
+  /**
+   * The sync assistant, standing over whatever surface opened it. `null` while
+   * it is closed; otherwise the outputs it opens with already checked — a
+   * route group passes its own, the settings page passes what is routed.
+   *
+   * It lives here because two surfaces open it — a group's band and the
+   * settings page — and because the assistant outlives a section switch: it is
+   * a surface over the window, not a row of the page that opened it.
+   */
+  syncOpen: string[] | null;
 }
 
 /** The two channels, which are not interchangeable (AGENTS.md red line):
@@ -63,4 +73,12 @@ export interface JournalActions {
   openDiagnostics: (pid?: number) => void;
   /** Take the diagnostics sheet down; the surface under it never moved. */
   closeDiagnostics: () => void;
+  /**
+   * Open the sync assistant with these outputs checked. The group a caller
+   * stands on passes its own outputs; the settings page passes whatever is
+   * routed. The assistant filters them against the live device list itself.
+   */
+  openSync: (deviceIds: string[]) => void;
+  /** Close the assistant; its own unmount stops whatever it was playing. */
+  closeSync: () => void;
 }

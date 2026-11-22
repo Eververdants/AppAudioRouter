@@ -208,6 +208,38 @@ export async function calibrationCancel(run?: number): Promise<void> {
   await invoke('calibration_cancel', { run });
 }
 
+/** One output in the sync assistant's audition: the device, and the
+ *  compensation the pulse train should give it. */
+export interface AuditionTarget {
+  id: string;
+  delayMs: number;
+}
+
+/**
+ * Start the sync assistant's audition: one broadband pulse every second on
+ * every device at once, each held back by its own compensation.
+ *
+ * Resolves once the streams are playing, not when they stop — the preview is
+ * the assistant's for as long as the sliders are open. Failures that happen
+ * after that arrive on `audition-ended` (`error` is the backend's sentence, or
+ * `null` when the run ended because it was asked to).
+ */
+export async function auditionStart(devices: AuditionTarget[], run?: number): Promise<void> {
+  await invoke('audition_start', { devices, run });
+}
+
+/** Move one device's compensation while the audition plays. A device that is
+ *  no longer in the set is ignored, so a late press cannot reach the next run. */
+export async function auditionSetDelay(deviceId: string, delayMs: number): Promise<void> {
+  await invoke('audition_set_delay', { deviceId, delayMs });
+}
+
+/** End the audition and forget its table. The run token has the same meaning
+ *  as `calibrationCancel`'s. */
+export async function auditionStop(run?: number): Promise<void> {
+  await invoke('audition_stop', { run });
+}
+
 /** Set a device's volume (percent, 0–100), live engines pick it up instantly. */
 export async function setDeviceVolume(deviceId: string, percent: number): Promise<void> {
   await invoke('set_device_volume', { deviceId, percent });

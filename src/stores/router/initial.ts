@@ -46,6 +46,7 @@ export const initialState: RouterData = {
   view: 'router',
   diagnosticsOpen: false,
   diagnosticsPid: null,
+  syncOpen: null,
   unreadErrors: 0,
   // Why the last enumeration of each list failed, in the backend's own words.
   // An empty list is a claim about the machine; a failed read is a claim about
