@@ -80,8 +80,11 @@ AppAudioRouter/
 │           │                    #   metering / mirror / shared / registry / manager / start / capture /
 │           │                    #   render / pump / mix / activation / inventory / primary_volume + tests/
 │           │                    #   （LATENCY_TARGET_MS 仍**声明在根文件**）
-│           ├── calibration.rs   # 校准向导的节拍播放器（稳定节拍 click 串、每轮首拍高音重音、按设备混音格式出包 → calibration-tone 事件）+ calibration/：
-│           │                    #   state（单跑闸门与世代计数）/ schedule / player / pump
+│           ├── calibration.rs   # 同步校准的两套播放器（模块根：时钟、TONE_BURST_MS、NO_RUN_TOKEN）+ calibration/：
+│           │                    #   state（单跑闸门与世代计数，两个播放器共用）/ schedule（节拍串与两个 click 波形）/
+│           │                    #   endpoint（两个播放器共用的端点打开：混音格式、转换标志、缓冲深度）/
+│           │                    #   player + pump（逐台节拍串 → calibration-tone 事件）/
+│           │                    #   audition（全设备同格脉冲 + 每台补偿可播放中调整，→ audition-ended）
 │           ├── levels.rs        # 每源电平表（只回 1 秒内的读数）
 │           └── notifications.rs # COM 通知线程 → audio-changed / session-activity 事件的模块根 + notifications/：
 │                                #   callbacks（三个 COM 回调）/ absence（缺席台账）/ walk（枚举走法）/ engine（sync）/ thread
@@ -96,10 +99,13 @@ AppAudioRouter/
 │   │   │                           #   （芯片上的插上按钮）/ SelectionStrip（多选条）/ FeedTargets（程序输入组）/
 │   │   │                           #   grid（ROUTE_GRID 列网格 + StageRow 布局组件；网格串必须保持完整字面量，Tailwind 扫描依赖它）
 │   │   ├── ProgramRail.tsx         # 左栏程序列表（单击单选；行首勾选框/Ctrl+点击多选；底部「全部回默认」）
-│   │   ├── DelayCalibration.tsx    # 延迟校准向导（设置页「延迟补偿」区进入：跟着节拍连续点按、换台不停、结果屏可改基准）
+│   │   ├── SyncAssistant.tsx       # 同步校准助手（两处入口：路由组组头、设置页「延迟补偿」；窗口级浮层，state 在 store 的 syncOpen）
+│   │   │                           #   四屏：选输出 → 节拍测量 → 方案（测量/建议补偿，点行改基准）→ 试听微调（全设备脉冲、
+│   │   │                           #   ± 步进、按住听原始、恢复推荐）→ 一次写入
 │   │   │                           #   + calibration/：hooks/useCalibrationRun（逐台节拍轮次、runId/runToken 守卫、
-│   │   │                           #   计窗、中位数、基准、落地）/ useDialogKeys / MeasureScreen / ResultScreen /
-│   │   │                           #   SelectDevices / PickRow / constants / types / measure / runToken
+│   │   │                           #   计窗、中位数、基准）/ useAudition（试听 run 的生死与实时改值）/ useDialogKeys /
+│   │   │                           #   SelectDevices / MeasureScreen / PlanScreen / ListenScreen / PickRow /
+│   │   │                           #   constants / types / measure / runToken
 │   │   ├── Toast.tsx               # 瞬态提示：路由与送入的撤销入口，加上「你刚要做的事没做成」（全项目唯一）
 │   │   ├── SettingsPage.tsx        # 设置独立页面（标题栏里的一个位置，无返回按钮；左分区导航 + 右内容）+
 │   │   │                           #   settings/：Rail / 五个分区 / Row / Block / DelayRow / RememberedChip /
@@ -112,7 +118,7 @@ AppAudioRouter/
 │   │                               #   SegmentedControl / Select（自研下拉，带 data-owns-escape）/ ScrubReadout /
 │   │                               #   StepButton / Tooltip / ConfirmButton / DelayStepper / Spinner
 │   │   ├── settings/               # 设置页的五个分区、Rail、Row/Block/DelayRow/RememberedChip 与 hooks/
-│   │   ├── calibration/            # 校准向导的两屏、useCalibrationRun、useDialogKeys 与常量
+│   │   ├── calibration/            # 同步校准的四屏、两条 hook、useDialogKeys 与常量
 │   ├── hooks/                # useTheme / useLanguage / useDelayValue / useLiveness（声流闸门）/ useBackendEvent /
 │   │                         #   useProgramRoutes（把程序的账摊到它名下所有进程）
 │   ├── stores/               # Zustand store：routerStore.ts 只剩 create 与两个订阅 + router/：
@@ -204,7 +210,7 @@ AppAudioRouter/
 **音量与延迟**（[state.md](docs/agents/state.md)）
 
 - 两个音量轴不许混：**设备份额**（副本响度，只能衰减）≠ **主输出音量**（会话音量 5–100，停止/退出时归还原值）。禁止绕过 `update_primary_volume` 写会话音量、给未路由的程序调会话音量、拿会话音量做设备间平衡。
-- **延迟与份额都是两层（2.4.0 的作用域决定）**：设备层是这台设备自己的值（设置页与校准向导写它），路由层是"这条路由的这份副本"的覆盖（舞台行写它）；生效值 = 覆盖 ?? 设备值，**UI 永远显示当前值来自哪一层**（舞台行的层词、设置页的覆盖计数）。写回设备值时覆盖必须**消失**而不是存成第二份——两份同一个数字迟早各漂各的。引擎读生效值；设备层改动按每条路由的生效值推送，不许把覆盖踩掉。
+- **份额是两层，延迟只有一层**：份额的设备层是这台设备自己的值，路由层是"这条路由的这份副本"的覆盖（舞台行写它）；生效值 = 覆盖 ?? 设备值，**UI 永远显示当前值来自哪一层**（舞台行的层词、设置页的覆盖计数）。写回设备值时覆盖必须**消失**而不是存成第二份——两份同一个数字迟早各漂各的。延迟一台设备一个数（设置页、同步校准与舞台行写的是同一个值，2026-11-21 起无路由覆盖层）。引擎读生效值；设备层改动按每条路由的生效值推送，不许把覆盖踩掉。
 - 控件按角色出现，结构说了算：主输出没有延迟行、单设备路由没有任何控件，「变淡地画」也算违规；`lib/engineRole.ts` 已删，别搬回来。
 - 成对字面量**只有 `src/lib/types.ts` 一个家**，别再"记住两个文件"：`src/lib/types.test.ts` 直接读 Rust 源码逐条比对
   （TS ↔ Rust：`SOURCE_LEVEL_MAX` 400 ↔ `config::SOURCE_VOLUME_MAX`、`PRIMARY_VOLUME_MIN` 5 ↔ `config::PRIMARY_VOLUME_MIN_PERCENT`、

@@ -271,7 +271,7 @@
   （右缘 `pr-1` 对齐，别让主输出行的 `col-span-2` 单独走 pr-3）。
 - **SegmentedControl 换语言**：设置页的段落选择从「下划线 tab」改为**凹槽轨道 + 滑动键帽**（`.well` 轨 +
   `layoutId` 滑 `.plate` 键），与标题栏三枚视图键同一句话；radiogroup/`data-segment`/roving tabindex 原样。
-- **浮层才有影子**：Toast 两张卡、Select 菜单、Tooltip、DiagnosticsSheet、DelayCalibration 叠 `.float`
+- **浮层才有影子**：Toast 两张卡、Select 菜单、Tooltip、DiagnosticsSheet、SyncAssistant 叠 `.float`
   （`--shadow-pop`）；版面内仍然无影。标题栏导航键帽与左栏选中 pane 叠 `shadow-card`。
 - **选中条三态不变**（`data-selection-strip` 三分支都在），只是空/多选两句从 engrave 换成普通
   `text-xs`——句子不该用机器印刷体喊。
@@ -539,7 +539,7 @@
 - **查不到设备名就说"一台已经离开的设备"**，不写 GUID：那串没人读得懂，而这是两次刷新之间的瞬时不一致。
   每处按自己那枚 `deviceGone` 说：看板与调音条 `stage.deviceGone`（`NodeStage.tsx` 的 `deviceNameOf` 与 `nodeStage/Inspector.tsx`，撤销卡上的设备名同一条，`src/stores/router/pure/targets.ts` 的 `deviceName`）、
   现状页 `briefingPage.deviceGone`（`BriefingPage.tsx:137`、`159`）、胶囊 `routed.deviceGone`（`RoutedCapsule.tsx:113`）、
-  设置页 `settings.deviceGone`（记忆 chip 与载体下拉，`settings/RememberedChip.tsx`、`settings/RoutingSection.tsx`）、校准向导 `calibration.deviceGone`（`DelayCalibration.tsx` 的 `deviceName`）；
+  设置页 `settings.deviceGone`（记忆 chip 与载体下拉，`settings/RememberedChip.tsx`、`settings/RoutingSection.tsx`）、同步校准 `calibration.deviceGone`（`SyncAssistant.tsx` 的 `deviceName`）；
   左栏的做法是不说（`playsThrough` 返回 null，`ProgramRail.tsx:102-106`）。
 - **i18n**：文案分组（`briefingPage` 已随现状页删除）覆盖 `rail` / `stage` / `settings` / `toast` / `logPanel` / `log` / `diag` / `table` 等，
   两组 locale 的键集合、占位符与非空由 `src/i18n/locales.test.ts` 的对称测试保护。
@@ -613,7 +613,7 @@
   窗口里没有第二份说明，导览又只答一次，这两条是唯一能找到解释的地方——别把它们挪进别的分区，也别删。
 - **不可逆的动作要把结果说在按钮下面**：`重置每应用音频输出` 在设置页留下"清了几台 / 哪几台还钉着"一行（`startup.resetDone` /
   `startup.resetRemaining`，与向导同一套话，不写第二份文案），后端根本没答应时由错误卡报告（`resetPinnedEndpoints` 返回 `null`）。
-- **禁用的控件要就地说明原因**：设备不足两台时「辅助校准…」旁边写 `settings.delayCalibrateNeedsTwo`——一个黑掉的按钮是死胡同，
+- **禁用的控件要就地说明原因**：设备不足两台时「打开助手」旁边写 `settings.delayCalibrateNeedsTwo`——一个黑掉的按钮是死胡同，
   而这里缺的是设备，不是用户的操作。
 - ⚠️ 离开设置页（去看板、或全屏导览盖上来）会**卸载整个页面**，分区因此回到「外观」；这是既有行为，不要为此把 `section`
   搬进 store 或 localStorage——它记的不是用户的位置，是一次访问的起点。

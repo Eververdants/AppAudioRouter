@@ -45,7 +45,7 @@
   error = 错误。没有第三种信号色：**角色不再有色相**——行首的角色词（Main / Copy / System）是 muted 的文字，
   不是彩色徽章。
 - **版面无影，浮层有影**：`.well` / `.plate` / 卡、行、栏一律无投影；影子是浮层的特权——
-  **`.float`**（`--shadow-pop`）只给 Toast、Select 菜单、Tooltip、DiagnosticsSheet、DelayCalibration 这类
+  **`.float`**（`--shadow-pop`）只给 Toast、Select 菜单、Tooltip、DiagnosticsSheet、SyncAssistant 这类
   真正浮在整个版面之上的表面。`--shadow-card` 已删，Tailwind 侧也没有 `shadow-card`；不要发明第二个影子令牌。
   ⚠️ `backdrop-filter` 照旧禁用（WebView2 GPU 重采样成本）；液态玻璃、`.aar-sky`、`.aurora`、
   didone 衬线标题全部已删，不要复活。

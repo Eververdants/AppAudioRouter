@@ -35,7 +35,7 @@
 | 主输出音量         | 程序的会话音量 5–100%，引擎给副本做等量补偿                       | `duplication/primary_volume.rs`                  | 唯一能碰主输出的杠杆；5% 下限是因为 0 会让捕获变真静音                          |
 | 源电平           | 每程序 0–400%，施加在捕获字节上                             | `duplication/pump.rs`、`config/source_volumes.rs` | 只作用于副本与送入；不是程序自己的音量                                     |
 | 记忆            | 路由、送入各一份；延迟/份额/源电平/主音量各一份                       | `config/*`                                       | 六份按 exe 或 device 键的全局文件；没有"一套配置"的对象                     |
-| 校准            | 延迟校准向导（轮流出声、单击计时、中位数）                           | `audio/calibration/`                             | 只有延迟；没有电平、极性、声道检查                                       |
+| 校准            | 同步校准助手：节拍测量 → 补偿方案 → 全设备脉冲试听微调              | `audio/calibration/`、`components/SyncAssistant.tsx` | 只有延迟；没有电平、极性、声道检查；没有麦克风自动测量                            |
 | 诊断            | 错误卡 + 活动记录 + 空态三态                               | `Toast.tsx`、`LogPanel.tsx`                       | 没有"这条链路卡在哪"的结构化结论                                       |
 | 设备信息          | 只有 `{ id, name }`                               | `audio/devices.rs`、`lib/types.ts`                | 没有采样率、声道数、声道掩码、可用格式、独占能力                                |
 | 处理            | 无                                               | —                                                | 无 EQ、无分频、无动态、无声道矩阵                                      |
@@ -603,5 +603,5 @@ README、发布说明、设置页说明、错误卡文案，四处一起改；�
 | 六份全局配置              | `src-tauri/src/config/` 下的 `route_memory` / `feed_memory` / `delays` / `device_volumes` / `source_volumes` / `primary_volumes` |
 | 窗口尺寸的唯一来源      | `src-tauri/tauri.conf.json`（1120×720 默认 / 880×600 最小）；`e2e/layout.spec.ts` 直接读它，不写第二份数字                                                        |
 | 自由画布已删除             | `docs/agents/board-ui.md` 的版本表（①–⑨）                                                                                            |
-| 校准只有延迟              | `audio/calibration/`；`components/DelayCalibration.tsx`                                                                         |
+| 校准只有延迟              | `audio/calibration/`；`components/SyncAssistant.tsx`                                                                            |
 | 无 DSP 依赖            | `src-tauri/Cargo.toml`（无 DSP crate）；全仓无 biquad/FFT/LUFS                                                                        |
