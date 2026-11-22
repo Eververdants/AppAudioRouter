@@ -1,4 +1,4 @@
-import type { ToneMarker } from '@/components/calibration/types';
+import type { ComputedDelays, ToneMarker } from '@/components/calibration/types';
 
 /** Median of a non-empty list — the tap the others agree with. */
 export function median(values: number[]): number {
@@ -8,49 +8,77 @@ export function median(values: number[]): number {
 }
 
 /**
+ * What the real route adds to one output before any delay value.
+ *
+ * This is the only engine term the compensation arithmetic needs, and it is a
+ * property of the *role*, not of the device: a copy carries the engine's base
+ * pipeline between the tap and the endpoint; the output Windows plays natively
+ * has no branch of ours at all. The calibration player's own write-ahead is
+ * common to every device it measures, so it cancels in every difference and is
+ * deliberately not part of this shape.
+ */
+export interface DeviceRole {
+  /** Milliseconds the route adds before the device's own delay value. */
+  baseMs: number;
+  /** True when Windows plays this output directly and no software delay can be
+   *  applied to it — the native head of a route. */
+  native: boolean;
+}
+
+/**
  * The result screen's numbers, from the measured per-device medians.
  *
- * The baseline starts as the slowest measured device — software delay can only
- * hold a copy back, never advance it, so the latest one is the seat everyone
- * else can reach — but a tapped row re-picks it. The baseline writes 0, and
- * every other device writes the measured gap plus the one engine-side
- * difference the gap does not contain:
+ * Every device's real arrival is the same measurement plus the route's own
+ * depth for that output: `L = measured + base(role)`. The baseline starts as
+ * the slowest measured output — software delay can only hold a copy back, never
+ * advance it, so the latest one is the seat everyone else can reach — but a
+ * tapped row re-picks it. The reference is that baseline's `L`, and every
+ * device writes the difference:
  *
- *   `hold = (base − own) − (pipeline(own) − pipeline(base))`
+ *   `required = L(baseline) − L(own)`
  *
- * Both copies carry the engine's pipeline (`pipelineMsFor`: the depth before a
- * delay value — base, source chain, branch alignment, the endpoint's own
- * stream), and deducting only the device's own charges it for the baseline's as
- * well. That is a whole pipeline too much — a hundred milliseconds and more
- * once a source chain lands — and it is the difference between "measured 296,
- * wrote 269" and the 400 the machine actually needs.
+ * A copy writes it as-is. The native head of the route cannot: when the
+ * baseline is a copy, the native output is earlier by the base pipeline and no
+ * branch of ours can hold it back. Its row writes 0 and reports the residual —
+ * which is not a measurement failure but a structural one, and the only cure is
+ * to make the slowest output the route's main output.
  *
- * A device the pipeline outruns — its own depth is deeper than the gap, so even
- * 0 leaves it late — cannot be caught up: it writes 0 and the result says how
- * late it will stay.
+ * A copy whose own base outruns the gap (two identical outputs, where the copy
+ * is one pipeline behind by construction) writes 0 and reports the residual the
+ * same way. The native flag tells the surfaces which of the two residuals it is.
  */
 export function computeHolds(
   offsets: Record<string, number>,
   baselineId: string,
-  pipelineMsFor: (deviceId: string) => number,
-): { values: Record<string, number>; lagging: { id: string; diff: number; late: number }[] } {
+  roleFor: (deviceId: string) => DeviceRole,
+): ComputedDelays {
   const baseOffset = offsets[baselineId];
-  if (baseOffset === undefined) return { values: {}, lagging: [] };
-  const basePipeline = pipelineMsFor(baselineId);
+  if (baseOffset === undefined) return { values: {}, lagging: [], native: [] };
+  const reference = baseOffset + roleFor(baselineId).baseMs;
   const values: Record<string, number> = { [baselineId]: 0 };
-  const lagging: { id: string; diff: number; late: number }[] = [];
+  const lagging: ComputedDelays['lagging'] = [];
+  const native: string[] = [];
   for (const [id, offset] of Object.entries(offsets)) {
+    const role = roleFor(id);
+    if (role.native) native.push(id);
     if (id === baselineId) continue;
     const diff = Math.round(baseOffset - offset);
-    const hold = diff - (pipelineMsFor(id) - basePipeline);
-    if (hold < 0) {
-      lagging.push({ id, diff, late: -hold });
+    const required = Math.round(reference - (offset + role.baseMs));
+    if (required < 0) {
+      // A later output cannot be advanced — whether it is a copy the reference
+      // undercuts or the native head of a route the baseline outruns.
+      lagging.push({ id, diff, late: -required });
+      values[id] = 0;
+    } else if (role.native && required > 0) {
+      // A positive compensation exists, but the native path has no branch of
+      // ours to carry it: report it rather than write a number nothing applies.
+      lagging.push({ id, diff, late: required, native: true });
       values[id] = 0;
     } else {
-      values[id] = hold;
+      values[id] = required;
     }
   }
-  return { values, lagging };
+  return { values, lagging, native };
 }
 
 /**

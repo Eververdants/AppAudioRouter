@@ -10,56 +10,89 @@ describe('median', () => {
 });
 
 describe('computeHolds', () => {
-  // Three devices measured against a slowest one. The engine mirrors the first
-  // copy right now and reports a 100 ms pipeline for it; the second copy is
-  // unrouted, and the hook answers with the base target a future engine aims at;
-  // the baseline is unrouted too, so its 60 is the same base it would carry.
-  const offsets = { routed: 340, unrouted: 410, baseline: 500 };
+  // The two roles a route gives an output: a copy carries the engine's base
+  // pipeline, the output Windows plays natively carries none of it.
+  const copy = { baseMs: 60, native: false };
+  const native = { baseMs: 0, native: true };
+  const roles = (nativeIds: string[]) => (id: string) => (nativeIds.includes(id) ? native : copy);
 
-  it('writes the baseline 0 and every other device its measured gap minus the pipeline difference', () => {
-    const { values, lagging } = computeHolds(offsets, 'baseline', (id) =>
-      id === 'routed' ? 100 : 60,
+  it('writes the baseline 0 and every copy its measured gap', () => {
+    // Both endpoints are copies: the engine's base is on both sides, so the
+    // measured difference *is* the compensation. No pipeline term belongs
+    // here — the calibration player's write-ahead is common to both readings.
+    const { values, lagging, native } = computeHolds(
+      { routed: 340, unrouted: 410, baseline: 500 },
+      'baseline',
+      roles([]),
     );
 
-    expect(values.baseline).toBe(0);
-    // 160 ms measured gap. The routed copy carries 100 ms of engine depth and
-    // the baseline 60, so 40 ms of the gap is the engine's doing and only the
-    // other 120 is this device's own compensation to hold.
-    expect(values.routed).toBe(120);
-    // Same engine depth on both sides: nothing to deduct, the gap is the value.
-    expect(values.unrouted).toBe(90);
+    expect(values).toEqual({ baseline: 0, unrouted: 90, routed: 160 });
+    expect(lagging).toEqual([]);
+    expect(native).toEqual([]);
+  });
+
+  it('deducts the copy base when the baseline is the native output', () => {
+    // The native output is the reference at 0; the copy already carries 60 ms
+    // of engine pipeline, so 60 ms of the measured gap is the route's doing
+    // and only the remainder is the copy's own compensation to hold.
+    const { values, lagging } = computeHolds(
+      { speakers: 500, tv: 340 },
+      'speakers',
+      roles(['speakers']),
+    );
+
+    expect(values.speakers).toBe(0);
+    expect(values.tv).toBe(100);
     expect(lagging).toEqual([]);
   });
 
-  it('never deducts one side alone', () => {
-    // The bug this replaces: subtracting the device's pipeline and not the
-    // baseline's charges the copy for a depth the baseline carries too. With
-    // the same 100 ms on both sides the hold must stay the measured gap — the
-    // wizard wrote 100 ms less than the machine needed, every time.
-    const { values } = computeHolds({ copy: 300, baseline: 700 }, 'baseline', () => 100);
-    expect(values.copy).toBe(400);
-  });
-
-  it('says how late a device the pipeline outruns will stay', () => {
-    // The copy's engine depth is 110 ms deeper than the baseline's, and the
-    // measurement only found 50 ms between them: even at 0 it plays 60 ms late.
-    const { values, lagging } = computeHolds({ fast: 450, baseline: 500 }, 'baseline', (id) =>
-      id === 'fast' ? 130 : 20,
+  it('reports the native output an earlier baseline cannot hold back', () => {
+    // The baseline copy is later than the native output, but Windows plays the
+    // native one itself: there is no branch to delay, so the assistant must
+    // say the group cannot be brought into line rather than write a number the
+    // route will never apply.
+    const { values, lagging, native } = computeHolds(
+      { speakers: 60, tv: 500 },
+      'tv',
+      roles(['speakers']),
     );
 
-    expect(values.fast).toBe(0);
-    expect(lagging).toEqual([{ id: 'fast', diff: 50, late: 60 }]);
+    expect(values.speakers).toBe(0);
+    expect(values.tv).toBe(0);
+    expect(native).toEqual(['speakers']);
+    expect(lagging).toEqual([{ id: 'speakers', diff: 440, late: 500, native: true }]);
+  });
+
+  it('reports the one pipeline two identical outputs still differ by', () => {
+    // Two identical endpoints: the copy is one base pipeline behind no matter
+    // what the measurement says, because the native path has no software
+    // buffer. The residual is the honest answer; 0 with a "8 ms late" would
+    // understate it by the whole base.
+    const { values, lagging } = computeHolds({ twinA: 66, twinB: 66 }, 'twinA', roles(['twinA']));
+
+    expect(values).toEqual({ twinA: 0, twinB: 0 });
+    expect(lagging).toEqual([{ id: 'twinB', diff: 0, late: 60 }]);
+  });
+
+  it('reports an output later than the baseline as a residual, never a negative write', () => {
+    const { values, lagging } = computeHolds({ later: 700, earlier: 500 }, 'earlier', roles([]));
+
+    expect(values.earlier).toBe(0);
+    expect(values.later).toBe(0);
+    expect(lagging).toEqual([{ id: 'later', diff: -200, late: 200 }]);
   });
 
   it('re-picking the baseline is pairwise arithmetic, not a re-measure', () => {
-    // The user tapped a row and made a faster device the baseline: a device
-    // slower than the new baseline cannot be caught up by holding, so it
-    // writes 0 and the result reports how late it will stay.
-    const { values, lagging } = computeHolds({ slower: 500, faster: 340 }, 'faster', () => 60);
+    // Same readings, a different seat: the reference moves to the copy and the
+    // native output turns into the one that cannot be held.
+    const offsets = { speakers: 60, tv: 300 };
+    const first = computeHolds(offsets, 'tv', roles(['speakers']));
+    const second = computeHolds(offsets, 'speakers', roles(['speakers']));
 
-    expect(values.faster).toBe(0);
-    expect(values.slower).toBe(0);
-    expect(lagging).toEqual([{ id: 'slower', diff: -160, late: 160 }]);
+    expect(first.values).toEqual({ speakers: 0, tv: 0 });
+    expect(first.lagging).toEqual([{ id: 'speakers', diff: 240, late: 300, native: true }]);
+    expect(second.values).toEqual({ speakers: 0, tv: 0 });
+    expect(second.lagging).toEqual([{ id: 'tv', diff: -240, late: 300 }]);
   });
 });
 

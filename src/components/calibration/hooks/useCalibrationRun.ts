@@ -18,6 +18,7 @@ import {
   isStaleRunMessage,
   markerDevice,
   median,
+  type DeviceRole,
   type ScoredTap,
 } from '@/components/calibration/measure';
 import { mintRunToken } from '@/components/calibration/runToken';
@@ -52,8 +53,25 @@ export function useCalibrationRun({
   selectedIds: string[];
 }) {
   const { t } = useTranslation();
-  const devicePipelineMs = useRouterStore((s) => s.devicePipelineMs);
+  const routedPids = useRouterStore((s) => s.routedPids);
   const addLog = useRouterStore((s) => s.addLog);
+
+  /**
+   * The role each output plays in the route right now. A device Windows plays
+   * natively has no branch of ours to delay, and that — not its model or its
+   * port — is what the compensation arithmetic has to know. A device that is
+   * the head of any live route counts as native: a value written for it cannot
+   * be applied there, which is the group this assistant is usually opened for.
+   * A device in no route is treated as a future copy, the seat every appliance
+   * takes when it is added to a route.
+   */
+  const roleFor = useCallback(
+    (deviceId: string): DeviceRole => {
+      const native = Object.values(routedPids).some((ids) => ids[0] === deviceId);
+      return native ? { baseMs: 0, native: true } : { baseMs: LATENCY_TARGET_MS, native: false };
+    },
+    [routedPids],
+  );
 
   const [step, setStep] = useState<Step>('select');
   const [phaseIndex, setPhaseIndex] = useState(0);
@@ -222,7 +240,7 @@ export function useCalibrationRun({
                 t('log.calibrationMeasuredItem', {
                   device: deviceName(id, devices),
                   ms: formatDelaySigned(ms),
-                  pipeline: devicePipelineMs[id] ?? LATENCY_TARGET_MS,
+                  pipeline: roleFor(id).baseMs,
                 }),
               )
               .join(' · '),
@@ -249,7 +267,7 @@ export function useCalibrationRun({
         if (alive()) measuring.current = false;
       }
     },
-    [addLog, syncClock, t],
+    [addLog, roleFor, syncClock, t],
   );
 
   const beginMeasure = useCallback(() => {
@@ -375,15 +393,16 @@ export function useCalibrationRun({
 
   /**
    * The values the results screen shows, from the measured per-device
-   * medians — see `computeHolds` for the arithmetic. The engine depth comes
-   * from the live route where an engine is mirroring the device right now, and
-   * from the base target where it is not: an unrouted device has no stream to
-   * read, and what a future engine will target is exactly that base — the same
-   * on both sides, so it cancels instead of skewing the number.
+   * medians — see `computeHolds` for the arithmetic. The only engine term is
+   * each output's *role*: a copy carries the base pipeline, the head of the
+   * route carries none of it. The calibration player's own write-ahead is
+   * common to every reading and cancels; the live engine's reported depth is
+   * not used here because it describes the branch a device sits on right now,
+   * not the role the compensation is being computed for.
    */
   const computed = (() => {
     if (baselineId === null || !(baselineId in medians)) return null;
-    return computeHolds(medians, baselineId, (id) => devicePipelineMs[id] ?? LATENCY_TARGET_MS);
+    return computeHolds(medians, baselineId, roleFor);
   })();
 
   /** Devices whose median reads as a wrong-beat lock — reported, not written. */

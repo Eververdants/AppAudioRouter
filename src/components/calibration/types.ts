@@ -35,11 +35,27 @@ export interface AuditionEnded {
 
 /**
  * The proposal the plan screen shows, and the starting point of the trim: what
- * each device is told to hold itself back by, and which devices will still be
- * late because the engine's pipeline already outruns the difference measured
- * against the baseline.
+ * each device is told to hold itself back by, the outputs the route cannot bring
+ * into line, and which of them Windows plays natively.
+ *
+ * A `lagging` row is not a value to write: it is the residual skew the assistant
+ * cannot remove. Its `late` is always in milliseconds and always the size of
+ * that residual — for an output later than the baseline, how much later it will
+ * stay; for the native output earlier than the baseline, how much earlier it
+ * will stay (the route has no branch of ours to delay there).
  */
 export interface ComputedDelays {
   values: Record<string, number>;
-  lagging: { id: string; diff: number; late: number }[];
+  lagging: {
+    id: string;
+    /** Measured gap to the baseline, raw (before the route's base depths). */
+    diff: number;
+    /** Size of the residual skew the write cannot remove. */
+    late: number;
+    /** True when the row is the device Windows plays natively: a positive
+     *  compensation exists but no branch of ours can carry it. */
+    native?: boolean;
+  }[];
+  /** Outputs the route plays natively — no positive delay is appliable there. */
+  native: string[];
 }
