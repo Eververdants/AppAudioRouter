@@ -1,4 +1,4 @@
-import type { AudioDevice, AudioSession, RememberedRouteEntry } from '@/lib/types';
+import type { AudioDevice, AudioSession, RememberedRouteEntry, RouteRule } from '@/lib/types';
 import { programEntryOf } from '@/lib/routes';
 import type { RememberedFeedEntry } from '../liveness';
 import { autoRestoreDecided } from '../gates';
@@ -145,6 +145,67 @@ export function pickRestorable(
     );
     if (deviceIds === undefined || deviceIds.length === 0) continue;
     targets.push({ pid: session.pid, exeName: session.exe_name, deviceIds });
+  }
+  return targets;
+}
+
+/** One process whose matched rule is due to be applied. */
+export interface RuleTarget {
+  pid: number;
+  exeName: string;
+  /** The rule that matched, for the stage's layer word. */
+  ruleId: string;
+  deviceIds: string[];
+}
+
+/**
+ * The processes a routing rule should be applied on — the gap the route memory
+ * leaves.
+ *
+ * Same shape as [`pickRestorable`], with one more gate on top: a rule never
+ * touches an executable that carries a memory entry, whether or not that
+ * memory's devices are still plugged. The memory is the more specific answer
+ * (one exe, chosen for that exe); a rule is the family-wide default, and it
+ * only fills the space nothing more specific claims. Matching itself happened
+ * in the backend during enumeration — `matched_rule` rides the session — so
+ * all the frontend resolves here is id -> rule and rule -> devices that exist.
+ */
+export function pickRuleTargets(
+  sessions: AudioSession[],
+  rules: RouteRule[],
+  remembered: RememberedRouteEntry[],
+  routedPids: Record<number, string[]>,
+  devices: AudioDevice[],
+): RuleTarget[] {
+  if (devices.length === 0 || rules.length === 0) return [];
+  const liveDeviceIds = new Set(devices.map((device) => device.id));
+  const ruleById = new Map(rules.map((rule) => [rule.id, rule]));
+  const rememberedExes = new Set(remembered.map((entry) => entry.exeName.toLowerCase()));
+  const firstPidByExe = new Map<string, number>();
+  for (const session of sessions) {
+    const key = session.exe_name.toLowerCase();
+    const known = firstPidByExe.get(key);
+    if (known === undefined || session.pid < known) firstPidByExe.set(key, session.pid);
+  }
+
+  const targets: RuleTarget[] = [];
+  for (const session of sessions) {
+    if (firstPidByExe.get(session.exe_name.toLowerCase()) !== session.pid) continue;
+    if (autoRestoreDecided.has(session.pid)) continue;
+    if (programEntryOf(sessions, routedPids, session.pid) !== undefined) continue;
+    // The memory outranks the family-wide rule, whatever shape the memory is
+    // in: an exe the user has a remembered route for is theirs, not the rule's.
+    if (rememberedExes.has(session.exe_name.toLowerCase())) continue;
+    const rule = ruleById.get(session.matched_rule ?? '');
+    if (rule === undefined || !rule.enabled) continue;
+    const deviceIds = rule.device_ids.filter((id) => liveDeviceIds.has(id));
+    if (deviceIds.length === 0) continue;
+    targets.push({
+      pid: session.pid,
+      exeName: session.exe_name,
+      ruleId: rule.id,
+      deviceIds,
+    });
   }
   return targets;
 }

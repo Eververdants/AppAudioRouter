@@ -272,6 +272,14 @@ pub struct AudioSession {
     /// default — a wrong device here becomes a wrong delay and a wrong volume
     /// downstream.
     pub device_ids: Vec<String>,
+    /// The routing rule whose path pattern matched this process's image path,
+    /// matched during enumeration while the path is in hand (the path itself
+    /// never leaves Rust). The frontend resolves the id against its own rule
+    /// list and applies it to programs the memory does not already cover.
+    /// Absent on unmatched processes and on window-app entries (they are feed
+    /// destinations, not routing candidates).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub matched_rule: Option<String>,
 }
 
 /// Which ERole values a per-app assignment is written under.

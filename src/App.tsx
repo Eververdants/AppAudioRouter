@@ -55,6 +55,7 @@ export default function App() {
   const loadShellSettings = useRouterStore((s) => s.loadShellSettings);
   const autostart = useRouterStore((s) => s.autostart);
   const loadRememberedRoutes = useRouterStore((s) => s.loadRememberedRoutes);
+  const loadRouteRules = useRouterStore((s) => s.loadRouteRules);
   const loadFeeds = useRouterStore((s) => s.loadFeeds);
   const loadFeedCarrier = useRouterStore((s) => s.loadFeedCarrier);
   const loadCaptureDevices = useRouterStore((s) => s.loadCaptureDevices);
@@ -176,6 +177,11 @@ export default function App() {
       // the app starts is on its remembered device without the user doing
       // anything — which is the whole point of launching into the tray.
       void loadRememberedRoutes();
+      // The routing rules are the third remembered layer: matched in the
+      // backend during enumeration, applied here only where the memory has
+      // nothing to say. Loading them queues their pass like every other input
+      // a rule application needs.
+      void loadRouteRules();
       // Feed rules and the carrier pair are the other remembered half of the
       // graph; the restore waits for the lists the same way routes do, and
       // whichever of the three inputs lands last calls it.
@@ -205,6 +211,7 @@ export default function App() {
     refreshSessions,
     reconcileActiveDuplications,
     loadRememberedRoutes,
+    loadRouteRules,
     loadFeeds,
     loadFeedCarrier,
     loadCaptureDevices,

@@ -59,6 +59,7 @@ const STATE: BridgeState = {
   ],
   defaultDeviceId: 'bt',
   remembered: [],
+  rules: [],
   delays: [
     ['hdmi', 180],
     ['usb', 140],

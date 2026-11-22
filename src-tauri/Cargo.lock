@@ -52,6 +52,7 @@ name = "app-audio-router"
 version = "2.4.0"
 dependencies = [
  "log",
+ "regex",
  "serde",
  "serde_json",
  "tauri",

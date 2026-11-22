@@ -28,7 +28,7 @@ use tauri::{AppHandle, State};
 use crate::audio;
 use crate::audio::duplication::DuplicationManager;
 use crate::audio::routing::{PinnedRoutes, ReleaseOutcome};
-use crate::config::{FeedCarrierConfig, FeedConfig};
+use crate::config::{FeedCarrierConfig, FeedConfig, RouteRulesConfig};
 
 use super::taps::resume_feed_taps;
 use super::ResetOutcome;
@@ -44,12 +44,15 @@ use super::ResetOutcome;
 pub async fn reset_pinned_endpoints(
     duplications: State<'_, DuplicationManager>,
     pins: State<'_, PinnedRoutes>,
+    rules: State<'_, RouteRulesConfig>,
 ) -> Result<ResetOutcome, String> {
     info!("cmd: reset_pinned_endpoints");
-    let sessions = tokio::task::spawn_blocking(audio::sessions::enumerate_sessions)
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())?;
+    let matcher = rules.matcher();
+    let sessions =
+        tokio::task::spawn_blocking(move || audio::sessions::enumerate_sessions(&matcher))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
 
     let routed: HashSet<u32> = duplications
         .active_routes()
@@ -175,16 +178,19 @@ pub async fn release_stale_routes(
     pins: State<'_, PinnedRoutes>,
     feeds: State<'_, FeedConfig>,
     carrier: State<'_, FeedCarrierConfig>,
+    rules: State<'_, RouteRulesConfig>,
     app: AppHandle,
 ) -> Result<Vec<String>, String> {
     let pinned = pins.snapshot();
     if pinned.is_empty() {
         return Ok(Vec::new());
     }
-    let sessions = tokio::task::spawn_blocking(audio::sessions::enumerate_sessions)
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())?;
+    let matcher = rules.matcher();
+    let sessions =
+        tokio::task::spawn_blocking(move || audio::sessions::enumerate_sessions(&matcher))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
 
     let live_pids: HashSet<u32> = sessions.iter().map(|session| session.pid).collect();
     // The system-sounds session (PID 0) is not a process the service will answer

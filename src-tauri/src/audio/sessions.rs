@@ -31,10 +31,16 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
 use crate::audio::process_meta;
 use crate::audio::AudioError;
 use crate::audio::AudioSession;
+use crate::config::RuleMatcher;
 
 /// Enumerate all active audio sessions (processes with audio), across all
 /// active render devices.
-pub fn enumerate_sessions() -> Result<Vec<AudioSession>, AudioError> {
+///
+/// `rules` is the compiled routing-rule snapshot: each session's image path is
+/// matched against it while the path is in hand, and the winning rule's id
+/// rides the session to the frontend (which resolves it against its own copy
+/// of the rule list). The path itself never leaves this function.
+pub fn enumerate_sessions(rules: &RuleMatcher) -> Result<Vec<AudioSession>, AudioError> {
     let com_owned = crate::audio::init_com()?;
 
     let result = (|| -> Result<Vec<AudioSession>, AudioError> {
@@ -92,6 +98,17 @@ pub fn enumerate_sessions() -> Result<Vec<AudioSession>, AudioError> {
         // This app is not a program the user routes: it is the thing doing the
         // routing. Leave it out of its own list — see `exclude_own_processes`.
         exclude_own_processes(&mut sessions);
+
+        // The routing-rule matches, decided here where each process's image
+        // path is still on hand. Window-app entries never come through this
+        // path (they are feed destinations, not routing candidates), so the
+        // field stays `None` there.
+        for session in &mut sessions {
+            session.matched_rule = session
+                .exe_path
+                .as_deref()
+                .and_then(|path| rules.matched_rule_for(path));
+        }
 
         Ok(sessions)
     })();
@@ -342,6 +359,7 @@ fn read_session(
             exe_path,
             playing,
             device_ids: Vec::new(),
+            matched_rule: None,
         },
         playing,
     ))
@@ -432,6 +450,9 @@ pub fn enumerate_window_apps() -> Result<Vec<AudioSession>, AudioError> {
                         // list is "not known", which the frontend keeps apart
                         // from "known to be nowhere".
                         device_ids: Vec::new(),
+                        // Feed destinations, not routing candidates: rules
+                        // never match here.
+                        matched_rule: None,
                     },
                 );
             }
@@ -734,6 +755,7 @@ mod tests {
             exe_path: None,
             playing,
             device_ids: device_ids.iter().map(|id| id.to_string()).collect(),
+            matched_rule: None,
         }
     }
 

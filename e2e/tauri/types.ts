@@ -27,6 +27,10 @@ export interface BridgeSession {
    *  answer `list_sessions` gives on a real machine. Absent reads as "not
    *  known", which is what a spec wants unless it is about the actual path. */
   device_ids?: string[];
+  /** The routing rule whose path pattern matched this process's executable
+   *  path, matched by the backend during enumeration. Absent reads as
+   *  "unmatched", and no rule pass touches the session. */
+  matched_rule?: string;
 }
 
 export interface BridgeState {
@@ -34,6 +38,10 @@ export interface BridgeState {
   sessions: BridgeSession[];
   defaultDeviceId: string;
   remembered: [string, string[]][];
+  /** The stored routing rules, in creation order — `route-rules.json` as
+   *  `get_route_rules` answers it and `save_route_rule` / `delete_route_rule`
+   *  rewrite it. */
+  rules: BridgeRouteRule[];
   delays: [string, number][];
   volumes: [string, number][];
   /** `(exe_name, device_id, percent)` — the route share overrides. */
@@ -68,6 +76,16 @@ export interface BridgeOsSupport {
   loopback: boolean;
   routing: boolean;
   webviewVersion: string | null;
+}
+
+/** One routing rule, mirrored from `config/route_rules.rs` — the wire shape
+ *  `get_route_rules` answers and `save_route_rule` upserts by. */
+export interface BridgeRouteRule {
+  id: string;
+  pattern: string;
+  is_regex: boolean;
+  enabled: boolean;
+  device_ids: string[];
 }
 
 /** Commands the fake backend should reject, by name. */

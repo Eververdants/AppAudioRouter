@@ -5,6 +5,7 @@ import type {
   AudioSession,
   FeedOutcome,
   ResetOutcome,
+  RouteRule,
   StopOutcome,
 } from '@/lib/types';
 import { useRouterStore } from '@/stores/routerStore';
@@ -65,6 +66,9 @@ export interface Backend {
   routeVolumes: [string, string, number][];
   /** The remembered feed rules, as `(source_exe, target_exe)` pairs. */
   feeds: [string, string][];
+  /** The stored routing rules, in creation order — the fake backend's copy of
+   *  `route-rules.json`, upserted and deleted through the same commands. */
+  rules: RouteRule[];
   /** Running apps with a visible window but no audio session — the feed
    *  picker's second tier, and the pool a silent feed target resolves through. */
   windowApps: AudioSession[];
@@ -116,6 +120,7 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
     volumes: [],
     routeVolumes: [],
     feeds: [],
+    rules: [],
     windowApps: [],
     carrier: { render: 'speakers', capture: 'cable-out' },
     calls: [],
@@ -244,6 +249,33 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
         return null;
       case 'list_feeds':
         return backend.feeds;
+      case 'get_route_rules':
+        return backend.rules;
+      case 'save_route_rule': {
+        // The real command refuses an id-less rule and a regex that cannot
+        // compile (`config/route_rules.rs`), so the fake refuses the same
+        // shapes — a green test against a fake that accepts anything would not
+        // be testing the contract the settings page lives under.
+        const rule = args.rule as RouteRule;
+        if (rule.id.trim() === '') throw new Error('route rule has no id');
+        if (rule.is_regex && rule.pattern !== '') {
+          try {
+            new RegExp(rule.pattern, 'i');
+          } catch {
+            throw new Error(`route rule pattern does not compile: ${rule.pattern}`);
+          }
+        }
+        const existing = backend.rules.findIndex((candidate) => candidate.id === rule.id);
+        if (existing < 0) backend.rules = [...backend.rules, rule];
+        else
+          backend.rules = backend.rules.map((candidate, index) =>
+            index === existing ? rule : candidate,
+          );
+        return null;
+      }
+      case 'delete_route_rule':
+        backend.rules = backend.rules.filter((rule) => rule.id !== args.id);
+        return null;
       case 'list_window_apps':
         return backend.windowApps;
       case 'set_feed_target': {
@@ -327,6 +359,7 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
       }
       case 'forget_previous_settings':
         backend.remembered = [];
+        backend.rules = [];
         backend.feeds = [];
         backend.delays = [];
         backend.volumes = [];
@@ -409,6 +442,8 @@ export function reset(overrides: Partial<StoreState> = {}): void {
     soundingExes: {},
     rememberedRoutes: [],
     rememberedFeeds: [],
+    routeRules: [],
+    ruleAppliedExes: {},
     feeds: {},
     windowApps: [],
     feedCarrier: { render: null, capture: null },

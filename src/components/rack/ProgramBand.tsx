@@ -25,6 +25,7 @@ export function ProgramBand({
   subject,
   feedCount = 0,
   outputIds,
+  fromRule = false,
 }: {
   /** The executable the gain and the sounding lamp are keyed by. */
   exe: string;
@@ -37,6 +38,9 @@ export function ProgramBand({
   /** This programme's outputs. Two or more is a group that can be aligned; a
    *  preview with no route passes none and carries no entry. */
   outputIds?: string[];
+  /** The route is the one a routing rule applied — the layer word beside the
+   *  name, same register as the share's layer words on the rows. */
+  fromRule?: boolean;
 }) {
   const { t } = useTranslation();
   const sourceVolumes = useRouterStore((s) => s.sourceVolumes);
@@ -58,6 +62,7 @@ export function ProgramBand({
     <div className="mb-2 flex h-10 items-center gap-2 pl-4 pr-2">
       <ProcessIcon exeName={exe} name={name} size={16} />
       <span className="min-w-0 truncate text-sm font-medium text-text-primary">{name}</span>
+      {fromRule && <span className="flex-none text-xs text-text-muted">{t('rack.fromRule')}</span>}
       {subject && (
         <i
           aria-hidden="true"

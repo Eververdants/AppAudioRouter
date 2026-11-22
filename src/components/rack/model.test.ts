@@ -28,6 +28,8 @@ function modelOf(overrides: Partial<Parameters<typeof buildStageModel>[0]>) {
     routedPids: {},
     selectedPids: [],
     defaultDeviceId: 'speakers',
+    ruleAppliedExes: {},
+    routeRules: [],
     ...overrides,
   });
 }
@@ -113,5 +115,45 @@ describe('buildStageModel', () => {
     const model = modelOf({ routedPids: { 1001: ['speakers'] } });
     expect(model.addableDevices).toEqual([]);
     expect(model.subjectKey).toBeUndefined();
+  });
+
+  it('a route a rule applied and still owns wears the layer word', () => {
+    const model = modelOf({
+      routedPids: { 1001: ['tv'] },
+      ruleAppliedExes: { 'music.exe': 'rule-1' },
+      routeRules: [
+        { id: 'rule-1', pattern: 'x', is_regex: false, enabled: true, device_ids: ['tv'] },
+      ],
+    });
+    const group = onlyGroup(model);
+    if (group.kind !== 'route') throw new Error('no route group');
+    expect(group.program.fromRule).toBe(true);
+  });
+
+  it('a manual change to the route takes the layer word away on its own', () => {
+    // The evidence survives (`ruleAppliedExes` is not cleared), but the route
+    // is no longer the one the rule produced — the word would be a lie, and
+    // the model is the place that refuses to say it.
+    const model = modelOf({
+      routedPids: { 1001: ['tv', 'speakers'] },
+      ruleAppliedExes: { 'music.exe': 'rule-1' },
+      routeRules: [
+        { id: 'rule-1', pattern: 'x', is_regex: false, enabled: true, device_ids: ['tv'] },
+      ],
+    });
+    const group = onlyGroup(model);
+    if (group.kind !== 'route') throw new Error('no route group');
+    expect(group.program.fromRule).toBe(false);
+  });
+
+  it('a deleted rule takes the layer word away on its own', () => {
+    const model = modelOf({
+      routedPids: { 1001: ['tv'] },
+      ruleAppliedExes: { 'music.exe': 'rule-1' },
+      routeRules: [],
+    });
+    const group = onlyGroup(model);
+    if (group.kind !== 'route') throw new Error('no route group');
+    expect(group.program.fromRule).toBe(false);
   });
 });

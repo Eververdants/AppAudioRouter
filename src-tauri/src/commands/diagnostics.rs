@@ -17,7 +17,7 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::audio::duplication::DuplicationManager;
 use crate::audio::{self, AudioDevice, AudioSession};
-use crate::config::{FeedCarrier, FeedCarrierConfig, FeedConfig};
+use crate::config::{FeedCarrier, FeedCarrierConfig, FeedConfig, RouteRulesConfig};
 
 /// One stage of the path, as the UI shows it.
 #[derive(Debug, Clone, Serialize)]
@@ -107,6 +107,7 @@ pub async fn diagnose_path(
     duplications: State<'_, DuplicationManager>,
     feeds: State<'_, FeedConfig>,
     carrier: State<'_, FeedCarrierConfig>,
+    route_rules: State<'_, RouteRulesConfig>,
 ) -> Result<Vec<PathStage>, String> {
     log::debug!("cmd: diagnose_path pid={pid:?}");
     // The engine registry is a lock and a copy, not a walk: reading it here
@@ -114,11 +115,24 @@ pub async fn diagnose_path(
     // breath older than the sessions list is still a snapshot.
     let routes = duplications.active_routes();
     let conversions = duplications.conversions_by_pid();
+    let retired_pops = duplications.retired_pop_counts_by_pid();
     let taps = duplications.feed_taps_by_pid();
     let rules = feeds.all();
     let pair = carrier.get();
+    let rule_matcher = route_rules.matcher();
     tokio::task::spawn_blocking(move || {
-        diagnose_path_blocking(pid, routes, conversions, taps, rules, pair)
+        diagnose_path_blocking(
+            pid,
+            EngineSnapshot {
+                routes,
+                conversions,
+                taps,
+                retired_pops,
+            },
+            rules,
+            pair,
+            rule_matcher,
+        )
     })
     .await
     .map_err(|e| e.to_string())
@@ -163,18 +177,35 @@ pub async fn export_diagnosis(app: AppHandle, text: String) -> Result<String, St
     .map_err(|e| e.to_string())?
 }
 
-fn diagnose_path_blocking(
-    pid: Option<u32>,
+/// The duplication registry's snapshots for one diagnosis pass: the routes,
+/// which of every engine's destinations Windows is converting for, the feed
+/// taps, and the retire-vs-render crossing counts. Read once on the command
+/// thread (each is a lock and a copy) so the blocking walk below never touches
+/// a lock — and so the walk takes a handful of arguments, not a bag of them.
+struct EngineSnapshot {
     routes: Vec<crate::audio::duplication::ActiveRoute>,
     conversions: std::collections::HashMap<u32, std::collections::HashMap<String, bool>>,
     taps: std::collections::HashMap<u32, String>,
+    retired_pops: std::collections::HashMap<u32, u64>,
+}
+
+fn diagnose_path_blocking(
+    pid: Option<u32>,
+    engine: EngineSnapshot,
     rules: Vec<(String, String)>,
     carrier: FeedCarrier,
+    rule_matcher: crate::config::RuleMatcher,
 ) -> Vec<PathStage> {
+    let EngineSnapshot {
+        routes,
+        conversions,
+        taps,
+        retired_pops,
+    } = engine;
     // Everything below is a read; each one may refuse, and a refusal is that
     // stage's `unknown`, never a chain aborting.
     let devices = audio::devices::enumerate_render_devices().ok();
-    let sessions = audio::sessions::enumerate_sessions().ok();
+    let sessions = audio::sessions::enumerate_sessions(&rule_matcher).ok();
     let default = audio::devices::get_default_render_device().ok();
 
     // ── pick the program ────────────────────────────────────────────────────
@@ -302,11 +333,25 @@ fn diagnose_path_blocking(
         }
         Some(route) => {
             let n = route.device_ids.len();
+            // The retire-vs-render crossings this engine has served (see
+            // `EngineShared`'s `pops_after_shutdown`): zero is the steady state,
+            // a non-zero count is the figure to quote when a route replacement
+            // came with a click — the pop that crossed the retirement was the
+            // one that could have played torn data.
+            let pops = retired_pops.get(&route.pid).copied().unwrap_or(0);
+            let pops_note = if pops > 0 {
+                format!(" · {pops} pops after retire")
+            } else {
+                String::new()
+            };
             stages.push(stage(
                 "engine",
                 "ok",
                 format!("Engine · duplicating to {n}"),
-                format!("generation {} · pid {}", route.generation, route.pid),
+                format!(
+                    "generation {} · pid {}{}",
+                    route.generation, route.pid, pops_note
+                ),
             ));
             Some(route)
         }
@@ -497,6 +542,7 @@ mod tests {
             exe_path: None,
             playing: true,
             device_ids: Vec::new(),
+            matched_rule: None,
         }
     }
 

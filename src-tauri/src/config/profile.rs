@@ -25,8 +25,9 @@ use crate::config::file_io::persist_json;
 pub const SCHEMA_VERSION: u32 = 1;
 
 /// Every file the app remembers, by the name it uses on disk.
-pub const PROFILE_FILES: [&str; 8] = [
+pub const PROFILE_FILES: [&str; 9] = [
     "route-memory.json",
+    "route-rules.json",
     "device-delays.json",
     "device-volumes.json",
     "source-volumes.json",

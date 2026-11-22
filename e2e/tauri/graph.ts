@@ -18,6 +18,7 @@ export const DEFAULT_STATE: BridgeState = {
   ],
   defaultDeviceId: 'speakers',
   remembered: [],
+  rules: [],
   delays: [],
   volumes: [],
   routeVolumes: [],

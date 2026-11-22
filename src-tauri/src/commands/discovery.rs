@@ -13,6 +13,7 @@ use tauri::State;
 
 use crate::audio;
 use crate::audio::duplication::{ActiveRoute, DuplicationManager};
+use crate::config::RouteRulesConfig;
 
 /// What this Windows can carry: the build number (`winver`'s own number), the
 /// two capability floors read off it — whether process loopback (the thing
@@ -87,9 +88,15 @@ pub async fn list_devices() -> Result<Vec<audio::AudioDevice>, String> {
 
 /// List all active audio sessions (processes with audio).
 #[tauri::command]
-pub async fn list_sessions() -> Result<Vec<audio::AudioSession>, String> {
+pub async fn list_sessions(
+    rules: State<'_, RouteRulesConfig>,
+) -> Result<Vec<audio::AudioSession>, String> {
     info!("cmd: list_sessions");
-    tokio::task::spawn_blocking(audio::sessions::enumerate_sessions)
+    // A compiled snapshot of the routing rules, taken here on the command
+    // thread so the enumeration never touches the config's lock; each session
+    // comes back carrying the id of the rule its image path matched.
+    let rules = rules.matcher();
+    tokio::task::spawn_blocking(move || audio::sessions::enumerate_sessions(&rules))
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())

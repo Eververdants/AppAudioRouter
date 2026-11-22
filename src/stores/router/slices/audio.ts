@@ -101,8 +101,11 @@ export function createAudioSlice(set: SetRouterState, get: GetRouterState): Audi
           });
         }
         // The device list is one of the three inputs a restore needs, and at boot
-        // it is just as likely to be the last of them to arrive.
+        // it is just as likely to be the last of them to arrive. The rules ride
+        // behind the memory restore on the same queue: the more specific layer
+        // always has its chance first.
         queueAssignmentWork(() => get().restoreRememberedRoutes());
+        queueAssignmentWork(() => get().restoreRuleRoutes());
         // Nothing on screen moved, so a notification gets no line at all.
         if (viaNotification && unchanged) return;
         get().addLog(
@@ -217,6 +220,11 @@ export function createAudioSlice(set: SetRouterState, get: GetRouterState): Audi
         // when the app launched. Feeds ride the same ordering — both passes can
         // pin endpoints around one executable.
         queueAssignmentWork(() => get().restoreRememberedRoutes());
+        // The rules run behind the memory restore, never beside it — both
+        // passes decide about the same executables, and the memory outranks
+        // them. Feeds ride the same ordering — both passes can pin endpoints
+        // around one executable.
+        queueAssignmentWork(() => get().restoreRuleRoutes());
         queueAssignmentWork(() => get().restoreRememberedFeeds());
         // Icons ride behind the list, never in front of it: the rows are already
         // on screen with their letter tiles by the time the shell answers.

@@ -28,6 +28,8 @@ export const initialState: RouterData = {
   soundingExes: {},
   autoRemember: readAutoRemember(),
   rememberedRoutes: [],
+  routeRules: [],
+  ruleAppliedExes: {},
   rememberedFeeds: [],
   feeds: {},
   feedCarrier: { render: null, capture: null },

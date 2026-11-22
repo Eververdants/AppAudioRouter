@@ -8,6 +8,7 @@
 //! share), `source_volumes` (`source-volumes.json`, a program's own level),
 //! `primary_volumes` (`primary-volumes.json`, a program's session volume),
 //! `feed_memory` (`feed-memory.json`), `feed_carrier` (`feed-carrier.json`),
+//! `route_rules` (`route-rules.json`, path patterns -> device lists),
 //! `app_settings` (`app-settings.json`) and `window_state`
 //! (`window-state.json`, the main window's remembered geometry) are the stores.
 //!
@@ -30,6 +31,7 @@ mod file_io;
 mod primary_volumes;
 pub mod profile;
 mod route_memory;
+mod route_rules;
 mod source_volumes;
 mod window_state;
 
@@ -46,6 +48,7 @@ pub use self::feed_memory::FeedConfig;
 pub(crate) use self::file_io::persist_json;
 pub use self::primary_volumes::PrimaryVolumeConfig;
 pub use self::route_memory::{DeviceList, RouteConfig};
+pub use self::route_rules::{RouteRule, RouteRulesConfig, RuleMatcher};
 pub use self::source_volumes::SourceVolumeConfig;
 pub use self::window_state::WindowStateConfig;
 

@@ -116,6 +116,7 @@ describe('ProgramCard', () => {
       gone: false,
       deviceIds: ['speakers'],
       isSubject: false,
+      fromRule: false,
       ...overrides,
     };
   }
@@ -308,6 +309,7 @@ describe('OutputAddRow', () => {
           gone: false,
           deviceIds: overrides.deviceIds ?? ['speakers'],
           isSubject: true,
+          fromRule: false,
         }}
         devices={[SPEAKERS, TV]}
         addableDevices={(overrides.addable ?? ['tv'])

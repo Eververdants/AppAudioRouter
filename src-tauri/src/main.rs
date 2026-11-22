@@ -88,6 +88,12 @@ fn main() {
             let feed_carrier = config::FeedCarrierConfig::load(app.handle())
                 .map_err(|e| setup_failed("the feed carrier", e))?;
             app.manage(feed_carrier);
+            // The path-pattern routing rules: matched against every enumerated
+            // executable's image path (which stays inside Rust), resolved into
+            // routes by the frontend's restore pass.
+            let route_rules = config::RouteRulesConfig::load(app.handle())
+                .map_err(|e| setup_failed("the route rules", e))?;
+            app.manage(route_rules);
             let settings = config::AppSettings::load(app.handle())
                 .map_err(|e| setup_failed("the app settings", e))?;
             app.manage(settings);
@@ -277,6 +283,9 @@ fn main() {
             commands::audition::audition_stop,
             commands::memory::get_remembered_routes,
             commands::memory::clear_route,
+            commands::memory::get_route_rules,
+            commands::memory::save_route_rule,
+            commands::memory::delete_route_rule,
             commands::tuning::set_device_volume,
             commands::tuning::get_device_volumes,
             commands::tuning::set_route_volume,

@@ -34,6 +34,8 @@ export function DeviceRack() {
   const feedCarrier = useRouterStore((s) => s.feedCarrier);
   const osLoopback = useRouterStore((s) => s.osLoopback);
   const osRouting = useRouterStore((s) => s.osRouting);
+  const ruleAppliedExes = useRouterStore((s) => s.ruleAppliedExes);
+  const routeRules = useRouterStore((s) => s.routeRules);
 
   // The carrier's playback half is a pipe, not an output: it is never a plug
   // target. (The store refuses it too — this filter is what keeps it off screen.)
@@ -50,8 +52,19 @@ export function DeviceRack() {
         routedPids,
         selectedPids,
         defaultDeviceId,
+        ruleAppliedExes,
+        routeRules,
       }),
-    [sessions, devices, rackDevices, routedPids, selectedPids, defaultDeviceId],
+    [
+      sessions,
+      devices,
+      rackDevices,
+      routedPids,
+      selectedPids,
+      defaultDeviceId,
+      ruleAppliedExes,
+      routeRules,
+    ],
   );
   const hasRoutes = model.groups.some((g) => g.kind === 'route');
 

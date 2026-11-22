@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Block } from '@/components/settings/Block';
 import { ROW_BUTTON_CLASS, Row } from '@/components/settings/Row';
 import { RememberedChip } from '@/components/settings/RememberedChip';
+import { RouteRuleRow } from '@/components/settings/RouteRuleRow';
 import { duplicatedExecutables } from '@/components/settings/duplicatedExecutables';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { Select } from '@/components/ui/Select';
@@ -49,6 +50,11 @@ export function RoutingSection({
   const toggleAutoRemember = useRouterStore((s) => s.toggleAutoRemember);
   const rememberedRoutes = useRouterStore((s) => s.rememberedRoutes);
   const forgetRememberedRoute = useRouterStore((s) => s.forgetRememberedRoute);
+  // The rules are the family-wide layer under the memory: one pattern covers
+  // every program whose executable path matches it, and the memory outranks
+  // them wherever it has something to say.
+  const routeRules = useRouterStore((s) => s.routeRules);
+  const saveRouteRule = useRouterStore((s) => s.saveRouteRule);
   const resetPinnedEndpoints = useRouterStore((s) => s.resetPinnedEndpoints);
   const stopAllRoutes = useRouterStore((s) => s.stopAllRoutes);
   const routedCount = useRouterStore((s) => Object.keys(s.routedPids).length);
@@ -114,6 +120,43 @@ export function RoutingSection({
           </div>
         </Block>
       )}
+      {/* The family-wide layer under the memory: one path pattern covers every
+ program whose executable lives under it, and a rule fills only what
+ the memory leaves. The rules ride the auto-remember switch — with the
+ switch off nothing here routes on its own, and the line above the rows
+ says so rather than leaving the rules looking broken. */}
+      <Block title={t('settings.routingRules')}>
+        {!autoRemember && (
+          <p className="mb-3 text-xs leading-snug text-text-secondary">
+            {t('settings.rulesGateOff')}
+          </p>
+        )}
+        <div className="flex flex-col gap-5">
+          {routeRules.map((rule) => (
+            <RouteRuleRow key={rule.id} rule={rule} devices={devices} />
+          ))}
+        </div>
+        <div className="mt-3">
+          <button
+            type="button"
+            data-add-rule
+            onClick={() =>
+              void saveRouteRule({
+                // The id is minted here so the backend's upsert never has to
+                // guess what an edit means: same id, same rule, new content.
+                id: crypto.randomUUID(),
+                pattern: '',
+                is_regex: false,
+                enabled: true,
+                device_ids: [],
+              })
+            }
+            className={ROW_BUTTON_CLASS}
+          >
+            {t('settings.addRule')}
+          </button>
+        </div>
+      </Block>
       <Row title={t('settings.resetEndpoints')}>
         {/* Every per-app assignment on the machine, both data flows,
  in one press — and it reaches programs that are not on the

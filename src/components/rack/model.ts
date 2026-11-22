@@ -1,4 +1,4 @@
-import type { AudioDevice, AudioSession } from '@/lib/types';
+import type { AudioDevice, AudioSession, RouteRule } from '@/lib/types';
 import { heardDevices, programEntryOf } from '@/lib/routes';
 
 /**
@@ -28,6 +28,11 @@ export interface RoutedProgram {
   /** A selected program: its group leads the rack and carries the way to
    *  reach one more device. */
   isSubject: boolean;
+  /** The route is the one a routing rule applied, still equal to that rule's
+   *  device list — the band's layer word. A manual change (plug, unplug,
+   *  make-main, stop) alters the list, and a deleted rule loses its entry;
+   *  either takes the word away on its own. */
+  fromRule: boolean;
 }
 
 /**
@@ -60,6 +65,10 @@ export interface StageInput {
   routedPids: Record<number, string[]>;
   selectedPids: number[];
   defaultDeviceId: string | null;
+  /** Programs whose route came from a rule (lowercased exe name -> rule id),
+   *  and the rules themselves — the pair the layer word cross-checks. */
+  ruleAppliedExes: Record<string, string>;
+  routeRules: RouteRule[];
 }
 
 export interface StageModel {
@@ -74,7 +83,29 @@ export interface StageModel {
 }
 
 export function buildStageModel(input: StageInput): StageModel {
-  const { sessions, devices, plugDevices, routedPids, selectedPids, defaultDeviceId } = input;
+  const {
+    sessions,
+    devices,
+    plugDevices,
+    routedPids,
+    selectedPids,
+    defaultDeviceId,
+    ruleAppliedExes,
+    routeRules,
+  } = input;
+
+  // A rule-applied route is one whose device list is still exactly the rule's:
+  // the rule id recorded at apply time has to name a rule that still exists,
+  // and the route has to still be the one the rule produced. Any manual change
+  // (plug, unplug, make-main, stop) alters the list, and a deleted rule takes
+  // the entry away — either ends the word without anyone clearing state.
+  const ruleOriginFor = (exe: string, ids: string[]): boolean => {
+    const ruleId = ruleAppliedExes[exe.toLowerCase()];
+    if (ruleId === undefined) return false;
+    const rule = routeRules.find((candidate) => candidate.id === ruleId);
+    if (rule === undefined) return false;
+    return ids.length === rule.device_ids.length && ids.every((id, i) => id === rule.device_ids[i]);
+  };
 
   // One card per routed program. The holder pid owns the route; the exe
   // names it while a session exists, and the spelled-out pid once it does
@@ -93,6 +124,7 @@ export function buildStageModel(input: StageInput): StageModel {
         gone: session === undefined,
         deviceIds: [...ids],
         isSubject: subjectPids.has(pid),
+        fromRule: ruleOriginFor(session?.exe_name ?? `PID ${pid}`, ids),
       };
     })
     // The selected programs' groups lead; the rest keep their enumeration

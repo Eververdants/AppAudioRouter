@@ -1,5 +1,6 @@
-//! The rules this app learned: the remembered route list, one route forgotten,
-//! and the "start clean" half of the tour's inherit question.
+//! The rules this app learned: the remembered route list and the path-pattern
+//! routing rules, one route or rule forgotten, and the "start clean" half of
+//! the tour's inherit question.
 //!
 //! These are reads and writes of the memory files, not of the audio graph — which
 //! is why [`forget_previous_settings`] clears routes, feed rules, delays, device
@@ -14,12 +15,16 @@ use std::sync::Arc;
 use log::info;
 use tauri::State;
 
-use crate::config::{DelayConfig, FeedConfig, RouteConfig, SourceVolumeConfig, VolumeConfig};
+use crate::config::{
+    DelayConfig, FeedConfig, RouteConfig, RouteRule, RouteRulesConfig, SourceVolumeConfig,
+    VolumeConfig,
+};
 
 /// Forget what this app remembers and what it has been tuned to: every
-/// remembered route and feed rule, every device delay and share, every program
-/// level. The "start clean" half of the tour's inherit question, offered to a
-/// machine walking into this version from an older one.
+/// remembered route, every routing rule, every feed rule, every device delay
+/// and share, every program level. The "start clean" half of the tour's
+/// inherit question, offered to a machine walking into this version from an
+/// older one.
 ///
 /// Deliberately not here: the per-app endpoint assignments (the tour's own
 /// reset offer, which also reaches what the user set by hand in the volume
@@ -30,6 +35,7 @@ use crate::config::{DelayConfig, FeedConfig, RouteConfig, SourceVolumeConfig, Vo
 #[tauri::command]
 pub fn forget_previous_settings(
     routes: State<'_, RouteConfig>,
+    rules: State<'_, RouteRulesConfig>,
     feeds: State<'_, FeedConfig>,
     delays: State<'_, Arc<DelayConfig>>,
     volumes: State<'_, Arc<VolumeConfig>>,
@@ -41,6 +47,7 @@ pub fn forget_previous_settings(
     // the user was told are gone. What was not cleared is named.
     let failures: Vec<String> = [
         ("remembered routes", routes.clear().err()),
+        ("routing rules", rules.clear().err()),
         ("feed rules", feeds.clear().err()),
         ("device delays", delays.clear().err()),
         ("device shares", volumes.clear().err()),
@@ -71,4 +78,31 @@ pub fn get_remembered_routes(
 #[tauri::command]
 pub fn clear_route(exe_name: String, config: State<'_, RouteConfig>) -> Result<(), String> {
     config.remove_route(&exe_name)
+}
+
+/// Get the stored routing rules, in creation order.
+#[tauri::command]
+pub fn get_route_rules(config: State<'_, RouteRulesConfig>) -> Vec<RouteRule> {
+    config.get()
+}
+
+/// Store one routing rule (upsert by id) and persist. A regex rule whose
+/// pattern cannot compile is refused here — the matcher never meets one.
+#[tauri::command]
+pub fn save_route_rule(rule: RouteRule, config: State<'_, RouteRulesConfig>) -> Result<(), String> {
+    let saved = config.save(rule);
+    if saved.is_ok() {
+        info!("cmd: save_route_rule");
+    }
+    saved
+}
+
+/// Remove a routing rule and persist. Removing an unknown id is fine.
+#[tauri::command]
+pub fn delete_route_rule(id: String, config: State<'_, RouteRulesConfig>) -> Result<(), String> {
+    let deleted = config.delete(&id);
+    if deleted.is_ok() {
+        info!("cmd: delete_route_rule");
+    }
+    deleted
 }

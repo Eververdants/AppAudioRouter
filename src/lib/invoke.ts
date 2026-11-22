@@ -15,6 +15,7 @@ import type {
   RememberedFeed,
   RememberedRoute,
   ResetOutcome,
+  RouteRule,
   SourceVolume,
   StartupNotice,
   StopOutcome,
@@ -140,6 +141,22 @@ export async function getRememberedRoutes(): Promise<RememberedRoute[]> {
 /** Forget one executable's remembered route. */
 export async function clearRoute(exeName: string): Promise<void> {
   await invoke('clear_route', { exeName });
+}
+
+/** The stored routing rules, in creation order. */
+export async function getRouteRules(): Promise<RouteRule[]> {
+  return invoke<RouteRule[]>('get_route_rules');
+}
+
+/** Store one routing rule (upsert by id). Rejected when the id is empty or a
+ * regex rule's pattern cannot compile. */
+export async function saveRouteRule(rule: RouteRule): Promise<void> {
+  await invoke('save_route_rule', { rule });
+}
+
+/** Remove a routing rule. Removing an unknown id is fine. */
+export async function deleteRouteRule(id: string): Promise<void> {
+  await invoke('delete_route_rule', { id });
 }
 
 export async function getDeviceDelays(): Promise<DeviceDelay[]> {

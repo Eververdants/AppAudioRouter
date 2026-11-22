@@ -76,6 +76,15 @@ export interface AudioSession {
    * becomes a wrong delay and a wrong volume downstream.
    */
   device_ids?: string[];
+  /**
+   * The routing rule whose path pattern matched this process's executable path,
+   * matched inside the backend while the path (which never leaves Rust) was in
+   * hand. The id resolves against the store's `routeRules`; the restore pass
+   * applies it to programs the route memory does not already cover. Absent on
+   * unmatched processes and on window-app entries (feed destinations, not
+   * routing candidates).
+   */
+  matched_rule?: string;
 }
 
 /**
@@ -170,6 +179,33 @@ export type RememberedRoute = [exeName: string, deviceIds: string[]];
 /** `(source_exe_name, target_exe_name)` — one remembered "send into" rule:
  * the source program's audio is fed into the target program's input. */
 export type RememberedFeed = [sourceExe: string, targetExe: string];
+
+/**
+ * One routing rule: a pattern matched against the executable's **full image
+ * path** -> an ordered device list applied to every program whose path hits it.
+ * Where the route memory learns one entry per executable, a rule covers a whole
+ * family at once ("everything under `steamapps` goes to the TV"), and it only
+ * fills the gaps the memory leaves: an exe that carries a remembered route is
+ * never routed by a rule.
+ *
+ * The default match is a **literal**, case-insensitive substring of the path —
+ * the characters the user typed mean themselves, so `Program Files (x86)` is
+ * those characters and not a group. `is_regex` reads the pattern as a
+ * case-insensitive regular expression instead; a pattern that cannot compile is
+ * refused by the backend at save time. The id is minted by the frontend so an
+ * edit upserts in place, and the backend keeps the rules in creation order —
+ * the first match wins.
+ */
+export interface RouteRule {
+  id: string;
+  /** What to match against the image path. Empty matches nothing. */
+  pattern: string;
+  is_regex: boolean;
+  /** A disabled rule stays stored but matches nothing. */
+  enabled: boolean;
+  /** Targets in route order; the first is the primary endpoint. */
+  device_ids: string[];
+}
 
 /**
  * The pair of endpoints that carries one program's audio into another's input:
