@@ -50,11 +50,13 @@
 //! earliest device of the group, so they play the same sample at the same
 //! moment offset by exactly the differences that were configured. A delay is
 //! realized as silence placed ahead of the mirror's audio, and clock drift
-//! between devices is absorbed by trimming the lagging device's oldest frames
-//! and topping the fast device up with silence (a few milliseconds every few
-//! minutes at typical crystal tolerance). The same top-up realizes a delay
-//! changed while the engine is running. Hardware latency, e.g. a Bluetooth
-//! codec's buffer, adds on top and is outside software control.
+//! between devices is corrected by rate (see `drift`): each mirror's render
+//! thread reads its ring a fraction faster or slower than it writes, through
+//! linear interpolation, holding every backlog within about a millisecond of
+//! its target without ever stepping the audio — the discrete drop/prepend
+//! settles of before remain only as the band-edge net for a moved delay or a
+//! stall. Hardware latency, e.g. a Bluetooth codec's buffer, adds on top and
+//! is outside software control.
 //!
 //! This file is the module root; the code lives in the submodules below, one
 //! per seam the descriptions above already draw:
@@ -77,6 +79,8 @@
 //! - [`capture`] — the capture thread: activate the tap and feed the rings.
 //! - [`render`] — a mirror's render thread: the device session and the reports.
 //! - [`pump`] — the render cycle: one device period, and the park that ends it.
+//! - [`drift`] — the per-mirror clock-drift corrector: the rate the render
+//!   cycle reads its ring at, and the band the discrete settles live behind.
 //! - [`mix`] — the group arithmetic: delay reference, loudness reference, gains.
 //! - [`activation`] — the asynchronous process-loopback activation.
 //!
@@ -103,10 +107,15 @@ const ACTIVATION_TIMEOUT: Duration = Duration::from_secs(5);
 /// preempted for tens of milliseconds, and every such stall is eaten out of
 /// this backlog.
 const LATENCY_TARGET_MS: usize = 60;
-/// How far a mirror's pipeline may drift past the target before its render
-/// thread trims the oldest frames by the excess. Clock crystals differ by tens
-/// of ppm, so this fires rarely and each trim is a few milliseconds of audio.
-const TRIM_SLACK_MS: usize = 20;
+/// How far a mirror's backlog may sit off its target before its render thread
+/// settles it with one discrete correction — dropping the excess, or placing
+/// silence ahead of a shortfall. Inside the band the drift corrector's rate
+/// (see `drift`) is the only correction, so ordinary crystal drift never
+/// produces a step: the backlog holds within about a millisecond of its
+/// target, corrected continuously, instead of wandering up to the band edge
+/// and jumping back. A delay the user just moved or a stall that ate the
+/// cushion lands beyond the band and settles in one step, as it always has.
+const SETTLE_BAND_MS: usize = 2;
 
 /// Extra room in an engine's ring beyond the arithmetic worst case. The three
 /// terms above are exact on paper; the devices do not know about them — an
@@ -148,6 +157,7 @@ const START_SETTLE_TIMEOUT: Duration = Duration::from_secs(5);
 mod activation;
 mod capture;
 mod chain;
+mod drift;
 mod format;
 mod inventory;
 mod manager;

@@ -86,7 +86,7 @@ pub(super) fn engine(mirror_delays: &[i32], primary_ms: i32, sync: bool) -> Engi
         latency_frames: 4_800,
         capture_chain_latency_frames: 0,
         capture_chain: Mutex::new(source_chain()),
-        trim_slack_frames: 960,
+        settle_band_frames: 96,
         sync_delays: AtomicBool::new(sync),
         go: AtomicBool::new(false),
         ready_count: AtomicUsize::new(0),

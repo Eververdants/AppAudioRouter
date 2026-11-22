@@ -156,8 +156,10 @@ pub(super) struct EngineShared {
     /// its only locker, so the lock is uncontended for as long as the engine
     /// runs.
     pub(super) capture_chain: Mutex<Chain>,
-    /// Allowed drift past a mirror's target before frames get trimmed.
-    pub(super) trim_slack_frames: usize,
+    /// How far a mirror's backlog may sit off its target before the render
+    /// cycle settles it with one discrete correction (see `drift::settle`);
+    /// inside the band the drift corrector's rate is the only correction.
+    pub(super) settle_band_frames: usize,
     /// Whether per-device delay compensation is applied (see `delay_ms`).
     pub(super) sync_delays: AtomicBool,
     /// Set once every mirror is initialized and the pre-roll is filled (or the

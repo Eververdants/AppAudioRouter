@@ -3,9 +3,11 @@
 //! [`render_run`] waits for the synchronized start, starts the client and hands
 //! over to [`pump_render`], which is the only place this engine touches a device
 //! buffer: settle the backlog on its target *before* handing frames over (a
-//! shortfall is made up with silence placed *ahead* of the audio, which is what a
-//! delay means), run the branch chain (see `chain` — today the device's share of
-//! the group's loudness) over the frames, then write the next period.
+//! shortfall beyond the band is made up with silence placed *ahead* of the
+//! audio, which is what a delay means; inside the band the drift corrector's
+//! rate is the only correction — see `drift`), run the branch chain (see
+//! `chain` — today the device's share of the group's loudness) over the frames,
+//! then write the next period.
 //!
 //! [`park_mirror`] is the idle rule: a mirror whose source went quiet is `Stop`ped
 //! rather than written at with silence forever, and it may only park once the idle
@@ -14,6 +16,7 @@
 
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::time::Instant;
 
 use tauri::AppHandle;
 use windows::Win32::Foundation::WAIT_TIMEOUT;
@@ -23,6 +26,7 @@ use windows::Win32::System::Threading::WaitForSingleObject;
 use crate::audio::AudioError;
 
 use super::chain::render_context;
+use super::drift;
 use super::mirror::MirrorChannel;
 use super::mix::target_frames;
 use super::render::{fail_mirror, RenderSession};
@@ -84,10 +88,15 @@ pub(super) fn render_run(
 /// between the capture tap and playback — the shared base latency plus the
 /// group shift plus its delay compensation (see `target_frames`) — so all
 /// mirrors play the same sample at the same moment, offset by exactly the
-/// configured delays. A device whose clock runs slow crosses the trim
-/// threshold and drops its oldest frames by the drift amount; a fast device
-/// briefly writes silence instead. Hardware latency (e.g. a Bluetooth codec's
-/// buffer) adds on top of this and is outside software control.
+/// configured delays. A device whose clock runs slow or fast relative to the
+/// capture is held on that target by the drift corrector's rate: the read
+/// below consumes a fraction more or less input per output frame, through
+/// linear interpolation (see `drift`), so the backlog never wanders far
+/// enough to need a step. A step is what happens beyond the band — a delay
+/// the user just moved, or a stall that ate the cushion — and it settles the
+/// backlog exactly on its target in one cycle. Hardware latency (e.g. a
+/// Bluetooth codec's buffer) adds on top of this and is outside software
+/// control.
 fn pump_render(
     shared: &Arc<EngineShared>,
     mirror: &Arc<MirrorChannel>,
@@ -100,6 +109,11 @@ fn pump_render(
     // lock is this thread's alone and never contended. Locked once per cycle,
     // never held across a wait.
     let mut chunk: Vec<f32> = Vec::new();
+    // The frames the read produced for this cycle, and the corrector that
+    // produced them: one per render thread, its rate learned from the same
+    // backlog it corrects, never shared and never locked.
+    let mut out: Vec<f32> = Vec::new();
+    let mut corrector = drift::DriftCorrector::new();
     loop {
         // SAFETY: valid event handle owned by this thread.
         let wait = unsafe { WaitForSingleObject(session.event, RENDER_WAIT_MS) };
@@ -136,19 +150,27 @@ fn pump_render(
         // audio, which is what a delay means. Correcting afterwards would play
         // the audio early and the silence late, so a raised delay (or an
         // under-filled pre-roll) would not take effect until the next buffer.
+        // The band decides the mechanism: beyond it `settle` lands the backlog
+        // exactly on the target in one step; inside it the controller's rate
+        // is the whole correction, and the read below consumes at that rate.
         let total = padding + mirror.buffered_frames(shared.channels);
-        if total > target + shared.trim_slack_frames {
-            // Writes are capped at the target, so padding never exceeds it and
-            // the excess always fits inside the ring.
-            mirror.drop_oldest(total - target, shared.channels);
-        } else if total < target {
-            mirror.prepend_silence(target - total, shared.channels);
-        }
+        let rate = drift::settle(
+            &mut corrector,
+            shared,
+            mirror,
+            total as i64 - target as i64,
+            Instant::now(),
+        );
         let free = session.buffer_frames.saturating_sub(padding);
         let allowed = target.saturating_sub(padding).min(free);
         if allowed > 0 {
-            mirror.pop(allowed, shared.channels, &mut chunk);
-            if chunk.is_empty() {
+            // What one cycle's output consumes at the corrected rate, plus one
+            // frame of interpolation look-ahead and one for the carried frame
+            // the corrector holds; whatever the read does not consume goes
+            // straight back (see `restore_front`).
+            let need = ((allowed as f64) * (1.0 + rate / 1_000_000.0)).ceil() as usize + 2;
+            mirror.pop(need, shared.channels, &mut chunk);
+            if chunk.is_empty() && corrector.idle() {
                 // The pipeline ran dry (fast clock or a silent source); keep
                 // the engine fed with silence until data returns. This must run
                 // even when the device buffer already holds frames (padding > 0)
@@ -167,21 +189,26 @@ fn pump_render(
                         .map_err(|e| com_err("ReleaseBuffer(render)", e))?;
                 }
             } else {
+                let leftover = corrector.read(&chunk, allowed, rate, shared.channels, &mut out);
+                mirror.restore_front(
+                    &chunk[chunk.len() - leftover * shared.channels..],
+                    shared.channels,
+                );
                 // The branch chain is the one place where the app's audio is in
-                // this branch's hands: the chunk is in the engine's canonical
+                // this branch's hands: the frames are in the engine's canonical
                 // samples, and what the chain leaves is written straight into
                 // the device buffer, whose client was initialized with the same
                 // format — the endpoint mixer converts to the device's own
                 // shape. The program's own level and the session compensation
                 // were applied once at the capture (the source chain), so what
                 // a branch applies here is its own share alone.
-                let frames = chunk.len() / shared.channels;
+                let frames = out.len() / shared.channels;
                 {
                     let mut chain = mirror
                         .branch_chain
                         .lock()
                         .unwrap_or_else(|e| e.into_inner());
-                    chain.process(&mut chunk, frames, &render_context(shared, mirror));
+                    chain.process(&mut out, frames, &render_context(shared, mirror));
                 }
                 // SAFETY: copy of exactly frames * channels samples into the
                 // buffer returned by GetBuffer, which holds the format the
@@ -194,7 +221,7 @@ fn pump_render(
                         .GetBuffer(frames as u32)
                         .map_err(|e| com_err("GetBuffer(render)", e))?;
                     let dst = dst.cast::<f32>();
-                    for (index, sample) in chunk.iter().enumerate() {
+                    for (index, sample) in out.iter().enumerate() {
                         dst.add(index).write_unaligned(*sample);
                     }
                     session

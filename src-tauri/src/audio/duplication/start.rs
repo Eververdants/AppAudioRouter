@@ -33,7 +33,7 @@ use super::manager::UnregisterOutcome;
 use super::mirror::MirrorChannel;
 use super::shared::{retire_engine, EngineShared};
 use super::DuplicationManager;
-use super::{LATENCY_TARGET_MS, RING_HEADROOM_MS, TRIM_SLACK_MS};
+use super::{LATENCY_TARGET_MS, RING_HEADROOM_MS, SETTLE_BAND_MS};
 use crate::audio::process_creation_time;
 
 /// Generations handed out to engines so a stale thread can never unregister a
@@ -205,7 +205,7 @@ impl DuplicationManager {
         // latest device, which two opposite extremes of the hard bound can
         // produce, plus the depth the chains add on top.
         let ring_capacity = sample_rate as usize
-            * (LATENCY_TARGET_MS + 2 * DELAY_MAX_MS as usize + TRIM_SLACK_MS + RING_HEADROOM_MS)
+            * (LATENCY_TARGET_MS + 2 * DELAY_MAX_MS as usize + SETTLE_BAND_MS + RING_HEADROOM_MS)
             / 1000;
         // A feed tap rides the same ring, wake and park machinery as a device
         // copy, because it is one: the programme's audio written into another
@@ -283,7 +283,7 @@ impl DuplicationManager {
             latency_frames: sample_rate as usize * LATENCY_TARGET_MS / 1000,
             capture_chain_latency_frames: capture_chain_latency,
             capture_chain: Mutex::new(source_chain),
-            trim_slack_frames: sample_rate as usize * TRIM_SLACK_MS / 1000,
+            settle_band_frames: sample_rate as usize * SETTLE_BAND_MS / 1000,
             sync_delays: AtomicBool::new(self.delay_sync.load(Ordering::Relaxed)),
             go: AtomicBool::new(false),
             ready_count: AtomicUsize::new(0),

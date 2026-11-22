@@ -135,6 +135,26 @@ impl MirrorChannel {
         }
     }
 
+    /// Return `samples` to the front of the ring — frames the drift read
+    /// looked at but did not consume (see `drift::DriftCorrector::read`).
+    ///
+    /// The render thread is the ring's only reader, so these are frames it
+    /// popped itself within the same cycle; the capture thread never sees
+    /// them leave. The restore is a handful of frames against a capacity that
+    /// holds seconds, and the capacity clamp is the same shape `push` and
+    /// `prepend_silence` keep: whole frames only, never past the headroom.
+    pub(super) fn restore_front(&self, samples: &[f32], channels: usize) {
+        if samples.is_empty() || !self.enabled.load(Ordering::Relaxed) {
+            return;
+        }
+        let mut ring = self.ring.lock().unwrap_or_else(|e| e.into_inner());
+        let headroom = self.capacity.saturating_sub(ring.len());
+        let take = samples.len().min(headroom - headroom % channels);
+        for sample in samples[..take].iter().rev() {
+            ring.push_front(*sample);
+        }
+    }
+
     /// Wake the render thread owning this mirror if it is parked waiting for
     /// its source to come back. Cheap and safe to call unconditionally, which
     /// is what the capture side does with every packet it pushes.
