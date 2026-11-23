@@ -241,10 +241,20 @@ impl WindowStateConfig {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .saved
-            .filter(|s| s.width > 0 && s.height > 0)
         else {
             return;
         };
+        // The maximize flag is independent of the geometry. A hand-edited or
+        // older record can name a maximized window without usable bounds; the
+        // shipped size is fine, but the window must still come back maximized
+        // on its first focus.
+        if state.width == 0 || state.height == 0 {
+            self.inner
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .pending_maximize = state.maximized;
+            return;
+        }
         let monitors = match window.available_monitors() {
             Ok(list) => list
                 .iter()
