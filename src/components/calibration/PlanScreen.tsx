@@ -59,13 +59,13 @@ export function PlanScreen({
       <table className="mt-4 w-full table-fixed border-collapse">
         <thead>
           <tr className="border-b border-line text-left text-xs text-text-muted">
-            <th scope="col" className="pb-1.5 pl-2 font-normal">
+            <th scope="col" className="pb-2 pl-2 font-normal">
               {t('sync.colDevice')}
             </th>
-            <th scope="col" className="w-20 pb-1.5 text-right font-normal">
+            <th scope="col" className="w-20 pb-2 text-right font-normal">
               {t('sync.colMeasured')}
             </th>
-            <th scope="col" className="w-24 pb-1.5 pr-2 text-right font-normal">
+            <th scope="col" className="w-24 pb-2 pr-2 text-right font-normal">
               {t('sync.colCompensation')}
             </th>
           </tr>
@@ -149,7 +149,7 @@ export function PlanScreen({
         </p>
       ))}
 
-      <div className="mt-5 flex items-center justify-end gap-2">
+      <div className="mt-6 flex items-center justify-end gap-2">
         <button
           type="button"
           onClick={beginMeasure}

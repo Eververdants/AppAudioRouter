@@ -126,7 +126,7 @@ export function MeasureScreen({
       transition={FADE}
       transformTemplate={MAIN_THREAD_TRANSFORM}
     >
-      <div className="mt-2 flex items-center justify-center gap-1.5" aria-hidden>
+      <div className="mt-2 flex items-center justify-center gap-2" aria-hidden>
         {Array.from({ length: phaseTotal }, (_, i) => (
           <span
             key={i}

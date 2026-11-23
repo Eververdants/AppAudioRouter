@@ -29,7 +29,7 @@ export function Switch({ checked, onChange, label, disabled = false }: SwitchPro
       whileTap={disabled ? undefined : { scale: 0.94 }}
       transformTemplate={MAIN_THREAD_TRANSFORM}
       transition={SPRING_TAP}
-      className={`relative flex h-6 w-11 flex-none items-center rounded-[10px] p-0.5 outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/60 ${
+      className={`relative flex h-7 w-12 flex-none items-center rounded-full p-1 outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/60 ${
         checked ? 'justify-end bg-accent' : 'well justify-start'
       } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
     >

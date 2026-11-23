@@ -238,7 +238,7 @@ export function ListenScreen({
         </p>
       )}
 
-      <div className="mt-5 flex items-center justify-between gap-2">
+      <div className="mt-6 flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={reset}

@@ -94,7 +94,7 @@ export function ProgramBand({
             onClick={() => openSync(outputIds)}
             title={t('rack.syncTitle', { process: name })}
             aria-label={t('rack.syncTitle', { process: name })}
-            className="pressable flex items-center gap-1 rounded-ctl px-1.5 py-1 text-xs text-text-muted outline-none hover:bg-surface-hover hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+            className="pressable flex items-center gap-1 rounded-ctl px-2 py-1 text-xs text-text-muted outline-none hover:bg-surface-hover hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <Icon name="delay" size={11} strokeWidth={1.6} />
             {t('rack.sync')}

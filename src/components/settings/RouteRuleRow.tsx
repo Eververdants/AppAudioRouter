@@ -99,7 +99,7 @@ export function RouteRuleRow({ rule, devices }: { rule: RouteRule; devices: Audi
           aria-label={
             rule.is_regex ? t('settings.rulePatternRegexAria') : t('settings.rulePatternAria')
           }
-          className="min-w-0 flex-1 border-b border-dotted border-text-muted/40 bg-transparent px-1 py-0.5 font-mono text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted/60 hover:border-accent/50 focus:border-solid focus:border-accent/60"
+          className="h-7 min-w-0 flex-1 border-b border-dotted border-text-muted/40 bg-transparent px-2 font-mono text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted/60 hover:border-accent/50 focus:border-solid focus:border-accent/60"
         />
         <SegmentedControl
           layoutId={`rule-mode-${rule.id}`}
@@ -118,7 +118,6 @@ export function RouteRuleRow({ rule, devices }: { rule: RouteRule; devices: Audi
           data-rule-delete
           onClick={() => void deleteRouteRule(rule.id)}
           aria-label={deleteLabel}
-          title={deleteLabel}
           className="hit pressable flex h-6 w-6 flex-none items-center justify-center rounded-ctl text-text-muted outline-none hover:bg-error/10 hover:text-error focus-visible:ring-2 focus-visible:ring-error/50"
         >
           <Icon name="close" size={10} strokeWidth={2} />
@@ -141,8 +140,7 @@ export function RouteRuleRow({ rule, devices }: { rule: RouteRule; devices: Audi
               data-rule-device={deviceId}
               aria-pressed={true}
               onClick={() => toggleDevice(deviceId)}
-              title={name ?? t('settings.deviceGone')}
-              className="cc plate flex h-7 items-center gap-2 rounded-ctl py-0.5 pl-2 pr-1.5 text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+              className="cc plate flex h-7 items-center gap-2 rounded-ctl pl-2 pr-1 text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <span className="font-mono tabular-nums text-text-muted">{index + 1}</span>
               <span className="max-w-[22ch] truncate">{name ?? t('settings.deviceGone')}</span>
@@ -159,7 +157,7 @@ export function RouteRuleRow({ rule, devices }: { rule: RouteRule; devices: Audi
               data-rule-device={device.id}
               aria-pressed={false}
               onClick={() => toggleDevice(device.id)}
-              className="well flex h-7 items-center rounded-ctl px-2.5 text-xs text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60"
+              className="well flex h-7 items-center rounded-ctl px-3 text-xs text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {device.name}
             </button>

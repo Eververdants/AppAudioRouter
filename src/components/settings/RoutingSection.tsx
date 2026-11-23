@@ -131,7 +131,7 @@ export function RoutingSection({
             {t('settings.rulesGateOff')}
           </p>
         )}
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-4">
           {routeRules.map((rule) => (
             <RouteRuleRow key={rule.id} rule={rule} devices={devices} />
           ))}
