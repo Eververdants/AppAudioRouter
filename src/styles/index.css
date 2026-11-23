@@ -234,52 +234,6 @@ input[type='number']::-webkit-inner-spin-button {
   margin: 0;
 }
 
-@layer components {
-  /* The status mark: an outer ring that says what the thing is, and a core
-     that says whether it is happening. Sizes come from the caller. */
-  .con-ring {
-    position: relative;
-    display: inline-block;
-    flex: none;
-    border-radius: 9999px;
-    border: 1.5px solid rgb(var(--text-muted-rgb) / 0.4);
-    transition:
-      border-color 0.2s ease,
-      transform 0.2s ease;
-  }
-  .con-ring::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 42%;
-    height: 42%;
-    border-radius: 9999px;
-    background: transparent;
-    transform: translate(-50%, -50%);
-    transition: background 0.2s ease;
-  }
-
-  .con-ring-main {
-    border-color: var(--accent);
-  }
-  .con-ring-main::after {
-    background: var(--accent);
-  }
-
-  /* A copy is the same fact seen twice: the ring is filled a step quieter. */
-  .con-ring-copy {
-    border-color: rgb(var(--text-muted-rgb) / 0.55);
-  }
-  .con-ring-copy::after {
-    background: rgb(var(--text-muted-rgb) / 0.55);
-  }
-
-  .con-ring-idle::after {
-    background: transparent;
-  }
-}
-
 /* ── Surfaces ─────────────────────────────────────────────────────────────
    A `.well` is pressed into the ground; a `.plate` is a card a step above it.
    `.float` is the only elevation licence in the app. */
@@ -314,12 +268,6 @@ input[type='number']::-webkit-inner-spin-button {
     background: var(--error);
   }
 
-  /* The machine's print: mono, small, wide-tracked. Only for identifiers. */
-  .engrave {
-    @apply font-mono text-micro uppercase text-text-muted;
-    letter-spacing: 0.12em;
-  }
-
   /* A jack socket: where a route plugs in. A 6px square, like every other
      control — not a pill. */
   .jack {
@@ -336,10 +284,6 @@ input[type='number']::-webkit-inner-spin-button {
       border-color 0.15s ease,
       background-color 0.15s ease,
       color 0.15s ease;
-  }
-  .jack-lit {
-    border-color: rgb(var(--accent-rgb) / 0.8);
-    background: rgb(var(--accent-rgb) / 0.12);
   }
 }
 
