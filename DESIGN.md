@@ -170,7 +170,7 @@ components:
 
 - **shadow-pop**(浮层全高程,全项目唯一的投影):亮 `0 8px 24px rgba(20,22,26,0.12), 0 1px 2px rgba(20,22,26,0.06)`;暗 `0 8px 24px rgba(0,0,0,0.55), 0 1px 2px rgba(0,0,0,0.4)`。灰黑两档——**彩色阴影不存在**。
 
-**「影子是浮层的特权」规则。** 版面之内永远无影;谁真正浮在整个版面之上(Toast、菜单、Tooltip、对话框、向导),谁才配 `.float`(shadow-pop)。`--shadow-card` 已删,不要发明第二个影子令牌。LED 已无辉光——发光 LED 是上一版的事。`backdrop-filter` 永久禁用(WebView2 的 GPU 重采样成本);液态玻璃、aurora 天幕、霜化玻璃都已删除,不要复活。
+**「影子是浮层的特权」规则。** 版面之内永远无影;谁真正浮在整个版面之上(Toast、菜单、对话框),谁才配 `.float`(shadow-pop)。`--shadow-card` 已删,不要发明第二个影子令牌。LED 已无辉光——发光 LED 是上一版的事。`backdrop-filter` 永久禁用(WebView2 的 GPU 重采样成本);液态玻璃、aurora 天幕、霜化玻璃都已删除,不要复活。
 
 ## Shapes
 

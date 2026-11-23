@@ -93,10 +93,14 @@ export function DeviceRack() {
             surface does. */}
         <div className="mx-auto w-full max-w-[960px]">
           {osLoopback === false && (
-            <p className="groove-b py-2 text-xs text-text-secondary">{t('rack.loopbackNotice')}</p>
+            <p className="groove-b px-4 py-2 text-xs text-text-secondary">
+              {t('rack.loopbackNotice')}
+            </p>
           )}
           {osRouting === false && (
-            <p className="groove-b py-2 text-xs text-text-secondary">{t('rack.routingNotice')}</p>
+            <p className="groove-b px-4 py-2 text-xs text-text-secondary">
+              {t('rack.routingNotice')}
+            </p>
           )}
 
           {/* The columns the whole stage answers to: printed once on the
@@ -153,7 +157,7 @@ export function DeviceRack() {
               telling the reader to pick a program contradicts a selection
               that already stands — it appears only when there is neither. */}
           {model.groups.length === 0 && devices.length > 0 && selectedPids.length === 0 && (
-            <p className="pt-4 text-xs text-text-muted">{t('rack.pickProgram')}</p>
+            <p className="px-4 pt-4 text-xs text-text-muted">{t('rack.pickProgram')}</p>
           )}
 
           {/* Feeding is the other end of the wire; the stage above is where

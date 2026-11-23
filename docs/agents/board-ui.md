@@ -302,7 +302,7 @@
   （右缘 `pr-1` 对齐，别让主输出行的 `col-span-2` 单独走 pr-3）。
 - **SegmentedControl 换语言**：设置页的段落选择从「下划线 tab」改为**凹槽轨道 + 滑动键帽**（`.well` 轨 +
   `layoutId` 滑 `.plate` 键），与标题栏三枚视图键同一句话；radiogroup/`data-segment`/roving tabindex 原样。
-- **浮层才有影子**：Toast 两张卡、Select 菜单、Tooltip、SyncAssistant 叠 `.float`
+- **浮层才有影子**：Toast 两张卡、Select 菜单、SyncAssistant 叠 `.float`
   （`--shadow-pop`）；版面内仍然无影。标题栏导航键帽与左栏选中 pane 叠 `shadow-card`。
 - **选中条三态不变**（`data-selection-strip` 三分支都在），只是空/多选两句从 engrave 换成普通
   `text-xs`——句子不该用机器印刷体喊。

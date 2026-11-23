@@ -121,7 +121,7 @@ AppAudioRouter/
 │   │   ├── StartupWizard.tsx       # 升级向导（全新安装没有）：先问「是否继承以前的设置」，旧版可能留下固定端点时再加一屏清理
 │   │   ├── ui/                     # Icon（唯一图标集）/ ProcessIcon / Switch /
 │   │                               #   SegmentedControl / Select（自研下拉，带 data-owns-escape）/ ScrubReadout /
-│   │                               #   StepButton / Tooltip / ConfirmButton / DelayStepper / Spinner
+│   │                               #   StepButton / ConfirmButton / DelayStepper / Spinner
 │   │   ├── settings/               # 设置页的五个分区、Rail、Row/Block/DelayRow/RememberedChip 与 hooks/
 │   │   ├── calibration/            # 同步校准的四屏、两条 hook、useDialogKeys 与常量
 │   ├── hooks/                # useTheme / useLanguage / useDelayValue / useLiveness（声流闸门）/ useBackendEvent /
