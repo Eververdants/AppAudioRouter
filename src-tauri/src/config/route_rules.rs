@@ -58,7 +58,7 @@ fn default_enabled() -> bool {
 
 /// The persisted rule list, in the order the user created them. The first rule
 /// whose pattern matches wins.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct RouteRuleMap {
     #[serde(default)]
     pub(super) rules: Vec<RouteRule>,
@@ -186,23 +186,26 @@ impl RouteRulesConfig {
     pub fn save(&self, rule: RouteRule) -> Result<(), String> {
         validate(&rule)?;
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
+        let previous = inner.rules.clone();
         inner.rules.upsert(rule);
-        inner.commit()
+        inner.commit(previous)
     }
 
     /// Remove a rule and persist. Removing an unknown id is fine — the desired
     /// end state (no such rule) already holds.
     pub fn delete(&self, id: &str) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
+        let previous = inner.rules.clone();
         inner.rules.remove(id);
-        inner.commit()
+        inner.commit(previous)
     }
 
     /// Drop every rule and persist — the "start clean" walk.
     pub fn clear(&self) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
+        let previous = inner.rules.clone();
         inner.rules.rules.clear();
-        inner.commit()
+        inner.commit(previous)
     }
 
     /// A compiled snapshot of the current rules, for an enumeration pass that
@@ -227,11 +230,15 @@ impl RouteRulesInner {
     }
 
     /// Bump the cache generation and publish the new list.
-    fn commit(&mut self) -> Result<(), String> {
-        // Publish the new generation only once the file is actually on disk.
-        // Bumping it first worked in memory even when the write was refused, so
-        // the rules everyone read afterwards came from a file nobody wrote.
-        persist_json(&self.path, &self.rules)?;
+    fn commit(&mut self, previous: RouteRuleMap) -> Result<(), String> {
+        // The mutation already happened in `save`/`delete`/`clear`. Publish it
+        // only when the file accepts it: otherwise put the list that was there
+        // before the mutation back and leave the generation — and therefore the
+        // compiled cache — on the rules the next launch will actually read.
+        if let Err(e) = persist_json(&self.path, &self.rules) {
+            self.rules = previous;
+            return Err(e);
+        }
         self.generation += 1;
         Ok(())
     }
