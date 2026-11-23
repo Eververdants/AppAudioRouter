@@ -44,7 +44,10 @@ export function useAudition(devices: AudioDevice[]): Audition {
   const disposed = useRef(false);
   /** The newest start; an older one that resolves late is stopped, not shown. */
   const attempt = useRef(0);
-  /** The run the backend knows; every stop names it. */
+  /** One start at a time. Two in flight would race the backend's one slot, and
+   *  a late stop would then take down whichever run won it. */
+  const startChain = useRef<Promise<void>>(Promise.resolve());
+  /** The run the backend knows; every stop while it is live names it. */
   const token = useRef(0);
   const deviceIds = useRef<string[]>([]);
   deviceIds.current = devices.map((device) => device.id);
@@ -68,23 +71,40 @@ export function useAudition(devices: AudioDevice[]): Audition {
     if (targets.length === 0) return;
     const my = attempt.current + 1;
     attempt.current = my;
-    token.current = mintRunToken();
     setFailure(null);
-    try {
-      await auditionStart(targets, token.current);
-      // A newer start (or a closed assistant) owns the player now: this run
-      // took the slot while nobody wanted it, so hand it back.
-      if (my !== attempt.current || disposed.current) {
-        void auditionStop(token.current).catch(() => undefined);
-        return;
-      }
-      live.current = true;
-      setPlaying(true);
-    } catch (e: unknown) {
-      // A start that lost to a newer one is not a failure to report.
+    // Starts are serialized on purpose. The backend gives the one player slot
+    // to whichever start lands first and its stop names a run only to refuse a
+    // late *start* — the sounding run is always stopped. Letting two starts fly
+    // at once therefore lets the loser's cleanup cut the winner off. Queueing
+    // them means a late answer always belongs to the run that is still current.
+    const start = startChain.current.then(async () => {
       if (my !== attempt.current || disposed.current) return;
-      setFailure(String(e));
-    }
+      if (live.current) {
+        live.current = false;
+        setPlaying(false);
+        await auditionStop(token.current).catch(() => undefined);
+      }
+      const myToken = mintRunToken();
+      token.current = myToken;
+      try {
+        await auditionStart(targets, myToken);
+        // A newer press (or a closed assistant) owns the player now: this run
+        // took the slot while nobody wanted it, so hand it back. No other start
+        // can be in flight behind this one, so its own name cannot cut it short.
+        if (my !== attempt.current || disposed.current) {
+          await auditionStop(myToken).catch(() => undefined);
+          return;
+        }
+        live.current = true;
+        setPlaying(true);
+      } catch (e: unknown) {
+        // A start that lost to a newer one is not a failure to report.
+        if (my !== attempt.current || disposed.current) return;
+        setFailure(String(e));
+      }
+    });
+    startChain.current = start.catch(() => undefined);
+    return startChain.current;
   }, []);
 
   const stop = useCallback(() => {
