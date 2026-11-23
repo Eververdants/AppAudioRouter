@@ -698,7 +698,6 @@ describe('retryRegainedMirrors', () => {
   const IN_FLIGHT: AudioSession = { pid: 6303, exe_name: 'returning.exe' };
   const UNBACKED: AudioSession = { pid: 6304, exe_name: 'returning.exe' };
   const SUPERSEDED: AudioSession = { pid: 6305, exe_name: 'returning.exe' };
-  const RECOVERED: AudioSession = { pid: 6306, exe_name: 'returning.exe' };
   const SUPERSEDED_AGAIN: AudioSession = { pid: 6307, exe_name: 'returning.exe' };
   const RECOVERED_NEXT: AudioSession = { pid: 6308, exe_name: 'returning.exe' };
 
