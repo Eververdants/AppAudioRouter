@@ -698,6 +698,9 @@ describe('retryRegainedMirrors', () => {
   const IN_FLIGHT: AudioSession = { pid: 6303, exe_name: 'returning.exe' };
   const UNBACKED: AudioSession = { pid: 6304, exe_name: 'returning.exe' };
   const SUPERSEDED: AudioSession = { pid: 6305, exe_name: 'returning.exe' };
+  const RECOVERED: AudioSession = { pid: 6306, exe_name: 'returning.exe' };
+  const SUPERSEDED_AGAIN: AudioSession = { pid: 6307, exe_name: 'returning.exe' };
+  const RECOVERED_NEXT: AudioSession = { pid: 6308, exe_name: 'returning.exe' };
 
   it('re-lands the remembered copy the route lost, once per device', async () => {
     const backend = installBackend();
@@ -766,6 +769,48 @@ describe('retryRegainedMirrors', () => {
     expect(backend.calls.some((c) => c.cmd === 'apply_route')).toBe(true);
     expect(state().routedPids[SUPERSEDED.pid]).toEqual(['speakers', 'headphones']);
     expect(state().engineGenerations[SUPERSEDED.pid]).toBe(9);
+  });
+
+  it('keeps recovering the other programs when one retry is superseded', async () => {
+    let answer!: () => void;
+    const hold = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const backend = installBackend({ holdRestore: hold });
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [SUPERSEDED_AGAIN, RECOVERED_NEXT],
+      routedPids: {
+        [SUPERSEDED_AGAIN.pid]: ['speakers'],
+        [RECOVERED_NEXT.pid]: ['speakers'],
+      },
+      engineGenerations: { [SUPERSEDED_AGAIN.pid]: 3, [RECOVERED_NEXT.pid]: 4 },
+      rememberedRoutes: [{ exeName: 'returning.exe', deviceIds: ['speakers', 'tv'] }],
+    });
+
+    const retry = state().retryRegainedMirrors();
+    // Only the first program was claimed by a newer engine. The second one's
+    // retry is still the answer the machine needs.
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [SUPERSEDED_AGAIN, RECOVERED_NEXT],
+      routedPids: {
+        [SUPERSEDED_AGAIN.pid]: ['speakers', 'headphones'],
+        [RECOVERED_NEXT.pid]: ['speakers'],
+      },
+      engineGenerations: { [SUPERSEDED_AGAIN.pid]: 9, [RECOVERED_NEXT.pid]: 4 },
+      rememberedRoutes: [{ exeName: 'returning.exe', deviceIds: ['speakers', 'tv'] }],
+    });
+    expect(state().engineGenerations[SUPERSEDED_AGAIN.pid]).toBe(9);
+    answer();
+    await retry;
+
+    expect(backend.calls.filter((c) => c.cmd === 'apply_route')).toHaveLength(2);
+    expect(state().engineGenerations[SUPERSEDED_AGAIN.pid]).toBe(9);
+    expect(state().routedPids[RECOVERED_NEXT.pid]).toEqual(['speakers', 'tv']);
+    expect(state().engineGenerations[RECOVERED_NEXT.pid]).toBe(
+      backend.routeGenerations[RECOVERED_NEXT.pid],
+    );
   });
 
   it('waits for the device to actually be back in the list', async () => {

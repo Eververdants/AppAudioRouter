@@ -242,7 +242,11 @@ export function createEngineSlice(set: SetRouterState, get: GetRouterState): Eng
           // event the new engine sends is read as stale and dropped.
           const previousGeneration = get().engineGenerations[pid] ?? 0;
           const generation = await get().routeOne(pid, exeName, [...memory.deviceIds], false);
-          if ((get().engineGenerations[pid] ?? 0) !== previousGeneration) return;
+          // Only this program's retry was overtaken. The same device
+          // notification can bring several programs' mirrors back, and the
+          // others still have to be re-landed — `return` here would strand
+          // every program after this one until the next audio change.
+          if ((get().engineGenerations[pid] ?? 0) !== previousGeneration) continue;
           set((s) => ({
             routedPids: { ...s.routedPids, [pid]: [...memory.deviceIds] },
             engineGenerations: { ...s.engineGenerations, [pid]: generation },
