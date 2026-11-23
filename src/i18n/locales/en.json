@@ -17,7 +17,6 @@
     "empty": "No app is playing sound",
     "readFailed": "Could not read apps",
     "retry": "Retry",
-    "feedsCount": "feeding {{n}}",
     "selectHint": "Add to selection",
     "stopRoute": "Stop routing",
     "stopRouteConfirm": "Click again to confirm",
@@ -27,18 +26,16 @@
   "deviceDelay": {
     "valueLabel": "Delay compensation of {{device}} in milliseconds",
     "stepUp": "{{step}} later",
-    "stepDown": "{{step}} earlier",
-    "hint": "Click the number to type it; ↑/↓ step by {{step}}, Shift for ten steps"
+    "stepDown": "{{step}} earlier"
   },
   "sourceLevel": {
-    "valueLabel": "Level this app gives the audio of {{process}}, in percent",
-    "hint": "Level applied to this program's audio on its copies: 100 leaves it as produced, below attenuates, above amplifies; copies only, never the device Windows plays. Drag, or step {{step}}% at a time with the wheel / arrow keys (Shift for ×10); click to type a value"
+    "valueLabel": "Level for {{process}}, in percent"
   },
   "deviceLatency": {
     "reading": "Measured {{ms}} ms — the software side only; what a codec or a Bluetooth link adds cannot be seen from user mode"
   },
   "deviceVolume": {
-    "valueLabel": "Volume of {{device}}, relative to the loudest device"
+    "valueLabel": "{{device}} volume, relative to the loudest output"
   },
   "calibration": {
     "intro": "Pick at least two outputs. Each plays its own train of beats in turn — tap along (Space works too), and keep tapping as the next output takes over. AAR turns the taps into compensation you can trim by ear.",
@@ -90,18 +87,16 @@
     "listening_other": "Previewing · {{count}} outputs"
   },
   "primaryVolume": {
-    "hint": "The program's own session volume: only this path drops, and the copies are compensated. It floors at 5% — to mute this device while the copies play on, make another device primary and turn this one down as a copy"
+    "valueLabel": "Main output volume, in percent"
   },
   "rack": {
     "deviceGone": "a device that has left",
     "noDevices": "Windows reports no output devices",
-    "pickProgram": "Pick a programme on the left to start",
+    "pickProgram": "No app selected",
     "selectedMany": "{{n}} selected",
     "clearSelection": "Clear selection",
     "systemDefault": "System default",
     "makeMainAria": "Make {{device}} the main output of {{process}}",
-    "makeMainTitle": "Let the system play this device directly; the others become its copies",
-    "unplugTitle": "Take {{process}} off {{device}}; it lands at once, and the toast offers the way back",
     "unplugAria": "Take {{process}} off {{device}}",
     "layerRoute": "This route's own override",
     "layerDevice": "Follows the device's setting",
@@ -110,18 +105,15 @@
     "addOutput": "Add an output",
     "colProgram": "Output",
     "colDelay": "Delay (ms)",
-    "colDelayHint": "This device's own delay compensation, in milliseconds. The routing page and the settings page edit the same number.",
     "colShare": "Volume",
-    "colShareHint": "The main row turns the programme's Windows session volume; a copy's row turns its share against the main one.",
     "plugOne": "Plug in {{process}}",
     "plugMany": "Plug in {{n}} programmes",
-    "plugTitle": "Plug the selected programmes in here — it lands immediately, and the toast offers the way back",
     "feedTitle": "Program inputs",
-    "feedSearch": "Find an app to feed",
-    "feedHint": "The target's input is replaced outright (not mixed into); several feeds add up at the target. A feed is an additional path — the source keeps playing on its own devices.",
+    "feedSearch": "Find app",
+    "feedHint": "Find an app to feed into",
     "feedNoMatch": "No matching apps",
-    "feedEmpty": "No running apps to feed",
-    "feedNoCarrierNotice": "Feeds stay silent until a loopback pair is chosen.",
+    "feedEmpty": "No app to feed into",
+    "feedNoCarrierNotice": "Loopback endpoints are not set",
     "feedNoCarrierAction": "Open Settings",
     "feedPlugTitle": "The selected programmes' audio feeds {{process}}'s input",
     "feedCutAria": "Stop feeding {{process}} from {{source}}",
@@ -130,14 +122,13 @@
       "suspended": "Broken",
       "no-carrier": "Not connected"
     },
-    "loopbackNotice": "This Windows cannot carry multi-device output or feeds (build 20348+).",
-    "routingNotice": "This Windows cannot route per app (build 17763+).",
+    "loopbackNotice": "Multi-output and feeds need Windows 11 build 20348 or newer",
+    "routingNotice": "Per-app routing needs Windows 10 build 17763 or newer",
     "roleMain": "Main",
     "roleCopy": "Copy",
     "roleSystem": "System",
     "roleSystemTitle": "Windows plays this programme here; the app is not routing it yet.",
     "colRole": "Role",
-    "sync": "Sync",
     "syncTitle": "Line up {{process}}’s outputs"
   },
   "settings": {
@@ -186,9 +177,7 @@
     "loopbackNotice": "This Windows cannot carry feeds or multi-device output (process loopback needs Windows 11, build 20348+); single-device routing is unaffected",
     "routingNotice": "This Windows is too old to route programs (the per-app channel needs Windows 10 1809, build 17763+)",
     "feedCarrierRender": "Playback side",
-    "feedCarrierRenderHint": "The pair's playback endpoint, often named “… Input”",
     "feedCarrierCapture": "Recording side",
-    "feedCarrierCaptureHint": "The pair's recording endpoint, often named “… Output”",
     "feedCarrierNone": "Not configured",
     "feedCarrierDetected": "Found {{driver}} — both sides are on the lists",
     "feedCarrierApply": "Pair it",

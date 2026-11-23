@@ -9,13 +9,6 @@ import { PRIMARY_VOLUME_MAX, PRIMARY_VOLUME_MIN } from '@/lib/types';
 import { FADE, MAIN_THREAD_TRANSFORM } from '@/lib/motion';
 import { useRouterStore } from '@/stores/routerStore';
 
-/** The route-override mark: a dot after the figure, present only when the
- *  row's share is this route's own rather than the device's. Delay has no such
- *  layer — one number per device — so only the share wears it. */
-function OverrideMark() {
-  return <span aria-hidden="true" className="h-1 w-1 flex-none rounded-full bg-accent" />;
-}
-
 /**
  * One output of a routed program: the role word, the device, its figures and
  * its verbs, on the stage's shared grid.
@@ -124,8 +117,7 @@ export function OutputRow({
               step={5}
               format={(v) => String(v)}
               unit="%"
-              label={t('primaryVolume.hint')}
-              hint={t('sourceLevel.hint', { step: '5%' })}
+              label={t('primaryVolume.valueLabel')}
               neutral={(primaryVolumes[exe] ?? PRIMARY_VOLUME_MAX) === PRIMARY_VOLUME_MAX}
               dim={gone}
               onCommit={(next) => {
@@ -167,7 +159,7 @@ export function OutputRow({
                   format={(v) => String(v)}
                   unit="%"
                   label={`${t('deviceVolume.valueLabel', { device: deviceName })} · ${shareRoute ? t('rack.layerRoute') : t('rack.layerDevice')}`}
-                  hint={`${shareRoute ? t('rack.layerRoute') : t('rack.layerDevice')} · ${t('sourceLevel.hint', { step: '5%' })}`}
+                  hint={shareRoute ? t('rack.layerRoute') : t('rack.layerDevice')}
                   neutral={!shareRoute}
                   dim={gone}
                   onCommit={(next) => {
@@ -175,7 +167,6 @@ export function OutputRow({
                     void setRouteVolume(exe, deviceId, next);
                   }}
                 />
-                {shareRoute && <OverrideMark />}
               </span>
             </>
           )
@@ -192,7 +183,6 @@ export function OutputRow({
               type="button"
               data-make-main={deviceId}
               onClick={() => void makeMain(pid, deviceId)}
-              title={t('rack.makeMainTitle')}
               aria-label={t('rack.makeMainAria', {
                 process: programName,
                 device: deviceName,
@@ -207,7 +197,6 @@ export function OutputRow({
               type="button"
               data-unplug={deviceId}
               onClick={() => void unplugDevice(pid, deviceId)}
-              title={t('rack.unplugTitle', { process: programName, device: deviceName })}
               aria-label={t('rack.unplugAria', {
                 process: programName,
                 device: deviceName,

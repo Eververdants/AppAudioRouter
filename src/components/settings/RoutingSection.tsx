@@ -238,7 +238,6 @@ export function RoutingSection({
             </span>
             <Select
               ariaLabel={t('settings.feedCarrierRender')}
-              title={t('settings.feedCarrierRenderHint')}
               value={feedCarrier.render ?? ''}
               options={carrierOptions}
               missingLabel={t('settings.deviceGone')}
@@ -253,7 +252,6 @@ export function RoutingSection({
             </span>
             <Select
               ariaLabel={t('settings.feedCarrierCapture')}
-              title={t('settings.feedCarrierCaptureHint')}
               value={feedCarrier.capture ?? ''}
               options={captureOptions}
               onChange={(next) =>

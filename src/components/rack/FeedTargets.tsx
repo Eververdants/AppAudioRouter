@@ -139,8 +139,7 @@ export function FeedTargets() {
                 }
               }}
               placeholder={t('rack.feedSearch')}
-              aria-label={t('rack.feedSearch')}
-              title={t('rack.feedHint')}
+              aria-label={t('rack.feedHint')}
               className="h-7 w-full border-b border-line bg-transparent pl-6 pr-1 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted hover:border-line-strong focus:border-accent"
             />
           </div>
@@ -153,7 +152,7 @@ export function FeedTargets() {
         {(feedCarrier.render === null || feedCarrier.capture === null) && (
           <div className="groove-b flex items-center gap-2 px-4 py-2">
             <i aria-hidden="true" className="led flex-none" />
-            <span className="min-w-0 flex-1 text-xs leading-snug text-text-secondary">
+            <span className="min-w-0 flex-1 text-xs text-text-secondary">
               {t('rack.feedNoCarrierNotice')}
             </span>
             <button
@@ -199,7 +198,6 @@ export function FeedTargets() {
                     disabled={selectedPids.length === 0 || applying}
                     onClick={() => sendTo(session.pid)}
                     aria-label={t('rack.feedPlugTitle', { process: name })}
-                    title={t('rack.feedPlugTitle', { process: name })}
                     // One socket per row, muted until the hand arrives: with a
                     // selection standing every row is a possible target, and a
                     // column of accent glyphs would say the same thing four
@@ -248,7 +246,6 @@ export function FeedTargets() {
                               source: sourceName,
                               process: name,
                             })}
-                            title={t('rack.feedCutAria', { source: sourceName, process: name })}
                             className="hit pressable grid h-4 w-4 place-items-center rounded-ctl text-text-muted/60 outline-none hover:bg-surface-hover hover:text-error focus-visible:ring-2 focus-visible:ring-accent/60"
                           >
                             <Icon name="close" size={9} strokeWidth={2} />

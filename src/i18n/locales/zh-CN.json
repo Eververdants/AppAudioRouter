@@ -17,7 +17,6 @@
     "empty": "没有程序在放音",
     "readFailed": "没能读取程序列表",
     "retry": "重试",
-    "feedsCount": "送入 {{n}}",
     "selectHint": "加入选中",
     "stopRoute": "停止路由",
     "stopRouteConfirm": "再点一次确认",
@@ -27,12 +26,10 @@
   "deviceDelay": {
     "valueLabel": "{{device}} 的延迟补偿（毫秒）",
     "stepUp": "增加 {{step}}",
-    "stepDown": "减少 {{step}}",
-    "hint": "单击数字直接输入；↑/↓ 按 {{step}} 步进，按住 Shift 一次十步"
+    "stepDown": "减少 {{step}}"
   },
   "sourceLevel": {
-    "valueLabel": "本应用对 {{process}} 的声音施加的电平（百分比）",
-    "hint": "复制到其他设备时施加的电平：100 原样，低于衰减，高于放大；只作用于副本，系统直放的那台不受影响。拖动或滚轮/方向键每次 {{step}}%（Shift 十倍），点击输入数值"
+    "valueLabel": "{{process}} 的电平（百分比）"
   },
   "deviceLatency": {
     "reading": "实测 {{ms}} ms，只含软件侧延迟；解码器或蓝牙链路的额外延迟测不到"
@@ -90,18 +87,16 @@
     "listening_other": "试听中 · {{count}} 路输出"
   },
   "primaryVolume": {
-    "hint": "程序自己的会话音量，只降这一路，副本会被等比补回。下限 5%——想让它静音而副本继续，换一台当主输出，再把这台当副本调到 0"
+    "valueLabel": "主输出音量（百分比）"
   },
   "rack": {
     "deviceGone": "一台已经离开的设备",
     "noDevices": "Windows 没有报告任何输出设备",
-    "pickProgram": "先在左侧选一个程序",
+    "pickProgram": "未选中程序",
     "selectedMany": "已选 {{n}} 个",
     "clearSelection": "清空选择",
     "systemDefault": "系统默认设备",
     "makeMainAria": "把 {{device}} 设为 {{process}} 的主输出",
-    "makeMainTitle": "让它成为系统直接播放的那台，其余设备成为它的副本",
-    "unplugTitle": "把 {{process}} 从 {{device}} 拔出；立即生效，撤销卡兜底",
     "unplugAria": "把 {{process}} 从 {{device}} 拔出",
     "layerRoute": "这条路由自己的覆盖",
     "layerDevice": "跟随设备的设置",
@@ -110,18 +105,15 @@
     "addOutput": "添加输出",
     "colProgram": "输出",
     "colDelay": "延迟 (ms)",
-    "colDelayHint": "每台设备自己的延迟补偿（毫秒）。路由页和设置页改的是同一个数。",
     "colShare": "音量",
-    "colShareHint": "主输出行调的是程序的 Windows 会话音量；副本行调的是它相对主输出的份额。",
     "plugOne": "插上 {{process}}",
     "plugMany": "插上 {{n}} 个程序",
-    "plugTitle": "把选中的程序插到这里——立即生效，撤销卡兜底",
     "feedTitle": "程序输入",
-    "feedSearch": "查找要送入的程序",
-    "feedHint": "目标原来的输入会被整条替换（不是混入）；多条送入在目标处相加。送入是附加的一路——源程序自己仍在原设备上出声。",
+    "feedSearch": "查找程序",
+    "feedHint": "查找要送入的程序",
     "feedNoMatch": "没有匹配的应用",
-    "feedEmpty": "没有可送入的运行中的应用",
-    "feedNoCarrierNotice": "选一对回环端点之前，送入不会出声。",
+    "feedEmpty": "没有可送入的应用",
+    "feedNoCarrierNotice": "回环端点未配置",
     "feedNoCarrierAction": "去设置",
     "feedPlugTitle": "把选中程序的声音送进 {{process}} 的输入",
     "feedCutAria": "停止把「{{source}}」送进 {{process}}",
@@ -130,14 +122,13 @@
       "suspended": "已断开",
       "no-carrier": "未接通"
     },
-    "loopbackNotice": "这台 Windows 不支持多设备输出与送入（需要 20348+）。",
-    "routingNotice": "这台 Windows 不支持按程序路由（需要 17763+）。",
+    "loopbackNotice": "多设备输出与送入需要 Windows 11 build 20348 或更高",
+    "routingNotice": "按程序路由需要 Windows 10 build 17763 或更高",
     "roleMain": "主输出",
     "roleCopy": "副本",
     "roleSystem": "系统",
     "roleSystemTitle": "Windows 直接把它播到这里，本应用还没有接管。",
     "colRole": "角色",
-    "sync": "同步",
     "syncTitle": "同步「{{process}}」的输出"
   },
   "settings": {
@@ -186,9 +177,7 @@
     "loopbackNotice": "这台 Windows 不支持送入与多设备输出（需要 Windows 11 build 20348+）；单设备路由不受影响",
     "routingNotice": "这台 Windows 太旧，无法按程序路由（按程序路由的通道需要 Windows 10 1809，build 17763+）",
     "feedCarrierRender": "播放侧",
-    "feedCarrierRenderHint": "回环对的播放端点，通常名为「… Input」",
     "feedCarrierCapture": "录音侧",
-    "feedCarrierCaptureHint": "回环对的录音端点，通常名为「… Output」",
     "feedCarrierNone": "未配置",
     "feedCarrierDetected": "检测到 {{driver}}，两侧端点都在列表里",
     "feedCarrierApply": "一键配对",

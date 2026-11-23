@@ -44,7 +44,6 @@ export function RememberedChip({
         type="button"
         onClick={() => onForget(entry.exeName)}
         aria-label={label}
-        title={label}
         className="hit pressable flex h-4 w-4 flex-none items-center justify-center rounded-ctl text-text-muted outline-none hover:bg-error/10 hover:text-error focus-visible:ring-2 focus-visible:ring-error/50"
       >
         <Icon name="close" size={8} strokeWidth={2} />

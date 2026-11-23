@@ -172,7 +172,6 @@ export function ProgramRail() {
             disabled={refreshing}
             aria-busy={refreshing}
             aria-label={t('rail.refresh')}
-            title={t('rail.refresh')}
             whileTap={refreshing ? undefined : { scale: 0.94 }}
             transformTemplate={MAIN_THREAD_TRANSFORM}
             transition={SPRING_TAP}
@@ -233,7 +232,6 @@ export function ProgramRail() {
                     searchRef.current?.focus();
                   }}
                   aria-label={t('rail.clearSearch')}
-                  title={t('rail.clearSearch')}
                   className="pressable absolute right-2 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-ctl text-text-muted outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60"
                 >
                   <Icon name="close" size={11} />

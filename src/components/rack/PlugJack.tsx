@@ -39,7 +39,6 @@ export function PlugJack({ deviceId }: { deviceId: string }) {
       disabled={selectedCount === 0 || applying}
       onClick={() => void plugDevice(deviceId)}
       aria-label={plugAria}
-      title={selectedCount === 0 ? t('rack.plugIdle') : t('rack.plugTitle')}
       className={`hit jack pressable text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:opacity-40 ${
         selectedCount > 0 && !applying
           ? 'border-accent/40 text-text-secondary hover:border-accent/80 hover:text-accent'

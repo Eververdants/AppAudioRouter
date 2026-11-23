@@ -17,8 +17,6 @@ interface SelectProps {
   onChange: (value: string) => void;
   /** Accessible name of the control. */
   ariaLabel: string;
-  /** Tooltip for the trigger. */
-  title?: string;
   /** Shown on the trigger while `value` names no option. */
   placeholder?: string;
   /**
@@ -53,7 +51,6 @@ export function Select({
   options,
   onChange,
   ariaLabel,
-  title,
   placeholder,
   missingLabel,
   disabled = false,
@@ -196,7 +193,6 @@ export function Select({
         aria-controls={open ? listId : undefined}
         aria-activedescendant={activeId}
         aria-label={ariaLabel}
-        title={title}
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={onTriggerKeyDown}

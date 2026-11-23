@@ -33,7 +33,6 @@ export function SelectionStrip() {
           type="button"
           onClick={clearSelection}
           aria-label={t('rack.clearSelection')}
-          title={t('rack.clearSelection')}
           className="pressable ml-auto grid h-6 w-6 flex-none place-items-center rounded-ctl text-text-muted outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <Icon name="close" size={12} />

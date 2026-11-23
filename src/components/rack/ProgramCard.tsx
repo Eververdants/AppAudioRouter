@@ -4,7 +4,6 @@ import { OutputAddRow } from './OutputAddRow';
 import { OutputRow } from './OutputRow';
 import { ProgramBand } from './ProgramBand';
 import type { RoutedProgram } from './model';
-import { useRouterStore } from '@/stores/routerStore';
 import type { AudioDevice } from '@/lib/types';
 
 export type { RoutedProgram } from './model';
@@ -44,9 +43,7 @@ export function ProgramCard({
     () => new Map(devices.map((device) => [device.id, device])),
     [devices],
   );
-  const feeds = useRouterStore((s) => s.feeds);
 
-  const feedCount = feeds[program.pid]?.length ?? 0;
   // The subject is the program the plug buttons are aimed at. Its group is
   // where the one per-program value lives — the source gain — and where the
   // sounding lamp stands; naming it here is what keeps the page from
@@ -85,7 +82,6 @@ export function ProgramCard({
         exe={program.exe}
         name={program.name}
         subject={isSubjectLive}
-        feedCount={feedCount}
         outputIds={program.deviceIds}
         fromRule={program.fromRule}
       />

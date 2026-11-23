@@ -102,7 +102,6 @@ export function DelayStepper({
       onBlur={() => commit()}
       onKeyDown={onFieldKeyDown}
       aria-label={t('deviceDelay.valueLabel', { device: name })}
-      title={t('deviceDelay.hint', { step: stepLabel })}
       className={
         row
           ? 'h-6 w-12 border-b border-dotted border-text-muted/40 bg-transparent text-center font-mono text-xs tabular-nums text-text-primary outline-none transition-colors hover:border-accent/50 focus:border-solid focus:border-accent/60'

@@ -23,7 +23,6 @@ export function ProgramBand({
   exe,
   name,
   subject,
-  feedCount = 0,
   outputIds,
   fromRule = false,
 }: {
@@ -33,8 +32,6 @@ export function ProgramBand({
   name: string;
   /** The programme the plugs are aimed at: it carries the gain and the lamp. */
   subject: boolean;
-  /** How many inputs this programme's audio feeds. */
-  feedCount?: number;
   /** This programme's outputs. Two or more is a group that can be aligned; a
    *  preview with no route passes none and carries no entry. */
   outputIds?: string[];
@@ -79,29 +76,23 @@ export function ProgramBand({
           format={(v) => String(v)}
           unit="%"
           label={t('sourceLevel.valueLabel', { process: name })}
-          hint={t('sourceLevel.hint', { step: '5%' })}
           neutral={gain === PRIMARY_VOLUME_MAX}
           onCommit={(next) => {
             void setSourceVolume(exe, next);
           }}
         />
       )}
-      <span className="ml-auto flex flex-none items-center gap-3">
+      <span className="ml-auto flex flex-none items-center gap-2">
         {outputIds !== undefined && outputIds.length > 1 && (
           <button
             type="button"
             data-sync-group={exe}
             onClick={() => openSync(outputIds)}
-            title={t('rack.syncTitle', { process: name })}
             aria-label={t('rack.syncTitle', { process: name })}
-            className="pressable flex items-center gap-1 rounded-ctl px-2 py-1 text-xs text-text-muted outline-none hover:bg-surface-hover hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
+            className="pressable grid h-6 w-6 place-items-center rounded-ctl text-text-muted outline-none hover:bg-surface-hover hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
           >
-            <Icon name="delay" size={11} strokeWidth={1.6} />
-            {t('rack.sync')}
+            <Icon name="delay" size={13} strokeWidth={1.6} />
           </button>
-        )}
-        {feedCount > 0 && (
-          <span className="text-xs text-text-muted">{t('rail.feedsCount', { n: feedCount })}</span>
         )}
       </span>
     </div>

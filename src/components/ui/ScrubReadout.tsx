@@ -28,8 +28,9 @@ export interface ScrubReadoutProps {
   unit: string;
   /** Accessible name of the field. */
   label: string;
-  /** Tooltip: how the number is edited. */
-  hint: string;
+  /** Tooltip: how the number is edited. Omitted where the reading is the
+   *  whole story — a hint that repeats the pointer's own behaviour is noise. */
+  hint?: string;
   /** Whether the value is at its neutral state, which reads muted. */
   neutral: boolean;
   /** Dim the control (e.g. the feature behind it is off). */

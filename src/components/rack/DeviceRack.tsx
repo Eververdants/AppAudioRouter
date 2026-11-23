@@ -93,14 +93,10 @@ export function DeviceRack() {
             surface does. */}
         <div className="mx-auto w-full max-w-[960px]">
           {osLoopback === false && (
-            <p className="groove-b py-2 text-xs leading-snug text-text-secondary">
-              {t('rack.loopbackNotice')}
-            </p>
+            <p className="groove-b py-2 text-xs text-text-secondary">{t('rack.loopbackNotice')}</p>
           )}
           {osRouting === false && (
-            <p className="groove-b py-2 text-xs leading-snug text-text-secondary">
-              {t('rack.routingNotice')}
-            </p>
+            <p className="groove-b py-2 text-xs text-text-secondary">{t('rack.routingNotice')}</p>
           )}
 
           {/* The columns the whole stage answers to: printed once on the
@@ -113,12 +109,8 @@ export function DeviceRack() {
             <StageRow className="groove-b sticky top-0 z-10 h-8 bg-bg-primary text-xs font-medium text-text-muted">
               <span className="pl-4">{t('rack.colRole')}</span>
               <span className="pl-3">{t('rack.colProgram')}</span>
-              <span className="text-center" title={t('rack.colDelayHint')}>
-                {t('rack.colDelay')}
-              </span>
-              <span className="pr-1 text-right" title={t('rack.colShareHint')}>
-                {t('rack.colShare')}
-              </span>
+              <span className="text-center">{t('rack.colDelay')}</span>
+              <span className="pr-1 text-right">{t('rack.colShare')}</span>
               <span />
             </StageRow>
           )}
