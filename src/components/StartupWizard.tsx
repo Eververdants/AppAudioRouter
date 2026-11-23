@@ -170,7 +170,7 @@ export function StartupWizard() {
             type="button"
             disabled={cleaning || resetBusy}
             onClick={() => void leave()}
-            className="pressable rounded-ctl px-3 py-1 text-xs font-medium text-text-muted outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+            className="hit pressable rounded-ctl py-1 pl-0 pr-3 text-xs font-medium text-text-muted outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
           >
             {t('wizard.skip')}
           </button>
@@ -238,16 +238,18 @@ function InheritStep({
       </p>
       <div className="mt-6">
         <fieldset disabled={cleaning}>
-          <SegmentedControl
-            layoutId="wizard-inherit"
-            ariaLabel={t('wizard.inheritTitle')}
-            value={keep ? 'keep' : 'clean'}
-            onChange={(value) => onKeep(value === 'keep')}
-            options={[
-              { value: 'keep', label: t('wizard.inheritKeep') },
-              { value: 'clean', label: t('wizard.inheritClean') },
-            ]}
-          />
+          <div className="flex">
+            <SegmentedControl
+              layoutId="wizard-inherit"
+              ariaLabel={t('wizard.inheritTitle')}
+              value={keep ? 'keep' : 'clean'}
+              onChange={(value) => onKeep(value === 'keep')}
+              options={[
+                { value: 'keep', label: t('wizard.inheritKeep') },
+                { value: 'clean', label: t('wizard.inheritClean') },
+              ]}
+            />
+          </div>
         </fieldset>
         <p className="mt-3 text-xs text-text-muted">
           {keep ? t('wizard.inheritKeepHint') : t('wizard.inheritCleanHint')}
@@ -297,7 +299,7 @@ function LegacyEndpointsStep({
           type="button"
           onClick={onReset}
           disabled={busy}
-          className="pressable btn-primary flex items-center gap-2 rounded-ctl px-3 py-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+          className="pressable plate flex items-center gap-2 rounded-ctl px-3 py-2 text-xs font-medium text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
         >
           {busy && <Spinner size={11} />}
           {busy ? t('startup.resetting') : t('startup.resetAction')}

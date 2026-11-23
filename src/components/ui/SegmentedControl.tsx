@@ -76,7 +76,7 @@ export function SegmentedControl<T extends string>({
             ?.focus();
         }
       }}
-      className="well flex flex-none items-center gap-1 rounded-ctl p-1"
+      className="well flex flex-none items-center gap-1 rounded-card p-1"
     >
       {options.map((option, index) => {
         const active = option.value === value;

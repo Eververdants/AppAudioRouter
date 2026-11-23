@@ -26,7 +26,7 @@ test('the rack says what this Windows cannot carry', async ({ page }) => {
   // The notice names the machine, before a plug that cannot land is pressed —
   // the same words the old picker showed on a loopback-less Windows, moved to
   // the head of the rack where the plugs live now.
-  await expect(page.getByText('cannot carry multi-device output or feeds')).toBeVisible();
+  await expect(page.getByText('need Windows 11 build 20348')).toBeVisible();
 });
 
 test('a single-device plug lands with no engine behind it', async ({ page }) => {

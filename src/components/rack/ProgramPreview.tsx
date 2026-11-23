@@ -36,10 +36,7 @@ export function ProgramPreview({
       <ProgramBand exe={preview.exe} name={preview.name} subject />
       <div>
         <StageRow className="h-12">
-          <span
-            className="flex min-w-0 items-center pl-4 text-xs text-text-muted"
-            title={t('rack.roleSystemTitle')}
-          >
+          <span className="flex min-w-0 items-center pl-4 text-xs text-text-muted">
             <span className="truncate">{t('rack.roleSystem')}</span>
           </span>
           <span className="flex min-w-0 items-center pl-3">

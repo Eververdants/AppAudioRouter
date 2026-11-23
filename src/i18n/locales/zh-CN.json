@@ -123,7 +123,6 @@
     "roleMain": "主输出",
     "roleCopy": "副本",
     "roleSystem": "系统",
-    "roleSystemTitle": "Windows 直接把它播到这里，本应用还没有接管。",
     "colRole": "角色",
     "syncTitle": "同步「{{process}}」的输出"
   },
