@@ -171,6 +171,14 @@ fn main() {
             // `CloseRequested` here is the user's ✕.
             match event {
                 WindowEvent::CloseRequested { api, .. } => {
+                    // Whatever the ✕ means for the window, the assistant must
+                    // not go on sounding into a window that is gone or hidden.
+                    // `Destroyed` covers the real close a moment later and the
+                    // hide arm below used to cover the tray case, but neither is
+                    // guaranteed: a hide can fail, and a destroy event can be
+                    // lost with the run still playing. One call here covers both
+                    // and is harmless twice — a second cancel finds nothing.
+                    end_any_calibration(window.app_handle());
                     // The close button is the one gesture that could take the
                     // running duplications down with it, so honour the preference
                     // before quitting.
@@ -198,16 +206,6 @@ fn main() {
                             api.prevent_close();
                             if let Err(e) = window.hide() {
                                 log::warn!("could not hide the window to the tray: {e}");
-                            } else {
-                                // Hiding is the half the page never sees: React
-                                // does not unmount for an invisible window, so
-                                // nothing would ever call `calibration_cancel` and
-                                // the delay wizard's tones would go on sounding from
-                                // a window the user believes is closed. Asked on the
-                                // Rust side, because it is the Rust side that knows
-                                // the window went away — and because a webview that
-                                // died cannot ask for anything.
-                                end_any_calibration(window.app_handle());
                             }
                         }
                     }
