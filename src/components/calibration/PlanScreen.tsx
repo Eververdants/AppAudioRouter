@@ -47,15 +47,12 @@ export function PlanScreen({
 
   return (
     <motion.div
+      data-sync-plan
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={FADE}
       transformTemplate={MAIN_THREAD_TRANSFORM}
     >
-      <p className="mt-2 text-xs leading-relaxed text-text-secondary">
-        {t('sync.planNote', { name: deviceName(baselineId) })}
-      </p>
-
       <table className="mt-4 w-full table-fixed border-collapse">
         <thead>
           <tr className="border-b border-line text-left text-xs text-text-muted">
@@ -115,10 +112,8 @@ export function PlanScreen({
         </tbody>
       </table>
 
-      <p className="mt-1 text-xs leading-relaxed text-text-muted">{t('sync.rebaseHint')}</p>
-
       {added > 0 && (
-        <p className="well mt-3 rounded-ctl px-3 py-2 text-xs leading-relaxed text-text-secondary">
+        <p className="well mt-3 rounded-ctl px-3 py-2 text-xs text-text-secondary">
           {t('sync.addedNote', { ms: added })}
         </p>
       )}

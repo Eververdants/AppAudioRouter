@@ -239,7 +239,7 @@ test('a marker that waits in the webview queue is still scored at its write time
   // The proposal, not a transient count: under load the measure screen can pass
   // from 0 to 2 valid taps between polls, and the point here is that both
   // trains were measured at all.
-  await expect(dialog).toContainText('Aligned on', { timeout: 120_000 });
+  await expect(dialog.locator('[data-sync-plan]')).toBeVisible({ timeout: 120_000 });
 });
 
 test('the tap button is the only place a pointer answers a beat', async ({ page }) => {
@@ -345,7 +345,10 @@ test('the assistant measures, proposes, previews, trims by ear and writes once',
   // the median, but the tally must read six, never nine.
   await expect(dialog).toContainText(`${READINGS} / ${READINGS} beats`, { timeout: 30_000 });
 
-  await expect(dialog).toContainText('Aligned on TV', { timeout: 120_000 });
+  // The proposal: the table names the baseline by its word, and every other
+  // output by the compensation the measurement produced.
+  await expect(dialog.locator('[data-sync-plan]')).toBeVisible({ timeout: 120_000 });
+  await expect(dialog.getByRole('button', { name: 'TV baseline' })).toBeVisible();
 
   // The sequence behind that screen: one train per device, in the order the
   // selection screen checked them, no extension — every beat was answered, so

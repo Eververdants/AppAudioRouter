@@ -35,7 +35,6 @@ export function SelectDevices({
       transition={FADE}
       transformTemplate={MAIN_THREAD_TRANSFORM}
     >
-      <p className="mt-2 text-xs leading-relaxed text-text-secondary">{t('calibration.intro')}</p>
       <fieldset className="mt-4">
         <legend className="text-xs font-medium text-text-muted">
           {t('calibration.pickDevices')}
