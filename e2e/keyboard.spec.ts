@@ -113,7 +113,7 @@ test('search narrows the app list', async ({ page }) => {
 
   await expect(appRow(page, 'game.exe')).toBeVisible();
   await expect(appRow(page, 'music.exe')).toBeHidden();
-  await expect(page.getByText('No app matches the search')).toBeHidden();
+  await expect(page.getByText('No match')).toBeHidden();
 
   // Escape clears the box the way it does everywhere else.
   await page.getByLabel('Search apps').press('Escape');

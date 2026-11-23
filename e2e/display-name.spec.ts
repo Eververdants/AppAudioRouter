@@ -59,7 +59,7 @@ test.describe('display names', () => {
     await expect(appRow(page, 'music.exe')).toBeVisible();
     // A name that matches neither means no match, not "nothing is playing".
     await search.fill('nothing-matches-this');
-    await expect(page.getByText('No app matches the search')).toBeVisible();
+    await expect(page.getByText('No match')).toBeVisible();
   });
 
   test('a retitle is a swap on stage, not a list change in the log', async ({ page }) => {

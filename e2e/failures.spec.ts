@@ -97,7 +97,7 @@ test('a read that refused is not an empty list', async ({ page }) => {
   await page.locator('[data-view="router"]').click();
   await expect(page.getByRole('heading', { name: 'Apps' })).toBeVisible();
 
-  await expect(page.getByText('Could not read which apps are playing sound')).toBeVisible();
+  await expect(page.getByText('Could not read apps')).toBeVisible();
   // The reason travels with it, and so does the one action that answers it.
   await expect(page.getByText('list_sessions failed (injected)')).toBeVisible();
 

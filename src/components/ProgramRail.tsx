@@ -1,4 +1,4 @@
-import { Fragment, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import type { AudioSession } from '@/lib/types';
@@ -9,13 +9,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { useProgramRoutes } from '@/hooks/useProgramRoutes';
 import { FADE, MAIN_THREAD_TRANSFORM, SPRING_GLIDE, SPRING_TAP } from '@/lib/motion';
 import { isEditableTarget } from '@/lib/productionGuards';
-import {
-  heardDevices,
-  programEntryOf,
-  programOwners,
-  programRows,
-  type ProgramRow,
-} from '@/lib/routes';
+import { heardDevices, programOwners, programRows, type ProgramRow } from '@/lib/routes';
 import { useRouterStore } from '@/stores/routerStore';
 
 /**
@@ -38,7 +32,6 @@ export function ProgramRail() {
   const sessionsLoaded = useRouterStore((s) => s.sessionsLoaded);
   const selectedPids = useRouterStore((s) => s.selectedPids);
   const routedPids = useRouterStore((s) => s.routedPids);
-  const feeds = useRouterStore((s) => s.feeds);
   // The route each row reads, keyed by its lowest pid: a program's sibling
   // processes carry the same route as the one holding it, so the row of a
   // browser whose route lives on another process still says where its sound
@@ -285,19 +278,15 @@ export function ProgramRail() {
               {loading ? (
                 <>
                   <Spinner size={16} className="text-text-muted/60" />
-                  <p className="text-xs leading-relaxed text-text-muted">{t('rail.reading')}</p>
+                  <p className="text-xs text-text-muted">{t('rail.reading')}</p>
                 </>
               ) : readFailed ? (
                 <>
                   <Icon name="alert" size={20} className="text-error/80" />
-                  <p className="text-xs leading-relaxed text-text-secondary">
-                    {t('rail.readFailed')}
-                  </p>
+                  <p className="text-xs text-text-secondary">{t('rail.readFailed')}</p>
                   {/* The reason, in the backend's own words, and the one action
                       that answers it. */}
-                  <p className="max-w-[30ch] text-xs leading-relaxed text-text-muted">
-                    {sessionsError}
-                  </p>
+                  <p className="max-w-[30ch] font-mono text-xs text-text-muted">{sessionsError}</p>
                   <button
                     type="button"
                     onClick={() => void refreshSessions()}
@@ -307,12 +296,9 @@ export function ProgramRail() {
                   </button>
                 </>
               ) : (
-                <>
-                  {!searching && <Icon name="output" size={20} className="text-text-muted/60" />}
-                  <p className="text-xs leading-relaxed text-text-muted">
-                    {searching ? t('rail.noMatch') : t('rail.empty')}
-                  </p>
-                </>
+                <p className="text-xs text-text-muted">
+                  {searching ? t('rail.noMatch') : t('rail.empty')}
+                </p>
               )}
             </motion.div>
           )}
@@ -325,10 +311,6 @@ export function ProgramRail() {
         <AnimatePresence initial={false}>
           {visiblePrograms.map((program) => {
             const isSelected = selectedPids.includes(program.pid);
-            // How many wires leave this program, read through its owner: the
-            // route and the feed map are both keyed by the holder pid.
-            const feedOwner = programEntryOf(sessions, feeds, program.pid);
-            const feedCount = feedOwner === undefined ? 0 : (feeds[feedOwner]?.length ?? 0);
             return (
               <RailRow
                 key={program.key}
@@ -338,7 +320,6 @@ export function ProgramRail() {
                   (id) => nameById.get(id) ?? null,
                 )}
                 direct={heardAway(program.pid)}
-                feedCount={feedCount}
                 isSelected={isSelected}
                 isSubject={selectedPids[0] === program.pid}
                 // The route is the program's, held under whichever process it
@@ -381,7 +362,6 @@ const RailRow = memo(function RailRow({
   targets,
   targetNames,
   direct,
-  feedCount,
   isSelected,
   isSubject,
   stopOwner,
@@ -394,8 +374,6 @@ const RailRow = memo(function RailRow({
   targetNames: Array<string | null>;
   /** Where an unrouted programme really plays, when it is not the default. */
   direct: string | null;
-  /** How many inputs this program's audio feeds, read through its owner. */
-  feedCount: number;
   isSelected: boolean;
   isSubject: boolean;
   stopOwner: number;
@@ -405,49 +383,21 @@ const RailRow = memo(function RailRow({
   const toggleProcessSelection = useRouterStore((s) => s.toggleProcessSelection);
   const stopRoute = useRouterStore((s) => s.stopRoute);
   const joined = isSelected && !isSubject;
-  // The window names the program something a person can read; the exe is the
-  // identity this app remembers and routes by, so it stays on the record line
-  // whenever it says something the name does not. "Music" over
-  // "music.exe" is not two facts — it is one fact spelled twice, and it used to
-  // spend the whole line doing it, pushing the PID (the address the route is
-  // written under) off the end.
+  // One name and one destination. The window names the program; the second
+  // fact is only where its sound goes — a programme on the default has
+  // nothing to add, and a row that said "system default" on every line would
+  // be printing the same word down the whole column.
   const name = program.name ?? program.exe;
-  const exeStem = program.exe.replace(/\.exe$/i, '');
-  const exeDiffers =
-    program.name !== null &&
-    program.name.toLowerCase() !== program.exe.toLowerCase() &&
-    program.name.toLowerCase() !== exeStem.toLowerCase();
-  // The names the second line can honestly print: a device that has left the
-  // list contributes nothing rather than a GUID — and when none of them can be
-  // named, the count stands in below.
   const namedTargets = targetNames.filter((entry): entry is string => entry !== null);
-
-  /**
-   * The record line's facts, in order: where the sound goes, then what it
-   * feeds. A programme with no route says the one surprising thing it can — a
-   * device other than the default — and keeps its exe when the name hides it.
-   * One name, then a count: the rail is a column, not the rack, and two device
-   * names on a 300px row clip into "HDMI output · …". The main output leads
-   * and the rest fold into a +n; the rack below names every one of them.
-   */
-  const parts: { key: string; text: string; mono?: boolean }[] = [];
-  if (targets.length > 0) {
-    const [mainTarget, ...remaining] = namedTargets;
-    if (mainTarget !== undefined) {
-      parts.push({ key: 'device', text: mainTarget });
-      if (remaining.length > 0) {
-        parts.push({ key: 'more', text: `+${remaining.length}` });
-      }
-    } else {
-      parts.push({ key: 'count', text: t('rail.outputsCount', { n: targets.length }) });
-    }
-    if (feedCount > 0) {
-      parts.push({ key: 'feeds', text: t('rail.feedsCount', { n: feedCount }) });
-    }
-  } else {
-    if (direct !== null) parts.push({ key: 'direct', text: direct });
-    if (exeDiffers) parts.push({ key: 'exe', text: program.exe, mono: true });
-  }
+  const [mainTarget] = namedTargets;
+  const destination =
+    targets.length > 0
+      ? mainTarget !== undefined
+        ? targets.length > 1
+          ? `${mainTarget} +${targets.length - 1}`
+          : mainTarget
+        : null
+      : direct;
 
   return (
     <motion.div
@@ -462,35 +412,27 @@ const RailRow = memo(function RailRow({
       transition={FADE}
       transformTemplate={MAIN_THREAD_TRANSFORM}
       className={`group/row relative ${
-        // The row carrying the selection pane sits below every other
-        // row. Rows paint in document order, so a pane travelling
-        // downwards would otherwise start out *over* the row being
-        // left — its icon and name spend the first frames of the
-        // slide buried under the moving pane, which reads as the
-        // icon flickering. Under them the pane slips beneath instead.
+        // The row carrying the selection pane sits below every other row, so
+        // a pane travelling downwards slips beneath the rows it crosses
+        // instead of burying their icons for the first frames of the slide.
         isSubject ? 'z-0' : 'z-10'
-      } flex min-h-[48px] items-center rounded-ctl px-2 transition-colors ${
+      } flex h-10 items-center gap-2 rounded-ctl px-2 transition-colors ${
         isSelected ? '' : 'hover:bg-surface-hover'
       }`}
     >
-      {/* The selection is one object that moves, not a class that is
-          switched on: picking another programme slides the pane off
-          one row and onto the next, which is the only cue that says
-          "the stage switched to this one" without words. The rows
-          added to the batch get a quieter wash — several programmes
-          are going to be changed at once, and only one of them is the
-          one being shown. Both are rounded rectangles rather than
-          capsules, with an accent rule at the leading edge: a pill
-          swallows the row's own shape, and the list is a list of rows. */}
+      {/* The selection is one object that moves, not a class that is switched
+          on: picking another programme slides the pane off one row and onto
+          the next, which is the only cue that says "the stage switched to this
+          one" without words. The rows added to the batch get a quieter wash —
+          several programmes are going to be changed at once, and only one of
+          them is the one being shown. */}
       {isSubject ? (
         <motion.span
           layoutId="rail-selection"
           transition={SPRING_GLIDE}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-ctl bg-surface"
-        >
-          <span className="absolute inset-y-0 left-0 w-[2px] bg-accent" />
-        </motion.span>
+          className="pointer-events-none absolute inset-0 rounded-ctl bg-surface"
+        />
       ) : joined ? (
         <span
           aria-hidden="true"
@@ -498,141 +440,80 @@ const RailRow = memo(function RailRow({
         />
       ) : null}
 
-      <div className="relative flex min-w-0 flex-1 items-center gap-2">
-        <button
-          type="button"
-          onClick={(event) => {
-            // Ctrl+click adds to the batch the same way the + on the row
-            // does; either gesture is fine, both are explicit. Nothing
-            // here depends on the user knowing a modifier exists.
-            if (event.ctrlKey || event.metaKey) {
-              toggleProcessSelection(program.pid);
-            } else {
-              selectProcess(program.pid);
-            }
-          }}
-          // The selection pane is aria-hidden decoration, so this button is
-          // where the state enters the tree: `aria-current` is what makes
-          // "the stage switched to this programme" a thing a screen reader
-          // can hear instead of something only the eye saw slide.
-          aria-current={isSubject ? 'true' : undefined}
-          // No press scale on the row's text: the pane sliding onto it is the
-          // feedback, and a block of words that shrinks 4% under the pointer
-          // reads as a twitch rather than as a press.
-          className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-        >
-          {/* The executable's own icon, in a slot that is its size
-            whether the pixels have arrived or not. */}
-          <ProcessIcon exeName={program.exe} name={name} size={16} />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium text-text-primary">{name}</span>
-            {/* One identity, and a light count of where the sound goes — the
-              device names live on the rack, so the row carries only the numbers
-              (plus the one fact the rack cannot show: an unrouted programme
-              heard somewhere other than the default). The PID is the address
-              the route is written under, so it stays. */}
-            <span
-              title={`${program.exe} · ${t('rail.pid', { pid: program.pid })}${direct !== null ? ` → ${direct}` : ''}`}
-              className="flex min-w-0 items-center text-xs text-text-muted"
-            >
-              {/* The line is a flex row, not one truncating string: the PID is
-                  the address the route is written under, so it never pays for
-                  the device names' width — it sits outside the truncating
-                  span, and the names clip first. The separator before it is
-                  outside too, so a name that clips cannot eat the rule and
-                  leave "HDMI output · … PID". */}
-              {parts.length > 0 && (
-                <>
-                  <span className="min-w-0 truncate">
-                    {parts.map((part, index) => (
-                      <Fragment key={part.key}>
-                        {index > 0 && (
-                          <span aria-hidden="true" className="opacity-50">
-                            {' · '}
-                          </span>
-                        )}
-                        <span className={part.mono ? 'font-mono tabular-nums' : undefined}>
-                          {part.text}
-                        </span>
-                      </Fragment>
-                    ))}
-                  </span>
-                  <span aria-hidden="true" className="flex-none px-1 opacity-50">
-                    ·
-                  </span>
-                </>
-              )}
-              {/* The PID is print, not prose: micro mono, so it names the
-                  process the route is addressed under without paying for the
-                  device name's width. */}
-              <span className="flex-none font-mono text-micro tabular-nums">
-                {t('rail.pid', { pid: program.pid })}
-              </span>
-            </span>
-          </span>
-        </button>
-
-        {/* Include this one in the selection the rack's plug buttons act on.
-          Replacing Ctrl+click with a control someone can see is the whole
-          point: a batch of five programmes is not something a user should
-          discover they made. It leads the row visually (`order-first`) the
-          way a list checkbox does everywhere else, at full ink — a control
-          this load-bearing does not wait for a hover to exist. The DOM order
-          still puts the name button first: the row is addressed by opening
-          the programme, and the checkbox is the batch's addendum. */}
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={isSelected}
-          data-select-toggle
-          title={t('rail.selectHint')}
-          aria-label={t('rail.selectHint')}
-          onClick={() => toggleProcessSelection(program.pid)}
-          className={`hit pressable order-first flex h-4 w-4 flex-none items-center justify-center rounded-ctl border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
-            isSelected
-              ? 'border-accent bg-accent text-accent-ink'
-              : 'border-line text-text-muted hover:border-text-muted hover:text-accent'
-          }`}
-        >
-          {/* The tick only exists on a checked box: drawn grey in the rest
-              state it would read as "already picked" — an empty box is the
-              standard rest shape, and the hover's accent already says the
-              box is live. */}
-          {isSelected && <Icon name="check" size={10} strokeWidth={2.25} />}
-        </button>
-
-        {/* The stop slot is always here, even on a row with nothing to stop:
-            a column that shifts left by a button's width the moment a route
-            lands is not one. */}
-        <span
-          className={`flex h-6 w-6 flex-none items-center justify-center ${
-            targets.length > 0
-              ? // Invisible is not the same as inert: a control that cannot be
-                // seen must not be able to be hit, or a pointer crossing the row
-                // on its way somewhere else stops a route. It comes back under
-                // the pointer, under the keyboard, and on any machine that has
-                // no hover at all — a touch screen gets the control the mouse
-                // gets, not an empty space where it should be.
-                'pointer-events-none scale-75 opacity-0 transition duration-200 group-focus-within/row:pointer-events-auto group-focus-within/row:scale-100 group-focus-within/row:opacity-100 group-hover/row:pointer-events-auto group-hover/row:scale-100 group-hover/row:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:scale-100 [@media(hover:none)]:opacity-100'
-              : ''
-          }`}
-        >
-          {targets.length > 0 && (
-            // Stopping sends the programme's sound back to the system
-            // default — harmless, but baffling when it happens under an
-            // accidental click, so it asks first.
-            <ConfirmButton
-              variant="icon"
-              label={t('rail.stopRoute')}
-              confirmLabel={t('rail.stopRouteConfirm')}
-              onConfirm={() => {
-                void stopRoute(stopOwner);
-              }}
-              icon={<Icon name="close" size={10} strokeWidth={2} />}
-            />
-          )}
+      <button
+        type="button"
+        onClick={(event) => {
+          // Ctrl+click adds to the batch the same way the checkbox does; the
+          // everyday path stays one program at a time.
+          if (event.ctrlKey || event.metaKey) {
+            toggleProcessSelection(program.pid);
+          } else {
+            selectProcess(program.pid);
+          }
+        }}
+        // The selection pane is decoration, so this button is where the state
+        // enters the tree: `aria-current` makes "the stage switched to this
+        // programme" something a screen reader can hear.
+        aria-current={isSubject ? 'true' : undefined}
+        className="relative flex min-w-0 flex-1 items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+      >
+        <ProcessIcon exeName={program.exe} name={name} size={16} />
+        <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary">
+          {name}
         </span>
-      </div>
+      </button>
+
+      {/* Include this one in the selection the rack's plug buttons act on. It
+          leads the row visually (`order-first`) the way a list checkbox does
+          everywhere else, and stays quiet until the row is hovered or checked
+          — the DOM order still puts the name first, so the row is addressed by
+          opening the programme. */}
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={isSelected}
+        data-select-toggle
+        aria-label={t('rail.selectHint')}
+        onClick={() => toggleProcessSelection(program.pid)}
+        className={`hit pressable order-first flex h-4 w-4 flex-none items-center justify-center rounded-ctl border outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          isSelected
+            ? 'border-accent bg-accent text-accent-ink'
+            : 'border-line text-text-muted opacity-0 hover:border-text-muted group-focus-within/row:opacity-100 group-hover/row:opacity-100'
+        }`}
+      >
+        {isSelected && <Icon name="check" size={10} strokeWidth={2.25} />}
+      </button>
+
+      {destination !== null && (
+        <span className="relative min-w-0 max-w-[45%] flex-none truncate text-xs text-text-muted">
+          {destination}
+        </span>
+      )}
+
+      {/* The stop slot is always here, even on a row with nothing to stop: a
+          column that shifts left by a button's width the moment a route lands
+          is not one. */}
+      <span
+        className={`relative flex h-6 w-6 flex-none items-center justify-center ${
+          targets.length > 0
+            ? 'pointer-events-none scale-75 opacity-0 transition duration-200 group-focus-within/row:pointer-events-auto group-focus-within/row:scale-100 group-focus-within/row:opacity-100 group-hover/row:pointer-events-auto group-hover/row:scale-100 group-hover/row:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:scale-100 [@media(hover:none)]:opacity-100'
+            : ''
+        }`}
+      >
+        {targets.length > 0 && (
+          // Stopping sends the programme's sound back to the system default —
+          // harmless, but baffling under an accidental click, so it asks first.
+          <ConfirmButton
+            variant="icon"
+            label={t('rail.stopRoute')}
+            confirmLabel={t('rail.stopRouteConfirm')}
+            onConfirm={() => {
+              void stopRoute(stopOwner);
+            }}
+            icon={<Icon name="close" size={10} strokeWidth={2} />}
+          />
+        )}
+      </span>
     </motion.div>
   );
 });
