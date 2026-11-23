@@ -110,19 +110,32 @@ export function bridgeCore(initial: BridgeState): void {
 
   const handlers = new Map<string, CommandHandler>();
 
+  // Tauri rejects with the command's Err string, never with a JavaScript Error.
+  // The fake's domain handlers are ordinary TS and naturally throw Errors, so
+  // the one boundary that stands in for IPC has to translate them — otherwise
+  // the UI's String(e) reads "Error: ..." here and plain "..." in the shell.
+  const refuse = (e: unknown): never => {
+    throw e instanceof Error ? e.message : e;
+  };
+
   const invoke = (cmd: string, args: Record<string, unknown> | undefined): unknown => {
     const payload = args ?? {};
     state.calls.push({ cmd, args: payload });
-    if (state.failing.includes(cmd)) throw new Error(`${cmd} failed (injected)`);
-    // The command's own answer is registered by the domain its body belongs to.
-    // Recording the call and honouring `failing` happen here, ahead of every
-    // handler, so an injected refusal reads the same whichever file the body
-    // lives in; a command nobody claimed — a window control, the clipboard,
-    // anything else the shell offers — is answered with nothing rather than with
-    // an error the UI would have to survive.
-    const handler = handlers.get(cmd);
-    if (handler !== undefined) return handler(payload);
-    return null;
+    try {
+      if (state.failing.includes(cmd)) throw new Error(`${cmd} failed (injected)`);
+      // The command's own answer is registered by the domain its body belongs
+      // to. Recording the call and honouring `failing` happen here, ahead of
+      // every handler, so an injected refusal reads the same whichever file the
+      // body lives in; a command nobody claimed — a window control, the
+      // clipboard, anything else the shell offers — is answered with nothing
+      // rather than with an error the UI would have to survive.
+      const handler = handlers.get(cmd);
+      if (handler === undefined) return null;
+      const result = handler(payload);
+      return result instanceof Promise ? result.catch(refuse) : result;
+    } catch (e) {
+      return refuse(e);
+    }
   };
 
   // The fake's own event plumbing: what the app subscribes through, and the one

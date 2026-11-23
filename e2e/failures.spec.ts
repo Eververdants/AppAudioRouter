@@ -45,6 +45,10 @@ test('a plug the backend rejects leaves the app where it was', async ({ page }) 
   // words are evidence for a report, not the first thing to read — and the card
   // says where the whole record lives instead of being the only place it exists.
   await expect(page.getByRole('alert')).toContainText('apply_route failed (injected)');
+  // Tauri hands the command's Err string over verbatim. A JavaScript Error's
+  // "Error: " prefix here would mean the fake bridge, not the backend, wrote
+  // the sentence the user is being asked to report.
+  await expect(page.getByRole('alert')).not.toContainText('Error:');
   await page.getByRole('button', { name: 'See the record' }).click();
   await expect(page.locator('[data-view="activity"]')).toHaveAttribute('aria-current', 'page');
   // Scoped to the record: the card that offered the door is on its way out, and
