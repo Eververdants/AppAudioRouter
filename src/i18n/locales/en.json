@@ -282,8 +282,7 @@
     "errorsOnly": "Failures",
     "copy": "Copy",
     "copied": "Copied",
-    "copyFailed": "Copy failed",
-    "diagnose": "Diagnose"
+    "copyFailed": "Copy failed"
   },
   "toast": {
     "routedOne": "{{process}} → {{device}}",
@@ -296,9 +295,7 @@
     "feededManyNoCarrier": "{{n}} rules noted for {{target}}, but nothing is connected yet — pick a loopback endpoint pair in Settings.",
     "undo": "Undo",
     "dismiss": "Dismiss",
-    "openLog": "See the record",
-    "why": "Why",
-    "whyTitle": "Open the signal-path diagnosis and see what happened along the path"
+    "openLog": "See the record"
   },
   "log": {
     "calibrationMeasured": "Measured: {{list}}",
@@ -404,39 +401,5 @@
     "feedTapFailed": "The feed from {{source}} stopped: its audio is no longer reaching the carrier",
     "syncSaved": "Synced {{list}}",
     "syncSavedItem": "{{device}} {{ms}} ms"
-  },
-  "diag": {
-    "title": "Diagnostics",
-    "reading": "Reading the path…",
-    "subject": "{{program}}",
-    "nothingSelected": "nothing selected",
-    "envBuild": "Windows build {{build}}",
-    "envBuildUnknown": "Windows build unknown",
-    "envWebview": "WebView2 {{version}}",
-    "envWebviewUnknown": "WebView2 version unknown",
-    "recheck": "Re-check",
-    "copy": "Copy report",
-    "copied": "Copied",
-    "copyFailed": "Copy failed",
-    "save": "Save report",
-    "saved": "Diagnosis report saved: {{path}}",
-    "saveFailed": "Failed to save the diagnosis report: {{error}}",
-    "revealFailed": "The report was saved, but the folder could not be opened: {{error}}",
-    "failed": "The path could not be read.",
-    "close": "Close",
-    "state": {
-      "ok": "Nominal",
-      "warn": "One warning",
-      "fail": "A failure",
-      "unknown": "Could not read"
-    },
-    "stage": {
-      "session": "Session",
-      "endpoint": "Capture",
-      "engine": "Engine",
-      "mirror": "Copy",
-      "feed": "Feeds",
-      "output": "Output"
-    }
   }
 }

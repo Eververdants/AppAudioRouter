@@ -20,19 +20,6 @@ export interface JournalState {
    */
   view: WorkView;
   /**
-   * Whether the diagnostics sheet is standing over the surface. A sheet, not a
-   * view: it reports on demand from the error card's "why" or the log page,
-   * and closes back onto whatever the user was doing.
-   */
-  diagnosticsOpen: boolean;
-  /**
-   * The program a diagnostics visit is about, when a door named one. `null`
-   * leaves the page its own pick — the first routed program, then the first
-   * sounding one, then anything — which is the program a person asking "why is
-   * this silent" would have picked in.
-   */
-  diagnosticsPid: number | null;
-  /**
    * The sync assistant, standing over whatever surface opened it. `null` while
    * it is closed; otherwise the outputs it opens with already checked — a
    * route group passes its own, the settings page passes what is routed.
@@ -65,14 +52,6 @@ export interface JournalActions {
   dismissError: () => void;
   /** Which surface the window shows. */
   setView: (view: WorkView) => void;
-  /**
-   * Open the diagnostics sheet, optionally naming the program the visit is
-   * about. The door the error card's "why" and the log page share —
-   * navigation, never a diagnosis of its own.
-   */
-  openDiagnostics: (pid?: number) => void;
-  /** Take the diagnostics sheet down; the surface under it never moved. */
-  closeDiagnostics: () => void;
   /**
    * Open the sync assistant with these outputs checked. The group a caller
    * stands on passes its own outputs; the settings page passes whatever is

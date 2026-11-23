@@ -38,7 +38,6 @@ export function Toast() {
   const errorNotice = useRouterStore((s) => s.errorNotice);
   const dismissError = useRouterStore((s) => s.dismissError);
   const setView = useRouterStore((s) => s.setView);
-  const openDiagnostics = useRouterStore((s) => s.openDiagnostics);
   // A feed lands as a *rule* even when nothing can carry it yet; whether the
   // carrier stands decides which sentence the offer's card says. Reading the
   // carrier here, at render time, keeps the store's snapshot shape untouched —
@@ -120,8 +119,7 @@ export function Toast() {
 
   // The card unmounts with the press, so the caret needs a host that stays: the
   // title bar's chosen view key is always present and always able, the way the
-  // settings page keeps its back button for a dialog whose opener has gone. The
-  // "why" door needs none of this — the sheet it opens takes the caret itself.
+  // settings page keeps its back button for a dialog whose opener has gone.
   const focusHost = () => {
     const host =
       document.querySelector<HTMLElement>('header [aria-current="page"]') ??
@@ -181,19 +179,6 @@ export function Toast() {
                 an error nobody asked for still has to be dismissable by hand,
                 and a sticky one has nothing else to take it away. */}
             <div className="flex flex-none items-center gap-1">
-              {/* The "why" door: the diagnostics page walks the path this
-                  failure happened on and answers in sentences. */}
-              <button
-                type="button"
-                onClick={() => {
-                  openDiagnostics();
-                  dismissError();
-                }}
-                title={t('toast.whyTitle')}
-                className="pressable h-6 rounded-ctl px-2 text-xs font-medium text-accent outline-none hover:bg-accent-muted focus-visible:ring-2 focus-visible:ring-accent/60"
-              >
-                {t('toast.why')}
-              </button>
               {/* The record keeps the whole story. */}
               <button
                 type="button"

@@ -17,8 +17,7 @@ import {
 // double-mount cannot orphan the first subscription.
 let activeResizeToken: unknown = null;
 
-/** The three places the window can be. Diagnostics is not one of them: it is
- *  a sheet the error card and the record open over wherever the user stands. */
+/** The three places the window can be. */
 type NavKey = 'shell.nav.routing' | 'shell.nav.activity' | 'shell.nav.settings';
 
 const ITEMS: { id: WorkView; labelKey: NavKey; icon: IconName }[] = [

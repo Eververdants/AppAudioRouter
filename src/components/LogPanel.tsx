@@ -67,7 +67,6 @@ const LogRow = memo(function LogRow({ log }: { log: LogEntry }) {
 export function LogPanel() {
   const { t } = useTranslation();
   const logs = useRouterStore((s) => s.logs);
-  const openDiagnostics = useRouterStore((s) => s.openDiagnostics);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [errorsOnly, setErrorsOnly] = useState(false);
   const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle');
@@ -135,13 +134,6 @@ export function LogPanel() {
               },
             ]}
           />
-          <button
-            type="button"
-            onClick={() => openDiagnostics()}
-            className="pressable h-6 rounded-ctl px-2 text-xs text-text-muted outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60"
-          >
-            {t('logPanel.diagnose')}
-          </button>
           <button
             type="button"
             onClick={() => void copyAll()}

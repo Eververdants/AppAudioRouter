@@ -46,8 +46,6 @@ export const initialState: RouterData = {
   errorNotice: null,
   applying: false,
   view: 'router',
-  diagnosticsOpen: false,
-  diagnosticsPid: null,
   syncOpen: null,
   unreadErrors: 0,
   // Why the last enumeration of each list failed, in the backend's own words.

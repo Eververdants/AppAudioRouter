@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { DiagnosticsSheet } from '@/components/DiagnosticsSheet';
 import { DeviceRack } from '@/components/rack/DeviceRack';
 import { LogPanel } from '@/components/LogPanel';
 import { ProgramRail } from '@/components/ProgramRail';
@@ -70,7 +69,6 @@ export default function App() {
   // are standing.
   const view = useRouterStore((s) => s.view);
   const setView = useRouterStore((s) => s.setView);
-  const diagnosticsOpen = useRouterStore((s) => s.diagnosticsOpen);
   // The sync assistant is opened by two surfaces — a route group's band and the
   // settings page — and stands over the window, so the window owns it.
   const devices = useRouterStore((s) => s.devices);
@@ -353,11 +351,9 @@ export default function App() {
       )}
 
       {/* Last children, so they cover every surface: the standing offer to undo
-          the route that was just applied, the card for what just failed, the
-          diagnostics sheet they can call up, and the sync assistant a group's
-          band or the settings page opens. */}
+          the route that was just applied, the card for what just failed, and
+          the sync assistant a group's band or the settings page opens. */}
       <Toast />
-      {diagnosticsOpen && <DiagnosticsSheet />}
       {syncOpen !== null && (
         <SyncAssistant devices={devices} initialIds={syncOpen} onClose={closeSync} />
       )}

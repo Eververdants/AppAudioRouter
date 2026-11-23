@@ -55,11 +55,6 @@ export function createJournalSlice(set: SetRouterState, get: GetRouterState): Jo
 
     setView: (view) => set(view === 'activity' ? { view, unreadErrors: 0 } : { view }),
 
-    openDiagnostics: (pid) =>
-      set({ diagnosticsOpen: true, diagnosticsPid: pid === undefined ? null : pid }),
-
-    closeDiagnostics: () => set({ diagnosticsOpen: false }),
-
     openSync: (deviceIds) => set({ syncOpen: [...deviceIds] }),
 
     closeSync: () => set({ syncOpen: null }),

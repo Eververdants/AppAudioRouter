@@ -10,7 +10,6 @@ import type {
   FeedCarrier,
   FeedOutcome,
   OsSupport,
-  PathStage,
   ProcessIcon,
   RememberedFeed,
   RememberedRoute,
@@ -23,23 +22,6 @@ import type {
 
 export async function listDevices(): Promise<AudioDevice[]> {
   return invoke<AudioDevice[]>('list_devices');
-}
-
-/** The signal path, explained: one snapshot, never polled. */
-export async function diagnosePath(pid?: number): Promise<PathStage[]> {
-  return invoke<PathStage[]>('diagnose_path', pid === undefined ? undefined : { pid });
-}
-
-/** Keep one diagnosis report under `app_data_dir/diagnostics/`; answers with
- * the file it wrote, ready for `revealInExplorer`. */
-export async function exportDiagnosis(text: string): Promise<string> {
-  return invoke<string>('export_diagnosis', { text });
-}
-
-/** Open the file manager with a file this app wrote selected. The backend
- * only locates paths inside its own data directory. */
-export async function revealInExplorer(path: string): Promise<void> {
-  await invoke('reveal_in_explorer', { path });
 }
 
 /** What an import reports: what it wrote, what it left, where the backup went. */

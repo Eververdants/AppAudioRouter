@@ -282,8 +282,7 @@
     "errorsOnly": "只看失败",
     "copy": "复制记录",
     "copied": "已复制",
-    "copyFailed": "复制失败",
-    "diagnose": "诊断"
+    "copyFailed": "复制失败"
   },
   "toast": {
     "routedOne": "{{process}} → {{device}}",
@@ -296,9 +295,7 @@
     "feededManyNoCarrier": "已记下 {{n}} 条送入 {{target}} 的规则；还没接通——先到设置里选一对回环端点。",
     "undo": "撤销",
     "dismiss": "不再显示",
-    "openLog": "看记录",
-    "why": "为什么",
-    "whyTitle": "打开信号路径诊断，看这条路径上发生了什么"
+    "openLog": "看记录"
   },
   "log": {
     "calibrationMeasured": "校准实测：{{list}}",
@@ -404,39 +401,5 @@
     "feedTapFailed": "「{{source}}」的送入断了：音频没能继续写进载体",
     "syncSaved": "同步已保存：{{list}}",
     "syncSavedItem": "{{device}} {{ms}} ms"
-  },
-  "diag": {
-    "title": "诊断",
-    "reading": "正在读取路径…",
-    "subject": "{{program}}",
-    "nothingSelected": "未选择程序",
-    "envBuild": "Windows 内部版本 {{build}}",
-    "envBuildUnknown": "Windows 内部版本未知",
-    "envWebview": "WebView2 {{version}}",
-    "envWebviewUnknown": "WebView2 版本未知",
-    "recheck": "重新检查",
-    "copy": "复制报告",
-    "copied": "已复制",
-    "copyFailed": "复制失败",
-    "save": "保存报告",
-    "saved": "诊断报告已保存：{{path}}",
-    "saveFailed": "保存诊断报告失败：{{error}}",
-    "revealFailed": "报告已保存，但无法打开文件夹：{{error}}",
-    "failed": "无法读取信号路径。",
-    "close": "关闭",
-    "state": {
-      "ok": "正常",
-      "warn": "一处警告",
-      "fail": "存在故障",
-      "unknown": "无法读取"
-    },
-    "stage": {
-      "session": "会话",
-      "endpoint": "捕获",
-      "engine": "引擎",
-      "mirror": "副本",
-      "feed": "送入",
-      "output": "输出"
-    }
   }
 }

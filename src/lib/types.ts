@@ -35,18 +35,6 @@ export interface OsSupport {
   webviewVersion: string | null;
 }
 
-/** One stage of the signal path, as the diagnostics page shows it. A route's
- *  copies are one stage each, so `mirror` can repeat. */
-export interface PathStage {
-  id: 'session' | 'endpoint' | 'engine' | 'mirror' | 'feed' | 'output';
-  state: 'ok' | 'warn' | 'fail' | 'unknown';
-  title: string;
-  detail: string;
-  /** A line of figures (a format, a build) printed in monospace under the
-   *  detail. Absent when the stage has none. */
-  meta?: string;
-}
-
 export interface AudioSession {
   pid: number;
   exe_name: string;

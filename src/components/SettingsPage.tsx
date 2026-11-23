@@ -38,7 +38,6 @@ import { useRouterStore } from '@/stores/routerStore';
  */
 export function SettingsPage({ onBack }: { onBack: () => void }) {
   const devices = useRouterStore((s) => s.devices);
-  const diagnosticsOpen = useRouterStore((s) => s.diagnosticsOpen);
   // The sync assistant is the window's now (a route group opens the same one);
   // this page only stands down its own Escape while it is up.
   const syncOpen = useRouterStore((s) => s.syncOpen);
@@ -82,11 +81,11 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
       // stepper's field, the carrier dropdowns — a listbox that closes
       // itself on Escape carries `data-owns-escape`, so the page stands down
       // for it rather than taking the whole surface down with it. The sync
-      // assistant and the diagnostics sheet own the key for their whole open
-      // life, the same bargain: each hangs its own window capture listener,
-      // and stopPropagation cannot keep a same-node listener from firing, so
-      // the page yields rather than closing underneath the sheet.
-      if (syncOpen !== null || diagnosticsOpen || isEditableTarget(e.target)) return;
+      // assistant owns the key for its whole open life, the same bargain: it
+      // hangs its own window capture listener, and stopPropagation cannot keep
+      // a same-node listener from firing, so the page yields rather than
+      // closing underneath the sheet.
+      if (syncOpen !== null || isEditableTarget(e.target)) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
         onBack();
@@ -94,7 +93,7 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onBack, syncOpen, diagnosticsOpen]);
+  }, [onBack, syncOpen]);
 
   return (
     <div className="flex h-full min-h-0">
