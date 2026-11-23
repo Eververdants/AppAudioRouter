@@ -25,10 +25,14 @@
           /* storage may be unavailable; fall through to the system preference */
         }
         if (theme !== 'light' && theme !== 'dark') {
-          // This build is dark-first: the workspace palette is designed on the
-          // dark plane, and light stays reachable for anyone who chose it on
-          // purpose.
-          theme = 'dark';
+          // No choice yet: follow the system, the same way useTheme does once
+          // React mounts. Hard-coding dark here made the first paint disagree
+          // with the hook's initial state and flashed the other palette.
+          theme =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
         }
         root.classList.toggle('dark', theme === 'dark');
         root.dataset.theme = theme;

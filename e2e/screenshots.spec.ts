@@ -79,10 +79,9 @@ const STATE: BridgeState = {
 
 for (const theme of ['light', 'dark'] as const) {
   test(`capture the ${theme} theme`, async ({ page }) => {
-    // The boot script is dark-first: with no stored preference the window is
-    // dark, whatever the OS says. A capture that wants the light palette has
-    // to ask for it the way a user does — by choosing it — not by emulating a
-    // media query nothing reads any more.
+    // With no stored preference the boot script follows the OS. A capture that
+    // wants a fixed palette asks for it the way a user does — by choosing it —
+    // so the shot is the same whatever machine runs it.
     await page.addInitScript((value) => localStorage.setItem('aar-theme', value), theme);
     await page.emulateMedia({ colorScheme: theme });
 
