@@ -697,6 +697,7 @@ describe('retryRegainedMirrors', () => {
   const AWAY: AudioSession = { pid: 6302, exe_name: 'returning.exe' };
   const IN_FLIGHT: AudioSession = { pid: 6303, exe_name: 'returning.exe' };
   const UNBACKED: AudioSession = { pid: 6304, exe_name: 'returning.exe' };
+  const SUPERSEDED: AudioSession = { pid: 6305, exe_name: 'returning.exe' };
 
   it('re-lands the remembered copy the route lost, once per device', async () => {
     const backend = installBackend();
@@ -720,12 +721,51 @@ describe('retryRegainedMirrors', () => {
       // Not re-remembered — it came out of the memory.
       remember: false,
     });
+    // The notification's own reconciliation has already answered by the time
+    // this retry lands, so the new generation has to be written here. Without
+    // it the next event from the new engine is dropped as stale and the badge
+    // keeps describing the failed engine.
+    expect(state().routedPids[RETURNING.pid]).toEqual(['speakers', 'tv']);
+    expect(state().engineGenerations[RETURNING.pid]).toBe(backend.routeGenerations[RETURNING.pid]);
     expect(lastLog()?.level).toBe('info');
 
     // One try per pair: a device that flaps must not be re-applied — and log —
     // on every notification pass.
     await state().retryRegainedMirrors();
     expect(backend.calls.filter((c) => c.cmd === 'apply_route').length).toBe(1);
+  });
+
+  it('does not put an old retry over a newer engine that landed while it was in the air', async () => {
+    let answer!: () => void;
+    const hold = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const backend = installBackend({ holdRestore: hold });
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [SUPERSEDED],
+      routedPids: { [SUPERSEDED.pid]: ['speakers'] },
+      engineGenerations: { [SUPERSEDED.pid]: 3 },
+      rememberedRoutes: [{ exeName: 'returning.exe', deviceIds: ['speakers', 'tv'] }],
+    });
+
+    const retry = state().retryRegainedMirrors();
+    // Another route claimed this program while the retry was waiting on the
+    // backend. Its generation is the one every later event has to be measured
+    // against, so the retry's older answer must not overwrite it.
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [SUPERSEDED],
+      routedPids: { [SUPERSEDED.pid]: ['speakers', 'headphones'] },
+      engineGenerations: { [SUPERSEDED.pid]: 9 },
+      rememberedRoutes: [{ exeName: 'returning.exe', deviceIds: ['speakers', 'tv'] }],
+    });
+    answer();
+    await retry;
+
+    expect(backend.calls.some((c) => c.cmd === 'apply_route')).toBe(true);
+    expect(state().routedPids[SUPERSEDED.pid]).toEqual(['speakers', 'headphones']);
+    expect(state().engineGenerations[SUPERSEDED.pid]).toBe(9);
   });
 
   it('waits for the device to actually be back in the list', async () => {

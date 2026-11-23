@@ -235,9 +235,18 @@ export function createEngineSlice(set: SetRouterState, get: GetRouterState): Eng
         if (regains.length === 0) continue;
         for (const id of regains) mirrorRetryDecided.add(`${pid}:${id}`);
         try {
-          // The remembered list replays as is — it is the route's own order,
-          // primary first — and not re-remembered: it came out of the memory.
-          await get().routeOne(pid, exeName, [...memory.deviceIds], false);
+          // The notification that queued this retry reconciles the engines as
+          // soon as it has queued it, without waiting for the queue to drain.
+          // That reply pictures the engine that just failed, so the new
+          // generation cannot arrive through it — it has to land here, or every
+          // event the new engine sends is read as stale and dropped.
+          const previousGeneration = get().engineGenerations[pid] ?? 0;
+          const generation = await get().routeOne(pid, exeName, [...memory.deviceIds], false);
+          if ((get().engineGenerations[pid] ?? 0) !== previousGeneration) return;
+          set((s) => ({
+            routedPids: { ...s.routedPids, [pid]: [...memory.deviceIds] },
+            engineGenerations: { ...s.engineGenerations, [pid]: generation },
+          }));
           get().addLog(
             i18next.t('log.mirrorRegained', {
               process: exeName,
