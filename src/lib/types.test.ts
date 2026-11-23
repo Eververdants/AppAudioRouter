@@ -33,13 +33,28 @@ function rustConst(file: string, name: string): number {
   const path = `${REPO}/src-tauri/src/${file}`;
   const source = readFileSync(path, 'utf8');
   const found = source.match(
-    new RegExp(`^[ \\t]*(?:pub\\s+)?const\\s+${name}\\s*:[^=\\n]+=\\s*([0-9_]+)\\s*;`, 'm'),
+    new RegExp(
+      `^[ \\t]*(?:(?:pub(?:\\([^)]*\\))?)\\s+)?const\\s+${name}\\s*:[^=\\n]+=\\s*([0-9_]+)\\s*;`,
+      'm',
+    ),
   );
   if (found === null || found[1] === undefined) {
     throw new Error(
       `src-tauri/src/${file} no longer declares ${name}: the TypeScript twin in ` +
         `src/lib/types.ts lost its counterpart, and the pair has to be re-established.`,
     );
+  }
+  return Number(found[1].replace(/_/g, ''));
+}
+
+/** Read one numeric literal out of the fake bridge's page-side constants.
+ * Playwright injects that file as a script, so the numbers cannot be imported
+ * into a test — reading its source is the only way to bind them. */
+function bridgeConst(name: string): number {
+  const source = readFileSync(`${REPO}/e2e/tauri/constants.ts`, 'utf8');
+  const found = source.match(new RegExp(`^\\s*const\\s+${name}\\s*=\\s*([0-9_]+)\\s*;`, 'm'));
+  if (found === null || found[1] === undefined) {
+    throw new Error(`e2e/tauri/constants.ts no longer declares ${name}`);
   }
   return Number(found[1].replace(/_/g, ''));
 }
@@ -85,6 +100,40 @@ describe('paired TS↔Rust literals', () => {
         .map((name) => `${relative}: ${name}`);
     });
     expect(declarations).toEqual([]);
+  });
+
+  it('bind the fake bridge to the Rust protocol it stands in for', () => {
+    // The fake's beat grid and refusal bounds are literals copied out of Rust.
+    // Without this pair they drift silently: the suite then certifies a wizard
+    // scoring beats no real player ever wrote, which is worse than no suite.
+    const pairs: [string, string, string][] = [
+      ['TONE_BURST_MS', 'audio/calibration.rs', 'TONE_BURST_MS'],
+      ['TONE_REPS_DEFAULT', 'audio/calibration.rs', 'TONE_REPS_DEFAULT'],
+      ['TONE_REPS_MAX', 'audio/calibration.rs', 'TONE_REPS_MAX'],
+      ['LEAD_MS_DEFAULT', 'audio/calibration.rs', 'LEAD_MS_DEFAULT'],
+      ['GAP_MS_DEFAULT', 'audio/calibration.rs', 'GAP_MS_DEFAULT'],
+      ['TAIL_MS_DEFAULT', 'audio/calibration.rs', 'TAIL_MS_DEFAULT'],
+      ['NO_RUN_TOKEN', 'audio/calibration.rs', 'NO_RUN_TOKEN'],
+      ['LEAD_MS_MIN', 'audio/calibration/schedule.rs', 'LEAD_MS_MIN'],
+      ['LEAD_MS_MAX', 'audio/calibration/schedule.rs', 'LEAD_MS_MAX'],
+      ['GAP_MS_MIN', 'audio/calibration/schedule.rs', 'GAP_MS_MIN'],
+      ['GAP_MS_MAX', 'audio/calibration/schedule.rs', 'GAP_MS_MAX'],
+      ['TAIL_MS_MIN', 'audio/calibration/schedule.rs', 'TAIL_MS_MIN'],
+      ['TAIL_MS_MAX', 'audio/calibration/schedule.rs', 'TAIL_MS_MAX'],
+      ['WAIT_BACKSTOP_MS', 'audio/calibration/pump.rs', 'WAIT_BACKSTOP_MS'],
+      ['MAX_DEVICE_ID_LEN', 'audio/routing/endpoints.rs', 'MAX_DEVICE_ID_LEN'],
+      ['DELAY_MAX_MS', 'config.rs', 'DELAY_MAX_MS'],
+      ['PRIMARY_VOLUME_MIN_PERCENT', 'config.rs', 'PRIMARY_VOLUME_MIN_PERCENT'],
+      ['SOURCE_VOLUME_NEUTRAL', 'config.rs', 'SOURCE_VOLUME_NEUTRAL'],
+      ['SOURCE_VOLUME_MAX', 'config.rs', 'SOURCE_VOLUME_MAX'],
+      ['AUDITION_PERIOD_MS', 'audio/calibration/audition.rs', 'PERIOD_MS'],
+      ['AUDITION_MAX_DELAY_MS', 'audio/calibration/audition.rs', 'MAX_DELAY_MS'],
+    ];
+    for (const [bridgeName, file, rustName] of pairs) {
+      expect(`${bridgeName}=${bridgeConst(bridgeName)}`).toBe(
+        `${bridgeName}=${rustConst(file, rustName)}`,
+      );
+    }
   });
 });
 
