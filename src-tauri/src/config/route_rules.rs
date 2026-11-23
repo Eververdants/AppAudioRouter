@@ -228,8 +228,12 @@ impl RouteRulesInner {
 
     /// Bump the cache generation and publish the new list.
     fn commit(&mut self) -> Result<(), String> {
+        // Publish the new generation only once the file is actually on disk.
+        // Bumping it first worked in memory even when the write was refused, so
+        // the rules everyone read afterwards came from a file nobody wrote.
+        persist_json(&self.path, &self.rules)?;
         self.generation += 1;
-        persist_json(&self.path, &self.rules)
+        Ok(())
     }
 }
 
@@ -390,5 +394,30 @@ mod tests {
         map.remove("no-such-rule");
         assert_eq!(map.rules.len(), 1);
         assert_eq!(map.rules[0].id, "r2");
+    }
+
+    /// A refused disk write leaves both halves untouched: the rule list the
+    /// app keeps using and the generation whose compiled cache belongs to it.
+    #[test]
+    fn a_failed_write_leaves_the_rules_and_cache_alone() {
+        let dir = std::env::temp_dir().join(format!("aar-rules-write-{}", std::process::id()));
+        let path = dir.join("route-rules.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        // A directory where the config file should be makes persist_json fail
+        // after it has created the parent, without touching any other test.
+        std::fs::create_dir_all(&path).unwrap();
+        let config = RouteRulesConfig {
+            inner: Mutex::new(RouteRulesInner {
+                path,
+                rules: RouteRuleMap::default(),
+                generation: 0,
+                cache: RuleCache::default(),
+            }),
+        };
+
+        assert!(config.save(rule("r1", "steamapps", false)).is_err());
+        assert!(config.get().is_empty());
+        assert_eq!(config.inner.lock().unwrap().generation, 0);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

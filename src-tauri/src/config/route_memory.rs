@@ -144,6 +144,10 @@ impl RouteConfig {
     /// Save an app's ordered route targets.
     pub fn save_route(&self, exe_name: &str, device_ids: &[String]) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
+        // Keep the old map until the new one is on disk. A failed write must
+        // leave this session reading the same routes the file still holds, or
+        // the UI would remember a route the next launch immediately forgets.
+        let previous = inner.map.routes.clone();
         // Drop any stored key that differs only in case before inserting, so one
         // executable holds exactly one entry. Two entries for one program is how
         // a remembered route ends up applied to two of a browser's processes.
@@ -152,7 +156,11 @@ impl RouteConfig {
             .map
             .routes
             .insert(exe_name.to_string(), DeviceList(device_ids.to_vec()));
-        inner.persist()
+        if let Err(e) = inner.persist() {
+            inner.map.routes = previous;
+            return Err(e);
+        }
+        Ok(())
     }
 
     /// Remove a route mapping.
@@ -302,6 +310,7 @@ mod tests {
             r#"{"routes": {"A.exe": [], "a.exe": ["device-1"], "B.exe": ["device-2"], "b.EXE": ["device-3"]}}"#,
         )
         .unwrap();
+
         let dropped = map.consolidate_case_variants();
         assert_eq!(
             dropped,
@@ -323,5 +332,25 @@ mod tests {
             "a folded file has nothing left to fold"
         );
         assert_eq!(listed_routes(&again), first);
+    }
+
+    /// A file that cannot be written must not leave a route in this session's
+    /// memory that the next launch will not find on disk.
+    #[test]
+    fn a_failed_write_keeps_the_routes_the_file_still_holds() {
+        let dir = std::env::temp_dir().join(format!("aar-memory-write-{}", std::process::id()));
+        let path = dir.join("route-memory.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&path).unwrap();
+        let config = RouteConfig {
+            inner: Mutex::new(RouteConfigInner {
+                path,
+                map: RouteMap::default(),
+            }),
+        };
+
+        assert!(config.save_route("game.exe", &["tv".to_string()]).is_err());
+        assert!(config.get_all_routes().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
