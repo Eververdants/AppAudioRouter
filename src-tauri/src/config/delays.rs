@@ -74,7 +74,10 @@ impl DelayMap {
     /// expected to stay inside the rail, and a silent clamp would leave the two
     /// sides disagreeing about the applied value. A refusal touches nothing.
     fn store(&mut self, device_id: &str, delay_ms: i32) -> Result<(), String> {
-        if delay_ms.abs() > DELAY_MAX_MS {
+        // `abs()` is not total on i32: the minimum value has no positive twin
+        // and panics in debug builds. Compare against both ends instead — a
+        // hand-edited config or a hostile IPC caller can arrive with any i32.
+        if delay_ms < -DELAY_MAX_MS || delay_ms > DELAY_MAX_MS {
             return Err(format!(
                 "delay {delay_ms} ms is outside the supported ±{DELAY_MAX_MS} ms bound"
             ));
@@ -229,7 +232,11 @@ mod tests {
         // Past the rail: refused, and the map is left holding what it held.
         assert!(map.store("big", DELAY_MAX_MS + 1).is_err());
         assert!(map.store("big", -DELAY_MAX_MS - 1).is_err());
+        // The whole i32 domain is a legal argument to the command: the most
+        // negative one must be refused, not take the process down on `abs()`.
+        assert!(map.store("min", i32::MIN).is_err());
         assert!(!map.delays.contains_key("big"), "a refusal stores nothing");
+        assert!(!map.delays.contains_key("min"), "nor does the extreme one");
         // The bound itself is writable.
         map.store("edge", DELAY_MAX_MS).unwrap();
 
