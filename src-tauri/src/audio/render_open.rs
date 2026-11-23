@@ -116,6 +116,10 @@ pub(crate) fn open_render_client(device_id: &str, format: &[u8]) -> Result<OpenR
                 wfx,
                 None,
             )
+            // The bool says whether the second attempt opened the stream. The
+            // probe only picks an order; which pair actually succeeded is what
+            // determines whether Windows is translating samples behind us.
+            .map(|()| false)
             .or_else(|first_error| {
                 client
                     .Initialize(
@@ -126,13 +130,15 @@ pub(crate) fn open_render_client(device_id: &str, format: &[u8]) -> Result<OpenR
                         wfx,
                         None,
                     )
+                    .map(|()| true)
                     .map_err(|retry_error| {
                         log::warn!("render retry with the other flag pair failed: {retry_error}");
                         first_error
                     })
             })
     };
-    initialized.map_err(|e| com_err("Initialize(render)", e))?;
+    let used_fallback = initialized.map_err(|e| com_err("Initialize(render)", e))?;
+    let native = opened_natively(probe_native, used_fallback);
     // SAFETY: valid handle; the client is event-driven, so the handle must
     // stay valid for the lifetime of the stream. Must come after Initialize.
     unsafe {
@@ -170,8 +176,18 @@ pub(crate) fn open_render_client(device_id: &str, format: &[u8]) -> Result<OpenR
         render,
         event,
         buffer_frames,
-        native: probe_native,
+        native,
     })
+}
+
+/// Whether the stream that opened is the bare, no-translation path.
+///
+/// The two attempts are always the opposite of each other, so the fallback
+/// flag flips the probe's answer. The probe itself only decides which pair is
+/// tried first; a device that lies to it still gets a stream, and that stream
+/// must be described by the path that actually opened it.
+fn opened_natively(probe_native: bool, used_fallback: bool) -> bool {
+    probe_native != used_fallback
 }
 
 /// The stream flag pairs to try, in order, for one endpoint.
@@ -248,5 +264,16 @@ mod tests {
             assert!(first & AUDCLNT_STREAMFLAGS_EVENTCALLBACK != 0);
             assert!(fallback & AUDCLNT_STREAMFLAGS_EVENTCALLBACK != 0);
         }
+    }
+
+    /// A lying endpoint changes the diagnosis: the stream still plays, but the
+    /// answer to "is Windows translating samples?" is the path that opened it,
+    /// not the answer the probe gave before either attempt.
+    #[test]
+    fn the_path_that_opened_decides_the_native_report() {
+        assert!(opened_natively(true, false));
+        assert!(!opened_natively(true, true));
+        assert!(!opened_natively(false, false));
+        assert!(opened_natively(false, true));
     }
 }
