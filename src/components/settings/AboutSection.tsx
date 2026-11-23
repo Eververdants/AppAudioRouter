@@ -4,8 +4,8 @@ import { ROW_BUTTON_CLASS, Row } from '@/components/settings/Row';
 import { exportProfile, importProfile, latestProfile, openHelpPage } from '@/lib/invoke';
 import { useRouterStore } from '@/stores/routerStore';
 
-/** The version, the tour, the two ways back to an explanation, and the one file
- *  that carries every memory — as the page's last section. */
+/** The version, the way back to the documentation, and the one file that
+ *  carries every memory — as the page's last section. */
 export function AboutSection({
   language,
   profileBusy,
@@ -20,7 +20,6 @@ export function AboutSection({
   setProfileNote: (note: string | null) => void;
 }) {
   const { t } = useTranslation();
-  const replayWizard = useRouterStore((s) => s.replayWizard);
   const raiseError = useRouterStore((s) => s.raiseError);
   const addLog = useRouterStore((s) => s.addLog);
 
@@ -55,15 +54,6 @@ export function AboutSection({
 
   return (
     <>
-      {/* The tour is acknowledged once per version and never returns on
-                      its own, and there is no other explanation inside the window
-                      — so both ways back to "what did that screen say" live here,
-                      beside the version number a bug report would quote. */}
-      <Row title={t('settings.replayTour')}>
-        <button type="button" onClick={replayWizard} className={ROW_BUTTON_CLASS}>
-          {t('settings.replayTourAction')}
-        </button>
-      </Row>
       <Row title={t('settings.help')}>
         <button
           type="button"

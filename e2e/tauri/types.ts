@@ -66,6 +66,16 @@ export interface BridgeState {
    *  the two capability floors read off it. Unset means a current Windows 11;
    *  a spec staging an older machine overrides it at install time. */
   osSupport?: BridgeOsSupport;
+  /** What `get_startup_notice` answers: `null` for an install that has already
+   *  answered, a first-run notice, or an upgrade's questions. */
+  startupNotice?: BridgeStartupNotice | null;
+}
+
+/** The startup notice shape, mirrored from `install.rs` and `StartupNotice`. */
+export interface BridgeStartupNotice {
+  kind: 'first-run' | 'upgrade';
+  previous_version: string | null;
+  leftover_endpoints: boolean;
 }
 
 /** The `os_support` answer, mirrored from `commands/discovery.rs` — the build

@@ -12,7 +12,7 @@
  * module.
  */
 export function registerShellCommands(): void {
-  const { handlers } = window.__AAR_BRIDGE__;
+  const { handlers, state } = window.__AAR_BRIDGE__;
 
   handlers.set('set_tray_labels', () => null);
   handlers.set('ack_startup_notice', () => null);
@@ -21,7 +21,9 @@ export function registerShellCommands(): void {
   handlers.set('get_close_to_tray', () => false);
   handlers.set('get_autostart', () => false);
   handlers.set('is_silent_launch', () => false);
-  handlers.set('get_startup_notice', () => null);
+  // The default install has already answered: no tour, straight to the board.
+  // A spec staging an upgrade or a fresh install sets `startupNotice`.
+  handlers.set('get_startup_notice', () => state.startupNotice ?? null);
   // The report's door: the fake answers with a path shaped like the real one
   // (`commands/diagnostics.rs` names the file it writes) and locates nothing.
   handlers.set('export_diagnosis', () => {

@@ -23,11 +23,6 @@ export interface ShellActions {
   loadStartupNotice: () => Promise<void>;
   /** Take the notice down and record that this version has run. */
   dismissStartupNotice: () => Promise<void>;
-  /** Put the tour back on the screen. Acking it writes the version that is
-   *  already on file, so replaying changes nothing about this machine — it only
-   *  answers the one question the tour used to be able to answer: what was that
-   *  second screen saying? */
-  replayWizard: () => void;
   toggleCloseToTray: () => Promise<void>;
   toggleAutostart: () => Promise<void>;
 }

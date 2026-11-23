@@ -123,7 +123,7 @@ export function railRow(page: Page, pid: number) {
  */
 export function stopAllRail(page: Page) {
   return page.getByRole('button', {
-    name: /^All back to system default$|^Click again to stop everything$/,
+    name: /^All back to system default$|^Click again to confirm$/,
   });
 }
 
@@ -215,5 +215,5 @@ export function feedTargetRow(page: Page, exeName: string) {
 
 /** The feed search box of the rack's feed group. */
 export function feedSearch(page: Page) {
-  return page.getByRole('textbox', { name: 'Find an app to feed' });
+  return page.getByRole('textbox', { name: 'Find an app to feed into' });
 }

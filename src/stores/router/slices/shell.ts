@@ -48,15 +48,6 @@ export function createShellSlice(set: SetRouterState, get: GetRouterState): Shel
       }
     },
 
-    replayWizard: () => {
-      // The first-run shape: four screens of guide, and none of the questions
-      // that belong to a machine walking in from an older version — those were
-      // answered, or this screen would not be reachable at all.
-      set({
-        startupNotice: { kind: 'first-run', previous_version: null, leftover_endpoints: false },
-      });
-    },
-
     toggleCloseToTray: async () => {
       const next = !get().closeToTray;
       set({ closeToTray: next });

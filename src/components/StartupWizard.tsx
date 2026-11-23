@@ -1,36 +1,32 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { Ring } from '@/components/ui/Ring';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Spinner } from '@/components/ui/Spinner';
-import { Switch } from '@/components/ui/Switch';
-import { detectCarrierPair, matchesCarrier, type CarrierMatch } from '@/lib/carrierDetect';
-import { openCarrierDownload } from '@/lib/invoke';
 import { FADE, MAIN_THREAD_TRANSFORM } from '@/lib/motion';
-import type { FeedCarrier, ResetOutcome } from '@/lib/types';
+import type { ResetOutcome } from '@/lib/types';
 import { useRouterStore } from '@/stores/routerStore';
 
-/** The tour's stops, in the order a new user needs them. */
-type StepId = 'inherit' | 'legacy-endpoints' | 'welcome' | 'board' | 'carrier' | 'background';
+/** The only stops an upgrade earns: what to do with the predecessor's
+ *  settings, and — when it could have left endpoint assignments pinned — the
+ *  offer to hand those back. A fresh install gets no tour: the board is the
+ *  explanation, and a first run has nothing to answer. */
+type StepId = 'inherit' | 'legacy-endpoints';
 
 /**
- * The first run, full-screen. Every earlier version's welcome was two lines in
- * a dialog; this one walks the four things a new user actually needs — what the
- * app is, how the board reads, what feeding another program's input requires,
- * and the two background habits — and gets out of the way.
+ * The upgrade's two questions, and nothing else.
+ *
+ * "Keep" is the whole of what an older version left behind — the routes and
+ * feeds it remembered and every value they were tuned to — and the question is
+ * asked rather than guessed because both answers are reasonable and only the
+ * user knows whose machine this is. The cleanup stands apart from it on
+ * purpose: that one forgets what this app remembers, this one hands Windows
+ * back what it holds.
  *
  * It is a page, not an overlay: it replaces the work area for as long as the
- * un-acknowledged first-run notice stands, so the title bar (and its window
- * controls) stay live. Done, skip, and Escape all acknowledge the notice
- * through the same path the old dialog used, which is what makes this a
- * once-per-version event and never a nag.
- *
- * The carrier step is the reason the tour exists: routing to devices works
- * with nothing installed, but feeding a program's input needs a loopback
- * driver's endpoint pair, and this is the one moment the app can explain that
- * and pair (or fetch) the pair before the user ever wonders why a feed card
- * says 未接通.
+ * un-acknowledged notice stands, so the title bar (and its window controls)
+ * stay live. Done, skip, and Escape all acknowledge the notice, which is what
+ * makes this a once-per-version event and never a nag.
  */
 export function StartupWizard() {
   const { t } = useTranslation();
@@ -38,54 +34,33 @@ export function StartupWizard() {
   const notice = useRouterStore((s) => s.startupNotice);
   const dismiss = useRouterStore((s) => s.dismissStartupNotice);
   const startClean = useRouterStore((s) => s.startClean);
-  const devices = useRouterStore((s) => s.devices);
-  const captureDevices = useRouterStore((s) => s.captureDevices);
-  const feedCarrier = useRouterStore((s) => s.feedCarrier);
-  const setFeedCarrier = useRouterStore((s) => s.setFeedCarrier);
-  const autostart = useRouterStore((s) => s.autostart);
-  const toggleAutostart = useRouterStore((s) => s.toggleAutostart);
-  const closeToTray = useRouterStore((s) => s.closeToTray);
-  const toggleCloseToTray = useRouterStore((s) => s.toggleCloseToTray);
   const resetPinnedEndpoints = useRouterStore((s) => s.resetPinnedEndpoints);
-  /** The inherit question's answer: keeping is the default, and the words
-   * under the choice change with it so neither answer is a blind press. */
+  /** The inherit question's answer: keeping is the default, and the one line
+   *  under the choice changes with it so neither answer is a blind press. */
   const [keepSettings, setKeepSettings] = useState(true);
   const [cleaning, setCleaning] = useState(false);
   /** Why the inherit step could not be carried out, in the backend's own words.
-   * It holds the step: the tour will not be offered to this machine twice, so
-   * advancing past a wipe that failed would report a clean slate that is not. */
+   *  It holds the step: the question will not be offered to this machine twice,
+   *  so advancing past a wipe that failed would report a clean slate that is
+   *  not. */
   const [cleanError, setCleanError] = useState<string | null>(null);
   /** Guards the wipe against a second door reaching it while the first is still
-   * running: Skip and Escape are not buttons the `cleaning` flag can disable. */
+   *  running: Skip and Escape are not buttons the `cleaning` flag can disable. */
   const settling = useRef(false);
   /** The wipe already succeeded once. Back can return to the inherit screen,
-   * and a second pass through it must not run the wipe again — nor report a
-   * failure for a wipe that landed. */
+   *  and a second pass through it must not run the wipe again — nor report a
+   *  failure for a wipe that landed. */
   const wiped = useRef(false);
   /** The legacy-endpoints reset's flight and outcome live here, not in the
-   * step: a step unmounts when the footer moves on, and state kept inside it
-   * would let a second press race the first reset for the same processes —
-   * the reason the settings page lifts its own copy of this action. */
+   *  step: a step unmounts when the footer moves on, and state kept inside it
+   *  would let a second press race the first reset for the same processes. */
   const [resetBusy, setResetBusy] = useState(false);
   const [resetOutcome, setResetOutcome] = useState<ResetOutcome | null>(null);
 
-  // A machine walking in from an older version answers for its predecessor's
-  // settings before anything else — that screen is the reason an upgrade gets
-  // a tour at all — and a predecessor that could have left per-app endpoint
-  // assignments pinned gets their cleanup as one more stop before the tour
-  // proper. A fresh install is the tour and nothing else.
-  const steps: StepId[] = [];
-  if (notice?.kind === 'upgrade') {
-    steps.push('inherit');
-    if (notice.leftover_endpoints) steps.push('legacy-endpoints');
-  }
-  steps.push('welcome', 'board', 'carrier', 'background');
-  const current = steps[step] ?? 'welcome';
-
-  const carrierMatch = useMemo(
-    () => detectCarrierPair(devices, captureDevices),
-    [devices, captureDevices],
-  );
+  const steps: StepId[] = ['inherit'];
+  if (notice?.leftover_endpoints === true) steps.push('legacy-endpoints');
+  const current = steps[step] ?? 'inherit';
+  const last = step === steps.length - 1;
 
   // Escape leaves the tour exactly the way the skip link does — carrying the
   // inherit answer with it, which is the one thing no door may drop. The
@@ -96,8 +71,7 @@ export function StartupWizard() {
       if (e.key !== 'Escape' || e.repeat) return;
       // Capture phase, and the key is consumed: leaving the tour must not also
       // spend whatever the toast layer is still holding — an undo offer or a
-      // failure the user did not cause is one bubble-phase listener away, and a
-      // bubble-phase `stopPropagation` here could not keep the key from it.
+      // failure the user did not cause is one bubble-phase listener away.
       e.stopPropagation();
       // The footer's buttons refuse the same way while a reset is in flight.
       if (resetBusy) return;
@@ -106,8 +80,6 @@ export function StartupWizard() {
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   });
-
-  const last = step === steps.length - 1;
 
   /** Act on the inherit answer; true when the tour may move on.
    * Both doors go through here. Choosing 「重新开始」 and then leaving by any
@@ -151,15 +123,10 @@ export function StartupWizard() {
 
   return (
     // The tour has no container at all: content sits straight on the work
-    // area, the way the settings page does. A surface box around the step —
-    // bordered or not, rounded or not — reads as a card, and cards are what
-    // the owner refuses here. Rounding lives on the real shapes: the carrier
-    // rows and the sketch cards, at the ladder's card step.
+    // area, the way the settings page does.
     <div className="flex h-full min-h-0 flex-col items-center justify-center px-8">
-      <div className="flex w-full max-w-xl flex-col">
-        {/* Fixed body height so the footer does not jump between steps; the
- shorter steps centre themselves inside it. */}
-        <div className="flex min-h-[364px] flex-col justify-center">
+      <div className="flex w-full max-w-[520px] flex-col">
+        <div className="flex min-h-[200px] flex-col justify-center">
           <motion.div
             key={step}
             initial={{ opacity: 0 }}
@@ -167,7 +134,7 @@ export function StartupWizard() {
             transition={FADE}
             transformTemplate={MAIN_THREAD_TRANSFORM}
           >
-            {current === 'inherit' && (
+            {current === 'inherit' ? (
               <InheritStep
                 keep={keepSettings}
                 cleaning={cleaning}
@@ -180,8 +147,7 @@ export function StartupWizard() {
                 }}
                 previousVersion={notice?.previous_version ?? null}
               />
-            )}
-            {current === 'legacy-endpoints' && (
+            ) : (
               <LegacyEndpointsStep
                 previousVersion={notice?.previous_version ?? null}
                 busy={resetBusy}
@@ -196,48 +162,19 @@ export function StartupWizard() {
                 }}
               />
             )}
-            {current === 'welcome' && <WelcomeStep />}
-            {current === 'board' && <BoardStep />}
-            {current === 'carrier' && (
-              <CarrierStep
-                carrierMatch={carrierMatch}
-                feedCarrier={feedCarrier}
-                onPair={() => {
-                  if (carrierMatch) {
-                    void setFeedCarrier(carrierMatch.renderId, carrierMatch.captureId);
-                  }
-                }}
-              />
-            )}
-            {current === 'background' && (
-              <BackgroundStep
-                autostart={autostart}
-                onAutostart={() => void toggleAutostart()}
-                closeToTray={closeToTray}
-                onCloseToTray={() => void toggleCloseToTray()}
-              />
-            )}
           </motion.div>
         </div>
 
-        {/* Step marks are the app's own concentric rings, at indicator size:
- the outer ring is the stop, the lit core is where the tour stands.
- The tone switch is already animated inside `.con-ring`. */}
         <div className="mt-8 flex items-center justify-between">
-          <div className="flex items-center gap-2" role="group" aria-label={t('wizard.stepsLabel')}>
-            {steps.map((id, i) => (
-              <Ring key={id} size={12} tone={i === step ? 'main' : 'idle'} />
-            ))}
-          </div>
+          <button
+            type="button"
+            disabled={cleaning || resetBusy}
+            onClick={() => void leave()}
+            className="pressable rounded-ctl px-3 py-1 text-xs font-medium text-text-muted outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+          >
+            {t('wizard.skip')}
+          </button>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={cleaning || resetBusy}
-              onClick={() => void leave()}
-              className="pressable rounded-ctl px-3 py-1 text-xs font-medium text-text-muted outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
-            >
-              {t('wizard.skip')}
-            </button>
             {step > 0 && (
               <button
                 type="button"
@@ -264,42 +201,13 @@ export function StartupWizard() {
   );
 }
 
-/** The heading + prose every step shares. The step's own fade is the one
- * arrival: title, prose and chrome land together, and nothing inside them
- * runs a second, slower clock of its own. */
-function StepText({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div>
-      <h1 className="text-lg font-semibold tracking-tight text-text-primary">{title}</h1>
-      <div className="mt-3 text-sm leading-relaxed text-text-secondary">{children}</div>
-    </div>
-  );
-}
-
-function StepProse({ text }: { text: string }) {
-  return <p>{text}</p>;
-}
-
-/** A bullet row; the dot leads it. */
-function StepBullet({ text }: { text: string }) {
-  return (
-    <li className="flex items-start gap-3">
-      <span aria-hidden="true" className="led led-accent mt-2 flex-none" />
-      <span>{text}</span>
-    </li>
-  );
-}
-
 /**
  * The one screen an upgrade earns: what to do with the predecessor's settings.
  *
  * "Keep" is the whole of what an older version left behind — the routes and
  * feeds it remembered and every value they were tuned to — and the question is
  * asked rather than guessed because both answers are reasonable and only the
- * user knows whose machine this is. Starting clean is acted on by the footer
- * before the tour moves on (the store's `startClean`); it leaves the per-app
- * endpoint assignments alone, because those belong to the next screen when the
- * predecessor could have left any.
+ * user knows whose machine this is.
  */
 function InheritStep({
   keep,
@@ -311,22 +219,23 @@ function InheritStep({
   keep: boolean;
   onKeep: (keep: boolean) => void;
   /** The wipe this answer asked for is running: the choice it describes cannot
-   * be taken back, so the control that makes it is inert until the wipe has
-   * answered — and the doors that leave the tour are greyed beside it. */
+   *  be taken back, so the control that makes it is inert until the wipe has
+   *  answered — and the doors that leave the tour are greyed beside it. */
   cleaning: boolean;
   error: string | null;
   previousVersion: string | null;
 }) {
   const { t } = useTranslation();
   return (
-    <StepText title={t('wizard.inheritTitle')}>
-      <StepProse
-        text={
-          previousVersion === null
-            ? t('wizard.inheritBody')
-            : t('wizard.inheritBodyVersion', { version: previousVersion })
-        }
-      />
+    <div>
+      <h1 className="text-lg font-semibold tracking-tight text-text-primary">
+        {t('wizard.inheritTitle')}
+      </h1>
+      <p className="mt-2 text-sm text-text-secondary">
+        {previousVersion === null
+          ? t('wizard.inheritBody')
+          : t('wizard.inheritBodyVersion', { version: previousVersion })}
+      </p>
       <div className="mt-6">
         <fieldset disabled={cleaning}>
           <SegmentedControl
@@ -340,30 +249,25 @@ function InheritStep({
             ]}
           />
         </fieldset>
-        <p className="mt-3 max-w-[52ch] text-xs leading-relaxed text-text-muted">
+        <p className="mt-3 text-xs text-text-muted">
           {keep ? t('wizard.inheritKeepHint') : t('wizard.inheritCleanHint')}
         </p>
         {error !== null && (
-          <p className="well mt-3 rounded-ctl px-3 py-2 text-xs leading-relaxed text-error">
+          <p className="well mt-3 rounded-ctl px-3 py-2 text-xs text-error">
             {t('wizard.inheritCleanFailed', { error })}
           </p>
         )}
       </div>
-    </StepText>
+    </div>
   );
 }
 
 /**
- * The cleanup the old upgrade dialog offered, now one stop of the tour.
- *
- * Windows keeps a per-app endpoint assignment after the program that wrote it
- * is gone. 2.1.0 — the release that introduced them — stopped a route without
- * releasing the assignment, and could leave a program stuck on one device: the
- * system default no longer moves it, and a reboot does not help. Nothing in
- * the app can tell such a leftover from an assignment the user made by hand in
- * the volume mixer, so this is an offer pressed on purpose, never a silent
- * step — and it stands apart from the inherit question on purpose: that one
- * forgets what this app remembers, this one hands Windows back what it holds.
+ * The cleanup the old upgrade offered: Windows keeps a per-app endpoint
+ * assignment after the program that wrote it is gone, and 2.1.0 could leave a
+ * program stuck on one device. Nothing in the app can tell such a leftover
+ * from an assignment the user made by hand in the volume mixer, so this is an
+ * offer pressed on purpose, never a silent step.
  */
 function LegacyEndpointsStep({
   previousVersion,
@@ -372,239 +276,45 @@ function LegacyEndpointsStep({
   onReset,
 }: {
   previousVersion: string | null;
-  /** The reset's flight and its outcome are the wizard's, not this step's: a
-   * step unmounts when the footer moves on, and state kept inside it would
-   * let a second press race the first reset for the same processes. */
+  /** The reset's flight and its outcome are the wizard's, not this step's. */
   busy: boolean;
   outcome: ResetOutcome | null;
   onReset: () => void;
 }) {
   const { t } = useTranslation();
-  const result = outcome;
-
   return (
-    <StepText title={t('startup.upgradeTitle')}>
-      <StepProse
-        text={
-          previousVersion === null
-            ? t('startup.upgradeBody')
-            : t('startup.upgradeBodyVersion', { version: previousVersion })
-        }
-      />
-      <div>
-        <p className="mt-4 text-xs leading-relaxed text-text-muted">{t('startup.resetHint')}</p>
-        {result !== null && (
-          <p
-            className={`well mt-3 rounded-ctl px-3 py-2 font-mono text-xs tabular-nums leading-relaxed ${
-              result.still_pinned.length === 0 ? 'text-accent' : 'text-text-secondary'
-            }`}
-          >
-            {t('startup.resetDone', { n: result.released })}
-            {result.still_pinned.length > 0 &&
-              ` ${t('startup.resetRemaining', { processes: result.still_pinned.join(', ') })}`}
-          </p>
-        )}
+    <div>
+      <h1 className="text-lg font-semibold tracking-tight text-text-primary">
+        {t('startup.upgradeTitle')}
+      </h1>
+      <p className="mt-2 text-sm text-text-secondary">
+        {previousVersion === null
+          ? t('startup.upgradeBody')
+          : t('startup.upgradeBodyVersion', { version: previousVersion })}
+      </p>
+      <div className="mt-6">
         <button
           type="button"
           onClick={onReset}
           disabled={busy}
-          className="pressable btn-primary mt-4 flex items-center gap-2 rounded-ctl px-3 py-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+          className="pressable btn-primary flex items-center gap-2 rounded-ctl px-3 py-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
         >
           {busy && <Spinner size={11} />}
           {busy ? t('startup.resetting') : t('startup.resetAction')}
         </button>
-      </div>
-    </StepText>
-  );
-}
-
-function WelcomeStep() {
-  const { t } = useTranslation();
-  return (
-    <div>
-      <h1 className="text-lg font-semibold tracking-tight text-text-primary">
-        {t('wizard.welcomeTitle', { product: t('productName') })}
-      </h1>
-      <div className="mt-3 text-sm leading-relaxed text-text-secondary">
-        <StepProse text={t('wizard.welcomeBody')} />
-        <ul className="mt-6 flex flex-col gap-3">
-          <StepBullet text={t('wizard.welcomePoint1')} />
-          <StepBullet text={t('wizard.welcomePoint2')} />
-          <StepBullet text={t('wizard.welcomePoint3')} />
-        </ul>
+        <p className="mt-3 text-xs text-text-muted">{t('startup.resetHint')}</p>
+        {outcome !== null && (
+          <p
+            className={`mt-3 font-mono text-xs tabular-nums ${
+              outcome.still_pinned.length === 0 ? 'text-accent' : 'text-text-secondary'
+            }`}
+          >
+            {t('startup.resetDone', { n: outcome.released })}
+            {outcome.still_pinned.length > 0 &&
+              ` ${t('startup.resetRemaining', { processes: outcome.still_pinned.join(', ') })}`}
+          </p>
+        )}
       </div>
     </div>
-  );
-}
-
-/** A still sketch of the rack's shape — a programme card with its two device
- * rows, an idle device's tray chip waiting beneath, and one feed beside. It
- * teaches the reading order, nothing more: it draws no live route and carries
- * no state, which is what keeps the rack the only place a route is ever
- * drawn. */
-function BoardSketch() {
-  const { t } = useTranslation();
-  return (
-    <div className="mt-6 flex w-[420px] flex-col gap-2" aria-hidden="true">
-      <div className="plate rounded-card px-3 py-2">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-text-primary">{t('wizard.sketchProgram')}</span>
-        </div>
-        <div className="mt-2 flex items-center gap-2">
-          <span className="jack jack-lit">
-            <span className="h-1 w-1 rounded-full bg-accent" />
-          </span>
-          <span className="text-xs text-text-primary">{t('wizard.sketchDevice')}</span>
-        </div>
-        <div className="mt-2 flex items-center gap-2">
-          <span className="jack">
-            <span className="h-1 w-1 rounded-full bg-text-muted/40" />
-          </span>
-          <span className="text-xs text-text-primary">{t('wizard.sketchDevice')}</span>
-          <span className="ml-auto font-mono text-micro tabular-nums text-text-muted">180ms</span>
-        </div>
-      </div>
-      <div className="plate flex h-8 w-[220px] items-center gap-2 rounded-ctl pl-3 pr-2">
-        <span className="text-xs text-text-secondary">{t('wizard.sketchDevice')}</span>
-        <span className="jack ml-auto text-xs leading-none text-text-muted">+</span>
-      </div>
-      <div className="plate rounded-card px-3 py-2">
-        <span className="text-xs font-medium text-text-muted">{t('wizard.sketchFeed')}</span>
-        <div className="mt-2 flex items-center gap-2">
-          <span className="led led-accent" />
-          <span className="text-xs text-text-secondary">{t('wizard.sketchProgram')}</span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function BoardStep() {
-  const { t } = useTranslation();
-  return (
-    <StepText title={t('wizard.boardTitle')}>
-      <StepProse text={t('wizard.boardBody')} />
-      <BoardSketch />
-      <ul className="mt-6 flex flex-col gap-3">
-        <StepBullet text={t('wizard.boardPoint1')} />
-        <StepBullet text={t('wizard.boardPoint2')} />
-        <StepBullet text={t('wizard.boardPoint3')} />
-      </ul>
-    </StepText>
-  );
-}
-
-function CarrierStep({
-  carrierMatch,
-  feedCarrier,
-  onPair,
-}: {
-  carrierMatch: CarrierMatch | null;
-  feedCarrier: FeedCarrier;
-  onPair: () => void;
-}) {
-  const { t } = useTranslation();
-  const raiseError = useRouterStore((s) => s.raiseError);
-  // A Windows without process loopback can never carry a feed, driver or no
-  // driver — so the pitch to install one is a dead end here, and the step says
-  // so instead. `null` (the read has not answered) keeps the normal copy.
-  const osLoopback = useRouterStore((s) => s.osLoopback);
-  const paired = carrierMatch !== null && matchesCarrier(carrierMatch, feedCarrier);
-  return (
-    <StepText title={t('wizard.carrierTitle')}>
-      {osLoopback === false ? (
-        <StepProse text={t('wizard.carrierUnsupported')} />
-      ) : (
-        <>
-          <StepProse text={t('wizard.carrierBody')} />
-          <div>
-            {carrierMatch && !paired && (
-              <div className="well mt-6 flex items-center justify-between gap-3 rounded-card px-4 py-3">
-                <span className="text-xs text-text-secondary">
-                  {t('settings.feedCarrierDetected', { driver: carrierMatch.driver.display })}
-                </span>
-                <button
-                  type="button"
-                  onClick={onPair}
-                  className="pressable btn-primary shrink-0 rounded-ctl px-3 py-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-                >
-                  {t('settings.feedCarrierApply')}
-                </button>
-              </div>
-            )}
-            {paired && (
-              <div className="well mt-6 rounded-card px-4 py-3 text-xs text-accent">
-                {t('settings.feedCarrierPaired', { driver: carrierMatch!.driver.display })}
-              </div>
-            )}
-            {!carrierMatch && (
-              <div className="well mt-6 flex items-center justify-between gap-3 rounded-card px-4 py-3">
-                <span className="text-xs leading-relaxed text-text-secondary">
-                  {t('wizard.carrierMissing')}
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void openCarrierDownload('vb-cable').catch(() => {
-                      raiseError(t('settings.feedCarrierDownloadFailed'));
-                    })
-                  }
-                  className="pressable plate shrink-0 rounded-ctl px-3 py-2 text-xs font-medium text-text-secondary outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
-                >
-                  {t('settings.feedCarrierDownload')}
-                </button>
-              </div>
-            )}
-          </div>
-        </>
-      )}
-    </StepText>
-  );
-}
-
-function BackgroundStep({
-  autostart,
-  onAutostart,
-  closeToTray,
-  onCloseToTray,
-}: {
-  autostart: boolean;
-  onAutostart: () => void;
-  closeToTray: boolean;
-  onCloseToTray: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <StepText title={t('wizard.backgroundTitle')}>
-      <StepProse text={t('wizard.backgroundBody')} />
-      <div className="mt-4 flex flex-col">
-        <div className="flex items-center justify-between gap-4 py-3">
-          <div className="max-w-[46ch]">
-            <div className="text-sm text-text-primary">{t('wizard.backgroundAutostart')}</div>
-            <div className="mt-1 text-xs leading-relaxed text-text-muted">
-              {t('wizard.backgroundAutostartHint')}
-            </div>
-          </div>
-          <Switch
-            checked={autostart}
-            onChange={onAutostart}
-            label={t('wizard.backgroundAutostart')}
-          />
-        </div>
-        <div className="flex items-center justify-between gap-4 border-t border-line py-3">
-          <div className="max-w-[46ch]">
-            <div className="text-sm text-text-primary">{t('wizard.backgroundCloseToTray')}</div>
-            <div className="mt-1 text-xs leading-relaxed text-text-muted">
-              {t('wizard.backgroundCloseToTrayHint')}
-            </div>
-          </div>
-          <Switch
-            checked={closeToTray}
-            onChange={onCloseToTray}
-            label={t('wizard.backgroundCloseToTray')}
-          />
-        </div>
-      </div>
-    </StepText>
   );
 }

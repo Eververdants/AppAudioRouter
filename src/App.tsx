@@ -63,6 +63,7 @@ export default function App() {
   const loadRouteVolumes = useRouterStore((s) => s.loadRouteVolumes);
   const reconcileActiveDuplications = useRouterStore((s) => s.reconcileActiveDuplications);
   const loadStartupNotice = useRouterStore((s) => s.loadStartupNotice);
+  const dismissStartupNotice = useRouterStore((s) => s.dismissStartupNotice);
   const startupNotice = useRouterStore((s) => s.startupNotice);
   // Which surface the window shows: the store owns it, because the tray menu
   // and the error card both have to be able to move the user from where they
@@ -82,12 +83,18 @@ export default function App() {
   useEffect(() => {
     if (view !== 'settings') backTo.current = view;
   }, [view]);
-  // The launch owns the work area until it is acknowledged: the first run of
-  // this version line — a fresh install, or a machine walking in from anything
-  // older — walks the user in, and the upgrade's tour carries the one screen
-  // about the predecessor's settings. What that predecessor left pinned is one
-  // more stop of the same tour, never a layer of its own.
-  const wizardActive = startupNoticeLoaded && startupNotice !== null;
+  // The launch owns the work area only when it has a question for this
+  // machine: an upgrade walking in from an older version answers for its
+  // predecessor's settings before anything else. A fresh install has nothing
+  // to answer — the board is the explanation — so its notice is acknowledged
+  // unseen and the work area opens straight onto it.
+  const wizardActive = startupNoticeLoaded && startupNotice?.kind === 'upgrade';
+
+  useEffect(() => {
+    if (startupNoticeLoaded && startupNotice?.kind === 'first-run') {
+      void dismissStartupNotice();
+    }
+  }, [startupNoticeLoaded, startupNotice, dismissStartupNotice]);
 
   useEffect(() => {
     // The window is created hidden so nobody sees the unstyled shell. This runs
