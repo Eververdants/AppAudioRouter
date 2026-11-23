@@ -115,10 +115,10 @@ test('the rack answers for every programme at once; the rail names where each pl
   await landRoute(page, 'game.exe', ['TV']);
 
   // Both programmes are named where they play — on the device card that carries
-  // them, and again on their own rail rows: the row's second line answers
+  // them, and again on their own rail rows: the fact after the name answers
   // "where is this one playing" without a scan across the cards.
   await expect(pairRow(page, 'TV', 'music.exe')).toBeVisible();
   await expect(pairRow(page, 'TV', 'game.exe')).toBeVisible();
-  await expect(appRow(page, 'music.exe')).toContainText('TV');
-  await expect(appRow(page, 'game.exe')).toContainText('TV');
+  await expect(railRow(page, 1001)).toContainText('TV');
+  await expect(railRow(page, 1002)).toContainText('TV');
 });

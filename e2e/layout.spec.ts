@@ -14,7 +14,7 @@ import { landRoute, openApp, pairRow } from './fixtures';
  */
 
 /** The app list, as laid out in App.tsx. */
-const RAIL_W = 304;
+const RAIL_W = 320;
 /** The narrowest the rack stays legible at: a card with its rows and figures. */
 const RACK_MIN_W = 520;
 /**

@@ -395,15 +395,7 @@ const RailRow = memo(function RailRow({
     program.name.toLowerCase() !== program.exe.toLowerCase() &&
     program.name.toLowerCase() !== exeStem.toLowerCase();
   const namedTargets = targetNames.filter((entry): entry is string => entry !== null);
-  const [mainTarget] = namedTargets;
-  const destination =
-    targets.length > 0
-      ? mainTarget !== undefined
-        ? targets.length > 1
-          ? `${mainTarget} +${targets.length - 1}`
-          : mainTarget
-        : null
-      : direct;
+  const destination = targets.length > 0 ? (namedTargets[0] ?? null) : direct;
 
   return (
     <motion.div
@@ -487,7 +479,7 @@ const RailRow = memo(function RailRow({
         data-select-toggle
         aria-label={t('rail.selectHint')}
         onClick={() => toggleProcessSelection(program.pid)}
-        className={`hit pressable order-first flex h-4 w-4 flex-none items-center justify-center rounded-ctl border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+        className={`hit pressable relative z-10 order-first flex h-4 w-4 flex-none items-center justify-center rounded-ctl border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
           isSelected
             ? 'border-accent bg-accent text-accent-ink'
             : 'border-line text-text-muted hover:border-text-muted hover:text-accent'
@@ -497,7 +489,7 @@ const RailRow = memo(function RailRow({
       </button>
 
       {destination !== null && (
-        <span className="relative min-w-0 max-w-[45%] flex-none truncate text-xs text-text-muted">
+        <span className="relative min-w-0 max-w-[30%] flex-none truncate text-xs text-text-muted">
           {destination}
         </span>
       )}

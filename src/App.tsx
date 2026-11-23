@@ -345,7 +345,7 @@ export default function App() {
               </div>
             ) : (
               <div className="flex min-h-0 flex-1">
-                <aside data-rail className="groove-r w-[304px] flex-none">
+                <aside data-rail className="groove-r w-80 flex-none">
                   <ProgramRail />
                 </aside>
                 <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
