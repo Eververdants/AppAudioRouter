@@ -220,14 +220,19 @@ fn play_inner(
         });
     }
 
-    for stream in &streams {
+    for (index, stream) in streams.iter().enumerate() {
         // SAFETY: Start on a fully initialized client.
-        unsafe {
-            stream
-                .stream
-                .client
-                .Start()
-                .map_err(|e| AudioError::Api(format!("Start({}) failed: {e}", stream.id)))?;
+        if let Err(e) = unsafe { stream.stream.client.Start() } {
+            // Everything before this one is already sounding. Dropping the
+            // clients releases them eventually, but a pulse train that only
+            // some devices heard must not keep playing while the error travels
+            // back to the window — stop the ones that did start, explicitly.
+            for started in &streams[..index] {
+                unsafe {
+                    let _ = started.stream.client.Stop();
+                }
+            }
+            return Err(AudioError::Api(format!("Start({}) failed: {e}", stream.id)));
         }
     }
     let result = pump(&mut streams, cancel_epoch, admitted_epoch);
