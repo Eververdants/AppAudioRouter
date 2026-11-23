@@ -35,7 +35,7 @@ Windows 平台「每应用音频路由」工具。Tauri v2 + React + TypeScript 
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------- |
 | [state.md](docs/agents/state.md)           | 改 `routerStore`、路由 / 送入 / 记忆 / 撤销、延迟、音量（份额 / 主输出 / 源电平）、显示名、图标     |
 | [background.md](docs/agents/background.md) | 改托盘 / 单实例 / 自启 / 启动提示、`notifications.rs`、`duplication.rs`、`routing.rs`（端点分配）   |
-| [board-ui.md](docs/agents/board-ui.md)     | 改 `rack/DeviceRack` / `ProgramRail` / `DiagnosticsSheet`、舞台行与行内数值、组头布局、设置页布局 |
+| [board-ui.md](docs/agents/board-ui.md)     | 改 `rack/DeviceRack` / `ProgramRail`、舞台行与行内数值、组头布局、设置页布局 |
 | [theme.md](docs/agents/theme.md)           | 改颜色、圆角、材质类（`.well` / `.plate` / `.led` / `.engrave` 等）、`Ring`、任何视觉与动效；**设计宪章六条硬规则在其顶部**；结构化令牌表在根目录 [DESIGN.md](DESIGN.md) |
 | [processing.md](docs/agents/processing.md) | 给处理链加任何东西（stage / chain / 作用域 / 延迟 / 电平的词都定义在这里），或写 2.5.0 起的处理器   |
 | [acceptance.md](docs/agents/acceptance.md) | 发版前、或大改动后自查                                                                              |
@@ -104,7 +104,7 @@ AppAudioRouter/
 │   │   │                           #   （未路由选中组的预览行）/ OutputAddRow（选中组内的加输出芯片行，无可见标签）/ PlugJack
 │   │   │                           #   （芯片上的插上按钮）/ SelectionStrip（多选条）/ FeedTargets（程序输入组）/
 │   │   │                           #   grid（ROUTE_GRID 列网格 + StageRow 布局组件；网格串必须保持完整字面量，Tailwind 扫描依赖它）
-│   │   ├── ProgramRail.tsx         # 左栏程序列表（单击单选；行首勾选框/Ctrl+点击多选；底部「全部回默认」）
+│   │   ├── ProgramRail.tsx         # 左栏程序列表（单行：名字 + 去处；单击单选；行首勾选框/Ctrl+点击多选；底部「全部回默认」）
 │   │   ├── SyncAssistant.tsx       # 同步校准助手（两处入口：路由组组头、设置页「延迟补偿」；窗口级浮层，state 在 store 的 syncOpen）
 │   │   │                           #   四屏：选输出 → 节拍测量 → 方案（测量/建议补偿，点行改基准）→ 试听微调（全设备脉冲、
 │   │   │                           #   ± 步进、按住听原始、恢复推荐）→ 一次写入
@@ -116,11 +116,10 @@ AppAudioRouter/
 │   │   ├── SettingsPage.tsx        # 设置独立页面（标题栏里的一个位置，无返回按钮；左分区导航 + 右内容）+
 │   │   │                           #   settings/：Rail / 五个分区 / Row / Block / DelayRow / RememberedChip /
 │   │   │                           #   duplicatedExecutables / icons / hooks
-│   │   ├── LogPanel.tsx            # 活动记录（导航第二视图：过滤 / 复制 / 行级等份灯 / 诊断入口）
-│   │   ├── DiagnosticsSheet.tsx    # 诊断浮层（不是视图）：错误卡与日志页唤起的模态对话框，逐段体检一次快照
+│   │   ├── LogPanel.tsx            # 活动记录（导航第二视图：过滤 / 复制 / 行级等份灯）
 │   │   ├── TitleBar.tsx            # 窗口的顶栏：品牌 + 三枚视图键（左端，layoutId 白底键滑行）+ 最小化/最大化/关闭
-│   │   ├── StartupWizard.tsx       # 启动全屏向导：全新安装四步；升级进 2.3.x 先问「是否继承设置」，旧版可能留下固定端点时再加一屏就地重置
-│   │   ├── ui/                     # Ring（同心圆，全项目一枚）/ Icon（唯一图标集）/ ProcessIcon / Switch /
+│   │   ├── StartupWizard.tsx       # 升级向导（全新安装没有）：先问「是否继承以前的设置」，旧版可能留下固定端点时再加一屏清理
+│   │   ├── ui/                     # Icon（唯一图标集）/ ProcessIcon / Switch /
 │   │                               #   SegmentedControl / Select（自研下拉，带 data-owns-escape）/ ScrubReadout /
 │   │                               #   StepButton / Tooltip / ConfirmButton / DelayStepper / Spinner
 │   │   ├── settings/               # 设置页的五个分区、Rail、Row/Block/DelayRow/RememberedChip 与 hooks/
@@ -233,16 +232,16 @@ AppAudioRouter/
 
 **路由页与前端**（[board-ui.md](docs/agents/board-ui.md)）
 
-- 路由只由**舞台**（`rack/DeviceRack`）表达，别在别处画第二份（树 / 状态条 / 常驻文字摘要 / 胶囊）。**舞台是地面本身的连续表格（2026-11-20 晚档改版：无板、无卡、无色带）**：组 = 组头行（图标 + 名字；选中组带发声灯与源增益，无标签）+ 它的输出行（行间 hairline，首行免线），**组间靠 24px 留白 + 组头归属**（组头距首行 8px < 距上组 24px），不再有底色带、板块、组边框。⇄（换主输出）与 ✕（拔出）在**行尾动作列**，单输出路由的 ✕ 走两段确认（它是整条路由唯一的出口）。诊断是浮层不是视图——导航只有路由 / 记录 / 设置三枚键（**在顶栏左端**，品牌之后）。底部**没有**常驻 status bar。
+- 路由只由**舞台**（`rack/DeviceRack`）表达，别在别处画第二份（树 / 状态条 / 常驻文字摘要 / 胶囊）。**舞台是地面本身的连续表格（2026-11-20 晚档改版：无板、无卡、无色带）**：组 = 组头行（图标 + 名字；选中组带发声灯与源增益，无标签）+ 它的输出行（行间 hairline，首行免线），**组间靠 24px 留白 + 组头归属**（组头距首行 8px < 距上组 24px），不再有底色带、板块、组边框。⇄（换主输出）与 ✕（拔出）在**行尾动作列**，单输出路由的 ✕ 走两段确认（它是整条路由唯一的出口）。导航只有路由 / 记录 / 设置三枚键（**在顶栏左端**，品牌之后）。底部**没有**常驻 status bar。
 - **加输出的芯片在选中组内部**（`OutputAddRow`：每台可插设备一枚芯片，无可见标签——芯片自身就是「还能去哪」），没有独立托盘货架、没有 per-card 菜单（`AddOutput` 已删）。芯片**排除选中程序已经在的设备**（路由设备，或未路由时的 heard/默认），且只出现在 `selectedPids[0]` 的那组；**选中的未路由程序是预览组**（角色 System + 它此刻在的输出，`heardDevices` 优先、系统默认兜底），组头行与路由组共用 `ProgramBand`，整行没有任何控件。
 - **路由即插即用（2026-11-14 起，两段式已删）**：`patch.ts` 三动词——插上（作用于**选中集**）、拔出 / 换主输出（作用于那一 (设备, 程序) 对，与选中无关）、拔光即整条停止（可撤销）。**动作二分**是这套交互的红线：给「拔出」接上选中集、或给「插上」去掉它，都是把两种手势搅在一起。没有 apply 按钮，没有 ASSIGNED/AVAILABLE 提案语言；每个动作一枚撤销快照，撤销卡兜底。
 - 批量 = **显式多选**（行首勾选框 / Ctrl+点击），左栏单击永远替换为单选——「不同程序不同路由」是默认路径，不是要躲的坑。行末的批量小开关已删，别搬回来。**选中条只在多选（或选中的会话已消失）时出现**——单选由它的组命名；「全部回默认」在**左栏底部**（`routedCount > 0` 时才有的 ConfirmButton）。
-- 舞台没有固定宽度、没有画布、没有连线：左栏 304px + 一块居中舞台（内容 `mx-auto max-w-[960px]`），输出行高 48，栏与舞台之间是 `--groove` 画出的凹槽（`.groove-r`），组内分隔用 hairline；sticky 列头必须 `bg-bg-primary`（`bg-primary` 不是有效类，透明列头会漏字）。**别再把 `lib/stage.ts` 那套几何请回来**——文件已删，`alreadyApplied` 也随两段式一起删了。
+- 舞台没有固定宽度、没有画布、没有连线：左栏 320px + 一块居中舞台（内容 `mx-auto max-w-[960px]`），输出行高 48，栏与舞台之间是 `--groove` 画出的凹槽（`.groove-r`），组内分隔用 hairline；sticky 列头必须 `bg-bg-primary`（`bg-primary` 不是有效类，透明列头会漏字）。**别再把 `lib/stage.ts` 那套几何请回来**——文件已删，`alreadyApplied` 也随两段式一起删了。
 - 数值的字色就是它的层：**中性 = 跟着设备走，accent + 点标（`OverrideMark`）= 这条路由自己的覆盖**（`ScrubReadout` 的 `neutral` 传 `!overridden`）。别把 `neutral` 退回"值等于默认点"——那会让两件事共用一个颜色，用户就看不出这个数是谁的。延迟与份额只在副本行出现（程序要有两路输出），主输出行只有程序音量。
 - 左栏搜索是**一条 hairline 行**（无输入框、无凹坑），`/` 全局聚焦，过滤支持 PID；Ring 是行尾状态列，停止槽位固定（无路由时也占位）。左栏选中高亮是**实底 + 行首竖规**，不是胶囊。
 - **失败分两条路**：用户刚发起、却没做成的事走 `raiseError`（Toast 里一条 `role="alert"`，同时照常写 error 日志）；后台读取失败**只**写日志——开机时三份数据谁先到不由人，全举起来等于应用一开口就在抱怨。撤销卡不许被复用成错误提示，错误卡没有按钮。
 - **键盘要能走到每一个入口**：会自己打开的菜单（如设置页的 `Select` combobox 与向导）按各自规矩收焦点还焦点；会自己卸载的输入控件（`ScrubReadout` 键入态）必须把焦点交回宿主；只有滚动条能到的区域要挂 `tabIndex`。
-- 已删不复活：**节点看板（`NodeStage` + `nodeStage/*`）与底部调音条**、液态玻璃、自由画布、路由树、设备表格、同心圆舞台、`SourceLevelDial`、`shell/Sidebar`、`StatusBriefing`（「直说」浮层）、**「现状」页（`BriefingPage`）**、**整页诊断（`DiagnosticsPage`，降为浮层）**、**「程序电平」独立分区**、**输出分配表与两段式计划/生效（`OutputTable` + `applyRoute`）**、**已路由胶囊（`RoutedCapsule`）**、**行末批量小开关（`MiniToggle`）**、**托盘芯片货架与 per-card 添加输出菜单（`AddOutput`）**（[board-ui.md](docs/agents/board-ui.md) 有完整清单）；`tauri-plugin-*` 见「安全注意事项」。
+- 已删不复活：**节点看板（`NodeStage` + `nodeStage/*`）与底部调音条**、液态玻璃、自由画布、路由树、设备表格、同心圆舞台、`SourceLevelDial`、`shell/Sidebar`、`StatusBriefing`（「直说」浮层）、**「现状」页（`BriefingPage`）**、**整页诊断（`DiagnosticsPage`）与诊断浮层（`DiagnosticsSheet`）**、**「程序电平」独立分区**、**输出分配表与两段式计划/生效（`OutputTable` + `applyRoute`）**、**已路由胶囊（`RoutedCapsule`）**、**行末批量小开关（`MiniToggle`）**、**托盘芯片货架与 per-card 添加输出菜单（`AddOutput`）**（[board-ui.md](docs/agents/board-ui.md) 有完整清单）；`tauri-plugin-*` 见「安全注意事项」。
 
 **视觉与文案**（[theme.md](docs/agents/theme.md) 的「设计宪章」）
 

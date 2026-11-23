@@ -1,7 +1,16 @@
 # 路由页与看板 UI 规范（专题）
 
-> 本文是 [AGENTS.md](../../AGENTS.md) 的专题延伸。改 `rack/DeviceRack`、`ProgramRail`、`DiagnosticsSheet`、`Toast`、`SettingsPage`、舞台行与行内数值、组色带布局之前先读这里；每条 ⚠️ 都是踩过的坑。
+> 本文是 [AGENTS.md](../../AGENTS.md) 的专题延伸。改 `rack/DeviceRack`、`ProgramRail`、`Toast`、`SettingsPage`、舞台行与行内数值、组色带布局之前先读这里；每条 ⚠️ 都是踩过的坑。
 > **最新口径在最上面**；2026-11-20 之前的小节按轮次倒序记录——交互被改写时旧小节就地作废，留着是为了不把删过的东西再拿回来。
+
+---
+
+## ⚠️ 2026-11-23：左栏单行、去掉诊断浮层与向导（现行）
+
+- **左栏一行只留两件事**：程序名（窗口名优先，exe 仅在未路由且与名字不同时以 mono 小字跟在后面）与去处（主输出名；未路由时只在「不在默认设备上」时才写）。**PID、输出计数、送入计数、`+n` 全部删掉**——它们在舞台上各有完整表达。行高 40px，勾选框与行尾 ✕ 常驻（触屏没有 hover），行宽 320px。
+- **诊断浮层已删**（`DiagnosticsSheet` + store 的 `diagnosticsOpen/diagnosticsPid` + 错误卡「为什么」+ 记录页「诊断」）。失败原因与后端原话仍在错误卡和记录里；后端 `diagnose_path` / `export_diagnosis` 命令保留备用，前端不再调用。
+- **向导只剩升级的两问**：继承设置 + （旧版可能留下固定端点时）清理；**全新安装没有向导**，`start-run` 通知静默 ack，直接进舞台。「来自规则」仍是唯一保留的层词。
+- **说明文字纪律再收紧**：列头 / 控件 / 芯片的 hover 解释句全部删除（`title` 只留「被截断内容的全文」与实测读数）；同步入口收成图标；`Ring`、`.engrave`、`.jack-lit` 随各自的最后调用点删除。空态只留一句状态词 + 失败原因与一个重试。
 
 ---
 
@@ -293,7 +302,7 @@
   （右缘 `pr-1` 对齐，别让主输出行的 `col-span-2` 单独走 pr-3）。
 - **SegmentedControl 换语言**：设置页的段落选择从「下划线 tab」改为**凹槽轨道 + 滑动键帽**（`.well` 轨 +
   `layoutId` 滑 `.plate` 键），与标题栏三枚视图键同一句话；radiogroup/`data-segment`/roving tabindex 原样。
-- **浮层才有影子**：Toast 两张卡、Select 菜单、Tooltip、DiagnosticsSheet、SyncAssistant 叠 `.float`
+- **浮层才有影子**：Toast 两张卡、Select 菜单、Tooltip、SyncAssistant 叠 `.float`
   （`--shadow-pop`）；版面内仍然无影。标题栏导航键帽与左栏选中 pane 叠 `shadow-card`。
 - **选中条三态不变**（`data-selection-strip` 三分支都在），只是空/多选两句从 engrave 换成普通
   `text-xs`——句子不该用机器印刷体喊。
