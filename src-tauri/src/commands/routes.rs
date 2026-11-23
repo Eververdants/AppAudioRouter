@@ -198,10 +198,21 @@ pub async fn apply_route(
     };
 
     if remember {
-        config.save_route(&exe_name, &device_ids)?;
-        info!("remembered route: {exe_name} -> {device_ids:?}");
+        remember_route(&config, &exe_name, &device_ids);
     }
     Ok(generation)
+}
+
+/// Remember a route that has already landed. A failed write must not turn the
+/// landing into a reported failure: the endpoint is already written and the
+/// engine is already playing, so answering `Err` here would tell the frontend
+/// to roll back a route that is live and leave it with no undo offer. The
+/// failure belongs in the log, where a lost memory can be found after a restart.
+fn remember_route(config: &RouteConfig, exe_name: &str, device_ids: &[String]) {
+    match config.save_route(exe_name, device_ids) {
+        Ok(()) => info!("remembered route: {exe_name} -> {device_ids:?}"),
+        Err(e) => warn!("route landed for {exe_name} but its memory could not be saved: {e}"),
+    }
 }
 
 /// Drop repeated device ids, keeping each id at the position it first appeared.
