@@ -35,7 +35,7 @@ test.describe('a machine with no hover to ask with', () => {
     // at the row: the ✕ is painted, and it is live. (Opacity, not the box —
     // a zero-opacity element still has a bounding box.)
     const stop = railRow(page, 1001).getByRole('button', {
-      name: /^Stop and return to the system default$|^Click again to confirm$/,
+      name: /^Stop routing$|^Click again to confirm$/,
     });
     await expect(stop).toHaveCSS('opacity', '1');
     await stop.click();
@@ -103,7 +103,7 @@ test('the checkbox is keyboard-reachable, and the strip says what a plug will do
   await selectionToggle(page, 'game.exe').focus();
   await page.keyboard.press('Space');
 
-  await expect(page.locator('main [data-selection-strip]')).toContainText('2 programmes selected');
+  await expect(page.locator('main [data-selection-strip]')).toContainText('2 selected');
 });
 
 test('search narrows the app list', async ({ page }) => {

@@ -386,6 +386,14 @@ const RailRow = memo(function RailRow({
   // nothing to add, and a row that said "system default" on every line would
   // be printing the same word down the whole column.
   const name = program.name ?? program.exe;
+  // The exe is the identity every rule, memory and endpoint write keys on, so
+  // it stays on the row whenever the window's name hides it — and only while
+  // the program has no destination to print instead.
+  const exeStem = program.exe.replace(/\.exe$/i, '');
+  const exeDiffers =
+    program.name !== null &&
+    program.name.toLowerCase() !== program.exe.toLowerCase() &&
+    program.name.toLowerCase() !== exeStem.toLowerCase();
   const namedTargets = targetNames.filter((entry): entry is string => entry !== null);
   const [mainTarget] = namedTargets;
   const destination =
@@ -459,13 +467,19 @@ const RailRow = memo(function RailRow({
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary">
           {name}
         </span>
+        {targets.length === 0 && exeDiffers && (
+          <span className="min-w-0 max-w-[45%] flex-none truncate font-mono text-micro text-text-muted">
+            {program.exe}
+          </span>
+        )}
       </button>
 
       {/* Include this one in the selection the rack's plug buttons act on. It
           leads the row visually (`order-first`) the way a list checkbox does
-          everywhere else, and stays quiet until the row is hovered or checked
-          — the DOM order still puts the name first, so the row is addressed by
-          opening the programme. */}
+          everywhere else, at full ink — a control this load-bearing does not
+          wait for a hover to exist, and a machine with no hover gets the same
+          box the mouse does. The DOM order still puts the name first, so the
+          row is addressed by opening the programme. */}
       <button
         type="button"
         role="checkbox"
@@ -473,10 +487,10 @@ const RailRow = memo(function RailRow({
         data-select-toggle
         aria-label={t('rail.selectHint')}
         onClick={() => toggleProcessSelection(program.pid)}
-        className={`hit pressable order-first flex h-4 w-4 flex-none items-center justify-center rounded-ctl border outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent/60 ${
+        className={`hit pressable order-first flex h-4 w-4 flex-none items-center justify-center rounded-ctl border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
           isSelected
             ? 'border-accent bg-accent text-accent-ink'
-            : 'border-line text-text-muted opacity-0 hover:border-text-muted group-focus-within/row:opacity-100 group-hover/row:opacity-100'
+            : 'border-line text-text-muted hover:border-text-muted hover:text-accent'
         }`}
       >
         {isSelected && <Icon name="check" size={10} strokeWidth={2.25} />}

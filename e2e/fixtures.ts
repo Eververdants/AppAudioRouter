@@ -123,7 +123,7 @@ export function railRow(page: Page, pid: number) {
  */
 export function stopAllRail(page: Page) {
   return page.getByRole('button', {
-    name: /^All back to system default$|^Click again to confirm$/,
+    name: /^All to system default$|^Click again to confirm$/,
   });
 }
 

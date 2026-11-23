@@ -9,6 +9,7 @@ import {
   pairRow,
   plug,
   rack,
+  railRow,
   selectionStrip,
   selectionToggle,
   setSessions,
@@ -34,7 +35,7 @@ test('an empty selection leaves the rack ready but idle', async ({ page }) => {
   // The rack says what is missing. Chips live inside a selected programme's
   // group, so with no hand on one there is nothing for a plug to land on and
   // none is drawn.
-  await expect(rack(page)).toContainText('Pick a programme');
+  await expect(rack(page)).toContainText('No app selected');
   await expect(page.locator('main [data-plug]')).toHaveCount(0);
   expect(await callsFor(page, 'apply_route')).toHaveLength(0);
 });
@@ -57,8 +58,8 @@ test('plugging lands the route at once, with the undo offer beside it', async ({
   // stands for eight seconds — the safety the old apply button used to be.
   await expect(pairRow(page, 'TV', 'music.exe')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
-  // The rail's second line names where the programme now plays, not a count.
-  await expect(appRow(page, 'music.exe')).toContainText('TV');
+  // The rail's second fact names where the programme now plays, not a count.
+  await expect(railRow(page, 1001)).toContainText('TV');
 });
 
 test('one programme per click: each selection gets its own route', async ({ page }) => {
@@ -99,7 +100,7 @@ test('the checkbox selects several programmes, and one plug lands on all of them
 
   await selectionToggle(page, 'music.exe').click();
   await selectionToggle(page, 'game.exe').click();
-  await expect(selectionStrip(page)).toContainText('2 programmes selected');
+  await expect(selectionStrip(page)).toContainText('2 selected');
 
   await plug(page, 'TV');
 
