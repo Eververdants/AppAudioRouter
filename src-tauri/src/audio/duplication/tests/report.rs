@@ -132,3 +132,30 @@ fn a_tap_only_sibling_does_not_hold_the_programs_assignment() {
     engines.insert(12, Arc::new(sibling));
     assert!(exe_duplicated_elsewhere_in(&engines, 10));
 }
+
+/// The assignment Windows keeps is per executable, and an executable is the
+/// same program whatever case its launch reported. Matched exactly, a stop
+/// would release the assignment a sibling route is still playing through —
+/// the sibling falls back to the default while its copies keep playing.
+#[test]
+fn a_sibling_spelled_with_another_case_still_holds_the_assignment() {
+    use std::collections::HashMap;
+    use std::sync::Arc;
+
+    use crate::audio::duplication::inventory::exe_duplicated_elsewhere_in;
+    use crate::audio::duplication::shared::EngineShared;
+
+    let mut first = engine(&[0], 0, true);
+    first.pid = 20;
+    first.exe_name = "Browser.exe".to_string();
+    let mut second = engine(&[0], 0, true);
+    second.pid = 21;
+    second.exe_name = "browser.exe".to_string();
+
+    let mut engines: HashMap<u32, Arc<EngineShared>> = HashMap::new();
+    engines.insert(20, Arc::new(first));
+    engines.insert(21, Arc::new(second));
+
+    assert!(exe_duplicated_elsewhere_in(&engines, 20));
+    assert!(exe_duplicated_elsewhere_in(&engines, 21));
+}

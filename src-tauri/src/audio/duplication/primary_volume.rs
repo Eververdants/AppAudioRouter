@@ -47,7 +47,10 @@ impl DuplicationManager {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .values()
-            .filter(|engine| engine.exe_name == exe_name)
+            // The key is an image name, so the launch decides the spelling. An
+            // exact match would store the value and leave the live sessions at
+            // the old loudness — the one thing this axis exists to move.
+            .filter(|engine| engine.exe_name.eq_ignore_ascii_case(exe_name))
             .cloned()
             .collect();
         for engine in targets {

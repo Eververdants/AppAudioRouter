@@ -149,23 +149,33 @@ impl SourceLevels {
     pub fn fresh_all(&self, max_age: Duration) -> Vec<(String, SourceLevel)> {
         let now = Instant::now();
         let levels = self.levels.lock().unwrap_or_else(|e| e.into_inner());
-        let mut folded: HashMap<&str, SourceLevel> = HashMap::new();
+        // Folded under the lower-cased name: an image name carries whatever case
+        // the launch used, and two spellings of one program are one program.
+        // Left as two entries, an alignment would treat them as a group of two
+        // and raise one spelling against the other — the same audio, twice.
+        let mut folded: HashMap<String, (String, SourceLevel)> = HashMap::new();
         for ((exe_name, _), level) in levels.iter() {
             if age_of(level.at, now) >= max_age {
                 continue;
             }
-            folded
-                .entry(exe_name.as_str())
-                .and_modify(|kept| {
-                    kept.rms = kept.rms.max(level.rms);
-                    kept.peak = kept.peak.max(level.peak);
-                    kept.at = kept.at.max(level.at);
-                })
-                .or_insert(*level);
+            let entry = folded
+                .entry(exe_name.to_ascii_lowercase())
+                .or_insert_with(|| (exe_name.clone(), *level));
+            // The loudest reading names the program, with the spelling that
+            // sorts first breaking a tie — so the answer does not depend on the
+            // map's iteration order.
+            if level.rms > entry.1.rms
+                || (level.rms == entry.1.rms && exe_name.as_str() < entry.0.as_str())
+            {
+                entry.0 = exe_name.clone();
+            }
+            entry.1.rms = entry.1.rms.max(level.rms);
+            entry.1.peak = entry.1.peak.max(level.peak);
+            entry.1.at = entry.1.at.max(level.at);
         }
         let mut fresh: Vec<(String, SourceLevel)> = folded
-            .into_iter()
-            .map(|(name, level)| (name.to_string(), level))
+            .into_values()
+            .map(|(name, level)| (name, level))
             .collect();
         fresh.sort_by(|a, b| a.0.cmp(&b.0));
         fresh
@@ -359,6 +369,43 @@ mod tests {
         assert_eq!(fresh.len(), 1, "one program, however many engines");
         assert_eq!(fresh[0].1.rms, 0.4);
         assert_eq!(fresh[0].1.peak, 0.5);
+    }
+
+    /// Two spellings of one executable are one program. Folded exactly, an
+    /// alignment sees a group of two: it raises the quiet spelling against the
+    /// loud one, both are stored, and one program's audio is tuned twice — the
+    /// same mistake the routing memory's case fold exists to prevent.
+    #[test]
+    fn two_spellings_of_one_program_are_one_reading() {
+        let levels = SourceLevels::new();
+        levels.record("Chrome.exe", 100, 0.2, 0.3);
+        levels.record("chrome.exe", 200, 0.5, 0.6);
+
+        let fresh = levels.fresh_all(Duration::from_secs(60));
+        assert_eq!(fresh.len(), 1, "one program, whatever the launch called it");
+        // The louder reading is the program's, and it names the entry; the
+        // peak is the conservative maximum of the two.
+        assert_eq!(fresh[0].0, "chrome.exe");
+        assert_eq!(fresh[0].1.rms, 0.5);
+        assert_eq!(fresh[0].1.peak, 0.6);
+    }
+
+    /// The representative spelling is chosen, not inherited from whichever
+    /// reading the map happened to yield first: the same two readings recorded
+    /// in the other order have to name the program the same way.
+    #[test]
+    fn the_programs_name_does_not_depend_on_record_order() {
+        let first = SourceLevels::new();
+        first.record("Chrome.exe", 100, 0.4, 0.4);
+        first.record("chrome.exe", 200, 0.4, 0.4);
+        let second = SourceLevels::new();
+        second.record("chrome.exe", 200, 0.4, 0.4);
+        second.record("Chrome.exe", 100, 0.4, 0.4);
+
+        assert_eq!(
+            first.fresh_all(Duration::from_secs(60))[0].0,
+            second.fresh_all(Duration::from_secs(60))[0].0,
+        );
     }
 
     #[test]

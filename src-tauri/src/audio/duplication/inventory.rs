@@ -42,7 +42,11 @@ impl DuplicationManager {
             .map(|engine| engine.exe_name.clone())
             .collect();
         names.sort();
-        names.dedup();
+        // One program, one name. The same executable can arrive under two
+        // spellings — a launch reports the case it was started with, not the
+        // case on disk — and an exact dedup would list it twice to every
+        // caller that treats the answer as the set of routed programs.
+        names.dedup_by(|a, b| a.as_str().eq_ignore_ascii_case(b.as_str()));
         names
     }
 
@@ -204,7 +208,11 @@ impl DuplicationManager {
             .map(|engine| engine.exe_name.clone())
             .collect();
         names.sort();
-        names.dedup();
+        // One program, one name. The same executable can arrive under two
+        // spellings — a launch reports the case it was started with, not the
+        // case on disk — and an exact dedup would hand the caller the same
+        // program twice, once per spelling.
+        names.dedup_by(|a, b| a.as_str().eq_ignore_ascii_case(b.as_str()));
         names
     }
 }
@@ -224,9 +232,16 @@ pub(super) fn exe_duplicated_elsewhere_in(
         return false;
     };
     let exe = engine.exe_name.as_str();
-    engines
-        .values()
-        .any(|e| e.pid != pid && e.exe_name.eq(exe) && e.mirrors.iter().any(|m| !m.feed_tap))
+    engines.values().any(|e| {
+        e.pid != pid
+            // The assignment Windows keeps is per executable, and the executable
+            // is the same one whatever case the launch arrived under. An exact
+            // match here would let a stop release an assignment a sibling route
+            // is still playing through — the program would fall back to the
+            // default while its mirrors kept playing.
+            && e.exe_name.eq_ignore_ascii_case(exe)
+            && e.mirrors.iter().any(|m| !m.feed_tap)
+    })
 }
 
 /// The route one engine is serving right now, if it is serving one.

@@ -148,7 +148,11 @@ impl DuplicationManager {
             .unwrap_or_else(|e| e.into_inner())
             .values()
         {
-            if engine.exe_name != exe {
+            // The name is whatever case the launch reported; the program is the
+            // same one. Matched exactly, a write for `Chrome.exe` while the
+            // engine was started as `chrome.exe` moved the file and left the
+            // device playing the old number until the route was restarted.
+            if !engine.exe_name.eq_ignore_ascii_case(exe) {
                 continue;
             }
             for mirror in &engine.mirrors {
@@ -173,7 +177,9 @@ impl DuplicationManager {
             .unwrap_or_else(|e| e.into_inner())
             .values()
         {
-            if engine.exe_name != exe {
+            // Case-insensitive for the same reason the delay push is: the key
+            // is an image name, and the launch chooses its spelling.
+            if !engine.exe_name.eq_ignore_ascii_case(exe) {
                 continue;
             }
             for mirror in &engine.mirrors {
@@ -196,7 +202,10 @@ impl DuplicationManager {
             .unwrap_or_else(|e| e.into_inner())
             .values()
         {
-            if engine.exe_name == exe_name {
+            // Whatever case the launch used names the same program; an exact
+            // match would store the level and leave the engine applying the old
+            // one until its route restarted.
+            if engine.exe_name.eq_ignore_ascii_case(exe_name) {
                 engine
                     .source_volume_percent
                     .store(percent, Ordering::Relaxed);

@@ -245,10 +245,18 @@ pub fn align_source_levels(
     duplications: State<'_, DuplicationManager>,
 ) -> Result<AlignOutcome, String> {
     let routed = duplications.routed_exe_names();
+    // Both sides are image names, and they do not come from one list: the
+    // engines spell the name the launch used, the table spells the one its
+    // capture thread reported. Compared exactly, one program would be read as
+    // unrouted and left out of its own alignment.
+    let routed_by_lower: HashSet<String> = routed
+        .iter()
+        .map(|name| name.to_ascii_lowercase())
+        .collect();
     let playing: Vec<(String, SourceLevel)> = levels
         .fresh_all(LEVEL_MAX_AGE)
         .into_iter()
-        .filter(|(exe_name, _)| routed.contains(exe_name))
+        .filter(|(exe_name, _)| routed_by_lower.contains(&exe_name.to_ascii_lowercase()))
         .collect();
 
     let gains = aligned_gains(&playing);
@@ -267,10 +275,13 @@ pub fn align_source_levels(
         applied.push((exe_name, percent));
     }
 
-    let changed: HashSet<&str> = applied.iter().map(|(name, _)| name.as_str()).collect();
+    let changed: HashSet<String> = applied
+        .iter()
+        .map(|(name, _)| name.to_ascii_lowercase())
+        .collect();
     let left_alone = routed
         .into_iter()
-        .filter(|name| !changed.contains(name.as_str()))
+        .filter(|name| !changed.contains(&name.to_ascii_lowercase()))
         .collect();
     Ok(AlignOutcome {
         aligned: applied,
