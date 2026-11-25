@@ -62,15 +62,27 @@ export function ConfirmButton({
     return () => window.clearTimeout(timer);
   }, [armed]);
 
+  // A button that became unavailable is no longer asking its question. Left
+  // armed through the disabled period — "stop all" with no routes left, then a
+  // new route appears — the next enabled click would fire on a question the
+  // user last saw before the button greyed out, which is exactly the blind
+  // second press this component exists to prevent.
+  useEffect(() => {
+    if (disabled) setArmed(false);
+  }, [disabled]);
+
   const asIcon = variant === 'icon';
+  // Derived, so the frame before the effect lands cannot draw an armed label
+  // on a button that cannot be answered.
+  const asking = armed && !disabled;
   const className = asIcon
     ? `${ICON_CLASS} ${
-        armed
+        asking
           ? 'bg-error/10 text-error hover:bg-error/15'
           : 'text-text-muted hover:bg-error/10 hover:text-error'
       }`
     : `${PILL_CLASS} ${
-        armed
+        asking
           ? 'border-error/50 bg-error/10 text-error hover:bg-error/15 focus-visible:ring-error/50'
           : 'text-text-secondary hover:text-accent focus-visible:ring-accent/60'
       }`;
@@ -84,11 +96,11 @@ export function ConfirmButton({
       // meant for this question. `data-owns-escape` is what the app's own
       // Escape handlers (`isEditableTarget`) read; a listener of our own would
       // be registered too late to beat their capture-phase ones.
-      {...(armed ? { 'data-owns-escape': '' } : {})}
+      {...(asking ? { 'data-owns-escape': '' } : {})}
       // The question travels with the button, so a screen reader hears the same
       // thing the pointer reads in the tooltip.
-      aria-label={armed ? confirmLabel : label}
-      title={armed ? confirmLabel : label}
+      aria-label={asking ? confirmLabel : label}
+      title={asking ? confirmLabel : label}
       whileHover={disabled || !asIcon ? undefined : { scale: 1.08 }}
       whileTap={disabled ? undefined : { scale: asIcon ? 0.9 : 0.96 }}
       transformTemplate={MAIN_THREAD_TRANSFORM}
@@ -96,7 +108,7 @@ export function ConfirmButton({
       onKeyDown={(event) => {
         // Escape disarms and goes no further: the key that answered this button
         // must not also close the page it sits on.
-        if (armed && event.key === 'Escape') {
+        if (asking && event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
           setArmed(false);
@@ -104,7 +116,11 @@ export function ConfirmButton({
       }}
       onBlur={() => setArmed(false)}
       onClick={() => {
-        if (!armed) {
+        // A disabled button should not reach this at all; refusing here is what
+        // keeps a stale armed state from turning into an unconfirmed action if
+        // it ever does.
+        if (disabled) return;
+        if (!asking) {
           setArmed(true);
           return;
         }
@@ -113,7 +129,7 @@ export function ConfirmButton({
       }}
       className={className}
     >
-      {asIcon ? (armed ? CONFIRM_GLYPH : icon) : armed ? confirmLabel : label}
+      {asIcon ? (asking ? CONFIRM_GLYPH : icon) : asking ? confirmLabel : label}
     </motion.button>
   );
 }
