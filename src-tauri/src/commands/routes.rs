@@ -220,14 +220,19 @@ fn remember_route(config: &RouteConfig, exe_name: &str, device_ids: &[String]) {
 /// The position is what decides the primary, so a repeat is dropped rather than
 /// the list being sorted or reversed into a shape the caller did not ask for.
 fn dedupe_device_ids(device_ids: Vec<String>) -> Vec<String> {
-    let mut seen: HashSet<&str> = HashSet::new();
+    let mut seen: HashSet<String> = HashSet::new();
     let mut unique = Vec::with_capacity(device_ids.len());
-    for id in &device_ids {
-        if !seen.insert(id.as_str()) {
+    for id in device_ids {
+        // Endpoint ids are GUIDs, and the audio service compares them without
+        // regard to case: two spellings of one endpoint are one destination.
+        // Kept, the repeat would be mirrored onto the device Windows already
+        // plays natively — the same program heard twice, offset by the copy's
+        // own latency.
+        if !seen.insert(id.to_ascii_lowercase()) {
             warn!("apply_route: {id} was named twice; the route uses it once");
             continue;
         }
-        unique.push(id.clone());
+        unique.push(id);
     }
     unique
 }
@@ -463,5 +468,33 @@ async fn pin_to_default_or_abandon(pid: u32, pins: &PinnedRoutes) -> StopOutcome
                 sibling_held: false,
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::dedupe_device_ids;
+
+    const SPEAKERS: &str = "{0.0.0.00000000}.{1c1b1e0d-e0e3-41de-915c-5db74e4b693a}";
+    const TV: &str = "{0.0.0.00000000}.{7a9f7c2e-2b6a-4d55-9c3b-8f0e6a1d2c44}";
+
+    /// A device named twice stays where it first stood: the head of the list is
+    /// the primary, so the repeat is dropped rather than the list re-sorted.
+    #[test]
+    fn a_repeated_device_keeps_the_position_it_first_had() {
+        let ids = vec![SPEAKERS.to_string(), TV.to_string(), SPEAKERS.to_string()];
+        assert_eq!(
+            dedupe_device_ids(ids),
+            vec![SPEAKERS.to_string(), TV.to_string()]
+        );
+    }
+
+    /// Endpoint ids are GUIDs and the service compares them without regard to
+    /// case. Two spellings are one endpoint, and mirroring onto it would be the
+    /// device Windows already plays natively — the program heard twice, offset.
+    #[test]
+    fn two_spellings_of_one_endpoint_are_one_device() {
+        let ids = vec![SPEAKERS.to_string(), SPEAKERS.to_ascii_uppercase()];
+        assert_eq!(dedupe_device_ids(ids), vec![SPEAKERS.to_string()]);
     }
 }
