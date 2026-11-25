@@ -36,18 +36,16 @@ impl DuplicationManager {
     /// routed into the level alignment.
     pub fn routed_exe_names(&self) -> Vec<String> {
         let engines = self.engines.lock().unwrap_or_else(|e| e.into_inner());
-        let mut names: Vec<String> = engines
+        let names: Vec<String> = engines
             .values()
             .filter(|engine| engine.mirrors.iter().any(|m| !m.feed_tap))
             .map(|engine| engine.exe_name.clone())
             .collect();
-        names.sort();
         // One program, one name. The same executable can arrive under two
         // spellings — a launch reports the case it was started with, not the
         // case on disk — and an exact dedup would list it twice to every
         // caller that treats the answer as the set of routed programs.
-        names.dedup_by(|a, b| a.as_str().eq_ignore_ascii_case(b.as_str()));
-        names
+        one_name_per_program(names)
     }
 
     /// The executable name of the engine running for `pid`, if one is.
@@ -199,7 +197,7 @@ impl DuplicationManager {
     /// a route that does override keeps its own number.
     pub fn exe_names_using_device(&self, device_id: &str) -> Vec<String> {
         let engines = self.engines.lock().unwrap_or_else(|e| e.into_inner());
-        let mut names: Vec<String> = engines
+        let names: Vec<String> = engines
             .values()
             .filter(|engine| {
                 engine.primary_device_id == device_id
@@ -207,14 +205,24 @@ impl DuplicationManager {
             })
             .map(|engine| engine.exe_name.clone())
             .collect();
-        names.sort();
-        // One program, one name. The same executable can arrive under two
-        // spellings — a launch reports the case it was started with, not the
-        // case on disk — and an exact dedup would hand the caller the same
-        // program twice, once per spelling.
-        names.dedup_by(|a, b| a.as_str().eq_ignore_ascii_case(b.as_str()));
-        names
+        // One program, one name, folded the same way the routed list is: the
+        // caller pushes the device number once per program, not once per
+        // spelling.
+        one_name_per_program(names)
     }
+}
+
+/// Fold a list of executable names to one entry per program.
+///
+/// Sorted by the lower-cased spelling, so two spellings of one executable are
+/// neighbours — a byte-order sort can put `Firefox.exe` between `Chrome.exe`
+/// and `chrome.exe`, and `dedup_by` only folds neighbours. The spelling that
+/// survives is the first after that sort; callers compare names without regard
+/// to case, so either one addresses the same program.
+fn one_name_per_program(mut names: Vec<String>) -> Vec<String> {
+    names.sort_by_key(|name| name.to_ascii_lowercase());
+    names.dedup_by(|a, b| a.as_str().eq_ignore_ascii_case(b.as_str()));
+    names
 }
 
 /// The sibling question [`DuplicationManager::exe_duplicated_elsewhere`] asks,
@@ -280,4 +288,36 @@ pub(super) fn route_of(engine: &EngineShared) -> Option<ActiveRoute> {
             .chain(mirrors.iter().map(|m| pipeline_latency_ms(engine, m)))
             .collect(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::one_name_per_program;
+
+    fn names(list: &[&str]) -> Vec<String> {
+        list.iter().map(|name| (*name).to_string()).collect()
+    }
+
+    /// A case-insensitive dedup has to fold across the whole list, not just
+    /// neighbours: `Firefox.exe` sorts between `Chrome.exe` and `chrome.exe`
+    /// in byte order, so sorting before folding is what makes the two
+    /// spellings adjacent.
+    #[test]
+    fn two_spellings_of_one_program_fold_across_another_program() {
+        let folded = one_name_per_program(names(&["Chrome.exe", "Firefox.exe", "chrome.exe"]));
+        assert_eq!(folded.len(), 2);
+        assert!(folded
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case("chrome.exe")));
+        assert!(folded
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case("firefox.exe")));
+    }
+
+    #[test]
+    fn names_of_different_programs_are_all_kept() {
+        let folded = one_name_per_program(names(&["b.exe", "A.exe", "c.exe"]));
+        assert_eq!(folded.len(), 3);
+        assert_eq!(folded, vec!["A.exe", "b.exe", "c.exe"]);
+    }
 }
