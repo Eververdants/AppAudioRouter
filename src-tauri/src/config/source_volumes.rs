@@ -7,11 +7,11 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use super::file_io::{persist_json, read_or_default};
+use super::file_io::{persist_change, read_or_default};
 use super::{SOURCE_VOLUME_MAX, SOURCE_VOLUME_NEUTRAL};
 
 /// Per-program levels, keyed by executable name.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct SourceVolumeMap {
     #[serde(default)]
     volumes: HashMap<String, u32>,
@@ -116,8 +116,8 @@ impl SourceVolumeConfig {
     /// Set one program's level and persist.
     pub fn set(&self, exe_name: &str, percent: u32) -> Result<(), String> {
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        inner.map.store(exe_name, percent)?;
-        inner.persist()
+        let SourceVolumeConfigInner { path, map } = &mut *inner;
+        persist_change(map, path, |next| next.store(exe_name, percent))
     }
 
     /// All entries as `(exe_name, percent)` pairs.
@@ -136,15 +136,11 @@ impl SourceVolumeConfig {
     /// a machine walking in from an older release.
     pub fn clear(&self) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
-        inner.map.volumes.clear();
-        inner.persist()
-    }
-}
-
-impl SourceVolumeConfigInner {
-    /// Persist to disk.
-    fn persist(&self) -> Result<(), String> {
-        persist_json(&self.path, &self.map)
+        let SourceVolumeConfigInner { path, map } = &mut *inner;
+        persist_change(map, path, |next| {
+            next.volumes.clear();
+            Ok(())
+        })
     }
 }
 
@@ -208,5 +204,28 @@ mod tests {
         // Clearing reaches the entry from any spelling too.
         map.store("Chrome.exe", SOURCE_VOLUME_NEUTRAL).unwrap();
         assert!(map.volumes.is_empty());
+    }
+
+    /// The engine applies this level to the program's audio on its way out; a
+    /// refused write must leave the applied number where the file has it, or
+    /// the program plays at a gain the next launch forgets.
+    #[test]
+    fn a_failed_write_leaves_the_settled_level_and_the_wipe_alone() {
+        let dir = std::env::temp_dir().join(format!("aar-source-write-{}", std::process::id()));
+        let path = dir.join("source-volumes.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&path).unwrap();
+        let map = SourceVolumeMap {
+            volumes: HashMap::from([("quiet.exe".to_string(), 250)]),
+        };
+        let config = SourceVolumeConfig {
+            inner: Mutex::new(SourceVolumeConfigInner { path, map }),
+        };
+
+        assert!(config.set("quiet.exe", 40).is_err());
+        assert_eq!(config.get("quiet.exe"), 250);
+        assert!(config.clear().is_err());
+        assert_eq!(config.get("quiet.exe"), 250);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

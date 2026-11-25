@@ -105,6 +105,32 @@ pub(crate) fn persist_json<T: Serialize>(path: &std::path::Path, value: &T) -> R
     Ok(())
 }
 
+/// Publish one store's change atomically: make it on a copy, persist the copy,
+/// and only then let the store read it back.
+///
+/// A store that mutated itself first and wrote afterwards had two answers to a
+/// refused write: the file kept the old value while the session went on using
+/// the new one. The next launch then quietly disagreed with what the user saw —
+/// a delay, a share or a remembered feed that was set, applied, and gone. The
+/// copy is the whole of the fix: `change` cannot touch the live map, and the
+/// commit is the rename's sibling, so the in-memory value moves exactly when
+/// the file does.
+pub(super) fn persist_change<T, F>(
+    map: &mut T,
+    path: &std::path::Path,
+    change: F,
+) -> Result<(), String>
+where
+    T: Clone + Serialize,
+    F: FnOnce(&mut T) -> Result<(), String>,
+{
+    let mut next = map.clone();
+    change(&mut next)?;
+    persist_json(path, &next)?;
+    *map = next;
+    Ok(())
+}
+
 /// Write the whole of `content` to `path` and wait for the disk to have it.
 ///
 /// `sync_all` is `FlushFileBuffers` on Windows: it asks the volume, not just the

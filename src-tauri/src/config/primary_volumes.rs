@@ -7,11 +7,11 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use super::file_io::{persist_json, read_or_default};
+use super::file_io::{persist_change, read_or_default};
 use super::{PRIMARY_VOLUME_MIN_PERCENT, SOURCE_VOLUME_NEUTRAL};
 
 /// Per-program primary volumes, keyed by executable name.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct PrimaryVolumeMap {
     #[serde(default)]
     volumes: HashMap<String, u32>,
@@ -118,8 +118,8 @@ impl PrimaryVolumeConfig {
     /// Set one program's primary volume and persist.
     pub fn set(&self, exe_name: &str, percent: u32) -> Result<(), String> {
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        inner.map.store(exe_name, percent)?;
-        inner.persist()
+        let PrimaryVolumeConfigInner { path, map } = &mut *inner;
+        persist_change(map, path, |next| next.store(exe_name, percent))
     }
 
     /// All entries as `(exe_name, percent)` pairs.
@@ -132,13 +132,6 @@ impl PrimaryVolumeConfig {
             .iter()
             .map(|(k, v)| (k.clone(), *v))
             .collect()
-    }
-}
-
-impl PrimaryVolumeConfigInner {
-    /// Persist to disk.
-    fn persist(&self) -> Result<(), String> {
-        persist_json(&self.path, &self.map)
     }
 }
 
@@ -192,5 +185,27 @@ mod tests {
         assert_eq!(map.volume("game.exe"), 85);
         assert!(map.store("game.exe", SOURCE_VOLUME_NEUTRAL + 1).is_err());
         assert_eq!(map.volume("game.exe"), 85);
+    }
+
+    /// The value is the one `set_primary_volume` reads back and writes onto the
+    /// live sessions, so a refused write must leave that read-back where the
+    /// file has it — otherwise the mixer keeps a loudness the next launch
+    /// forgets.
+    #[test]
+    fn a_failed_write_leaves_the_settled_volume_alone() {
+        let dir = std::env::temp_dir().join(format!("aar-primary-write-{}", std::process::id()));
+        let path = dir.join("primary-volumes.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&path).unwrap();
+        let map = PrimaryVolumeMap {
+            volumes: HashMap::from([("game.exe".to_string(), 85)]),
+        };
+        let config = PrimaryVolumeConfig {
+            inner: Mutex::new(PrimaryVolumeConfigInner { path, map }),
+        };
+
+        assert!(config.set("game.exe", 60).is_err());
+        assert_eq!(config.get("game.exe"), 85);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

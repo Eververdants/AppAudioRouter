@@ -16,7 +16,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use super::file_io::{persist_json, read_or_default};
+use super::file_io::{persist_change, read_or_default};
 use super::DELAY_MAX_MS;
 
 /// Per-device delay compensation store.
@@ -29,7 +29,7 @@ use super::DELAY_MAX_MS;
 /// A positive value holds that mirror back; a negative value marks it as the
 /// earliest device of the group, which lifts every *other* mirror by the same
 /// amount instead (software delay can only add latency, never remove it).
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct DelayMap {
     #[serde(default)]
     pub(super) delays: HashMap<String, i32>,
@@ -127,8 +127,8 @@ impl DelayConfig {
     /// cannot disagree about whether a zero delay is a stored thing at all.
     pub fn set(&self, device_id: &str, delay_ms: i32) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
-        inner.map.store(device_id, delay_ms)?;
-        inner.persist()
+        let DelayConfigInner { path, map } = &mut *inner;
+        persist_change(map, path, |next| next.store(device_id, delay_ms))
     }
 
     /// All entries as `(device_id, delay_ms)` pairs.
@@ -146,15 +146,11 @@ impl DelayConfig {
     /// a machine walking in from an older release.
     pub fn clear(&self) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
-        inner.map.delays.clear();
-        inner.persist()
-    }
-}
-
-impl DelayConfigInner {
-    /// Persist to disk.
-    fn persist(&self) -> Result<(), String> {
-        persist_json(&self.path, &self.map)
+        let DelayConfigInner { path, map } = &mut *inner;
+        persist_change(map, path, |next| {
+            next.delays.clear();
+            Ok(())
+        })
     }
 }
 
@@ -249,5 +245,30 @@ mod tests {
         assert_eq!(back.delays.get("untouched"), None);
         assert_eq!(back.delays.get("big"), None);
         assert_eq!(back.delays["edge"], DELAY_MAX_MS);
+    }
+
+    /// A write the disk refuses leaves the value the session applies where it
+    /// was: the engine reads this number, so a memory that moved while the file
+    /// stayed would make the device play a compensation the next launch forgets.
+    #[test]
+    fn a_failed_write_leaves_the_settled_delay_and_the_wipe_alone() {
+        let dir = std::env::temp_dir().join(format!("aar-delay-write-{}", std::process::id()));
+        let path = dir.join("device-delays.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&path).unwrap();
+        let map = DelayMap {
+            delays: HashMap::from([("dev".to_string(), 180)]),
+        };
+        let config = DelayConfig {
+            inner: Mutex::new(DelayConfigInner { path, map }),
+        };
+
+        assert!(config.set("dev", 250).is_err());
+        assert_eq!(config.get("dev"), 180);
+        assert!(config.set("other", 40).is_err());
+        assert_eq!(config.get("other"), 0, "a refused insert stores nothing");
+        assert!(config.clear().is_err());
+        assert_eq!(config.get("dev"), 180);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -12,7 +12,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use super::file_io::{persist_json, read_or_default};
+use super::file_io::{persist_change, read_or_default};
 
 /// The separator between an override key's two halves: a control character,
 /// which neither a device id nor an executable name can carry, so the pair
@@ -31,7 +31,7 @@ fn override_key(exe: &str, device_id: &str) -> String {
 /// and is not persisted. Software gain can only attenuate, which is why the
 /// loudest device is the reference the rest are measured against — the same
 /// shape as delays, where the earliest device is the reference.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct VolumeMap {
     #[serde(default)]
     volumes: HashMap<String, u32>,
@@ -134,15 +134,19 @@ impl VolumeConfig {
     /// Set one device's volume (0–100) and persist. 100 removes the entry.
     pub fn set(&self, device_id: &str, percent: u32) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
-        if percent >= 100 {
-            // The default (100 %) is not stored, so a reset round-trips back to
-            // the same neutral value the frontend assumes. Clamping here would
-            // make 100 collapse to 99 and the two sides would disagree forever.
-            inner.map.volumes.remove(device_id);
-        } else {
-            inner.map.volumes.insert(device_id.to_string(), percent);
-        }
-        inner.persist()
+        let VolumeConfigInner { path, map } = &mut *inner;
+        persist_change(map, path, |next| {
+            if percent >= 100 {
+                // The default (100 %) is not stored, so a reset round-trips back
+                // to the same neutral value the frontend assumes. Clamping here
+                // would make 100 collapse to 99 and the two sides would disagree
+                // forever.
+                next.volumes.remove(device_id);
+            } else {
+                next.volumes.insert(device_id.to_string(), percent);
+            }
+            Ok(())
+        })
     }
 
     /// Set one route's override for a device and persist. Writing the device's
@@ -150,8 +154,11 @@ impl VolumeConfig {
     /// the absence.
     pub fn set_route(&self, exe: &str, device_id: &str, percent: u32) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
-        inner.map.store_override(exe, device_id, percent);
-        inner.persist()
+        let VolumeConfigInner { path, map } = &mut *inner;
+        persist_change(map, path, |next| {
+            next.store_override(exe, device_id, percent);
+            Ok(())
+        })
     }
 
     /// Every route override as `(exe, device_id, percent)` triples.
@@ -184,16 +191,12 @@ impl VolumeConfig {
     /// screen offers a machine walking in from an older release.
     pub fn clear(&self) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
-        inner.map.volumes.clear();
-        inner.map.overrides.clear();
-        inner.persist()
-    }
-}
-
-impl VolumeConfigInner {
-    /// Persist to disk.
-    fn persist(&self) -> Result<(), String> {
-        persist_json(&self.path, &self.map)
+        let VolumeConfigInner { path, map } = &mut *inner;
+        persist_change(map, path, |next| {
+            next.volumes.clear();
+            next.overrides.clear();
+            Ok(())
+        })
     }
 }
 
@@ -272,5 +275,34 @@ mod tests {
         assert!(!clamped
             .overrides
             .contains_key(&override_key("c.exe", "dev")));
+    }
+
+    /// Both layers have to survive a refused write together: the device share
+    /// is the reference the engine scales every copy against, and the route
+    /// override is the number one route asked for. A memory that moved while
+    /// the file stayed would make the copies play a share the next launch
+    /// forgets — and the peel below would wipe both over the same refusal.
+    #[test]
+    fn a_failed_write_leaves_both_volume_layers_and_the_wipe_alone() {
+        let dir = std::env::temp_dir().join(format!("aar-volume-write-{}", std::process::id()));
+        let path = dir.join("device-volumes.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&path).unwrap();
+        let map = VolumeMap {
+            volumes: HashMap::from([("dev".to_string(), 60)]),
+            overrides: HashMap::from([(override_key("a.exe", "dev"), 30)]),
+        };
+        let config = VolumeConfig {
+            inner: Mutex::new(VolumeConfigInner { path, map }),
+        };
+
+        assert!(config.set("dev", 40).is_err());
+        assert_eq!(config.all(), vec![("dev".to_string(), 60)]);
+        assert!(config.set_route("a.exe", "dev", 20).is_err());
+        assert_eq!(config.get_for_route("a.exe", "dev"), 30);
+        assert!(config.clear().is_err());
+        assert_eq!(config.all(), vec![("dev".to_string(), 60)]);
+        assert_eq!(config.get_for_route("a.exe", "dev"), 30);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -8,7 +8,7 @@ use log::warn;
 use serde::{Deserialize, Deserializer, Serialize};
 use tauri::{AppHandle, Manager};
 
-use super::file_io::{persist_json, read_or_default};
+use super::file_io::{persist_change, read_or_default};
 
 /// Ordered list of route targets for one app.
 ///
@@ -40,7 +40,7 @@ where
 }
 
 /// Persistent route memory: exe_name -> ordered target device ids.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct RouteMap {
     #[serde(default)]
     pub(super) routes: HashMap<String, DeviceList>,
@@ -144,35 +144,42 @@ impl RouteConfig {
     /// Save an app's ordered route targets.
     pub fn save_route(&self, exe_name: &str, device_ids: &[String]) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
+        let RouteConfigInner { path, map } = &mut *inner;
         // Keep the old map until the new one is on disk. A failed write must
         // leave this session reading the same routes the file still holds, or
         // the UI would remember a route the next launch immediately forgets.
-        let previous = inner.map.routes.clone();
-        // Drop any stored key that differs only in case before inserting, so one
-        // executable holds exactly one entry. Two entries for one program is how
-        // a remembered route ends up applied to two of a browser's processes.
-        inner.retain_routes_except(exe_name);
-        inner
-            .map
-            .routes
-            .insert(exe_name.to_string(), DeviceList(device_ids.to_vec()));
-        if let Err(e) = inner.persist() {
-            inner.map.routes = previous;
-            return Err(e);
-        }
-        Ok(())
+        persist_change(map, path, |next| {
+            // Drop any stored key that differs only in case before inserting, so
+            // one executable holds exactly one entry. Two entries for one program
+            // is how a remembered route ends up applied to two of a browser's
+            // processes.
+            next.routes
+                .retain(|stored, _| !stored.eq_ignore_ascii_case(exe_name));
+            next.routes
+                .insert(exe_name.to_string(), DeviceList(device_ids.to_vec()));
+            Ok(())
+        })
     }
 
     /// Remove a route mapping.
     pub fn remove_route(&self, exe_name: &str) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
-        if !inner.retain_routes_except(exe_name) {
-            // Nothing was stored under this name in any case, so there is
-            // nothing to write: the file already says what it should, and the
-            // answer the caller gets is the same either way.
+        let RouteConfigInner { path, map } = &mut *inner;
+        // Nothing was stored under this name in any case, so there is nothing to
+        // write: the file already says what it should, and the answer the caller
+        // gets is the same either way.
+        if !map
+            .routes
+            .keys()
+            .any(|stored| stored.eq_ignore_ascii_case(exe_name))
+        {
             return Ok(());
         }
-        inner.persist()
+        persist_change(map, path, |next| {
+            next.routes
+                .retain(|stored, _| !stored.eq_ignore_ascii_case(exe_name));
+            Ok(())
+        })
     }
 
     /// Get all routes as `(exe_name, device_ids)` pairs, ids in route order.
@@ -190,32 +197,11 @@ impl RouteConfig {
     /// inherit screen offers a machine walking in from an older release.
     pub fn clear(&self) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
-        inner.map.routes.clear();
-        inner.persist()
-    }
-}
-
-impl RouteConfigInner {
-    /// Drop every stored key that names `exe_name`, whatever its case, and
-    /// report whether anything went.
-    ///
-    /// The stored key is the name Windows has for the file as this run happened
-    /// to see it, so the same program can arrive once as `Chrome.exe` and once
-    /// as `chrome.exe`. Matched exactly, "forget this route" would answer
-    /// success, drop nothing, and put the route back on the next launch — and a
-    /// second entry for one executable is how a remembered route ends up applied
-    /// to two of a browser's processes.
-    fn retain_routes_except(&mut self, exe_name: &str) -> bool {
-        let before = self.map.routes.len();
-        self.map
-            .routes
-            .retain(|stored, _| !stored.eq_ignore_ascii_case(exe_name));
-        self.map.routes.len() != before
-    }
-
-    /// Persist to disk.
-    fn persist(&self) -> Result<(), String> {
-        persist_json(&self.path, &self.map)
+        let RouteConfigInner { path, map } = &mut *inner;
+        persist_change(map, path, |next| {
+            next.routes.clear();
+            Ok(())
+        })
     }
 }
 
@@ -351,6 +337,30 @@ mod tests {
 
         assert!(config.save_route("game.exe", &["tv".to_string()]).is_err());
         assert!(config.get_all_routes().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The same rule as a refused save, for the two paths that take a route
+    /// away: a failed removal or wipe must not leave the session believing the
+    /// route is gone while the file still carries it — the next launch would
+    /// put it back on a machine the user just told to forget it.
+    #[test]
+    fn a_failed_removal_or_wipe_keeps_the_routes_the_file_still_holds() {
+        let dir = std::env::temp_dir().join(format!("aar-memory-remove-{}", std::process::id()));
+        let path = dir.join("route-memory.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&path).unwrap();
+        let mut map = RouteMap::default();
+        map.routes
+            .insert("game.exe".to_string(), DeviceList(vec!["tv".to_string()]));
+        let config = RouteConfig {
+            inner: Mutex::new(RouteConfigInner { path, map }),
+        };
+
+        assert!(config.remove_route("GAME.exe").is_err());
+        assert_eq!(config.get_all_routes().len(), 1);
+        assert!(config.clear().is_err());
+        assert_eq!(config.get_all_routes().len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
