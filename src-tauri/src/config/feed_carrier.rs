@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use super::file_io::{persist_json, read_or_default};
+use super::file_io::{persist_change, read_or_default};
 
 /// The loopback endpoint pair feeds are carried through.
 ///
@@ -61,14 +61,40 @@ impl FeedCarrierConfig {
     /// Replace the pair and persist it.
     pub fn set(&self, render: Option<String>, capture: Option<String>) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
-        inner.carrier = FeedCarrier { render, capture };
-        inner.persist()
+        let FeedCarrierInner { path, carrier } = &mut *inner;
+        persist_change(carrier, path, |next| {
+            *next = FeedCarrier { render, capture };
+            Ok(())
+        })
     }
 }
 
-impl FeedCarrierInner {
-    /// Persist to disk.
-    fn persist(&self) -> Result<(), String> {
-        persist_json(&self.path, &self.carrier)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The pair decides where every feed's two halves point, and the running
+    /// feeds read it back from this store. A refused write must not move it:
+    /// the UI would draw a carrier the next launch does not have.
+    #[test]
+    fn a_failed_write_keeps_the_carrier_the_file_still_holds() {
+        let dir = std::env::temp_dir().join(format!("aar-carrier-write-{}", std::process::id()));
+        let path = dir.join("feed-carrier.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&path).unwrap();
+        let carrier = FeedCarrier {
+            render: Some("cable-in".to_string()),
+            capture: Some("cable-out".to_string()),
+        };
+        let config = FeedCarrierConfig {
+            inner: Mutex::new(FeedCarrierInner { path, carrier }),
+        };
+
+        assert!(config
+            .set(Some("speakers".to_string()), Some("mic".to_string()))
+            .is_err());
+        assert_eq!(config.get().render.as_deref(), Some("cable-in"));
+        assert_eq!(config.get().capture.as_deref(), Some("cable-out"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use super::file_io::{persist_json, read_or_default};
+use super::file_io::{persist_change, read_or_default};
 
 /// Feed memory: source exe name -> the exe names its audio is sent into.
 ///
@@ -17,7 +17,7 @@ use super::file_io::{persist_json, read_or_default};
 /// is stored per executable on both ends — the same ownership rule the device
 /// routing uses, and the same reason: one browser holds a dozen processes and
 /// only one of them needs the assignment.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct FeedMap {
     #[serde(default)]
     feeds: HashMap<String, Vec<String>>,
@@ -141,8 +141,11 @@ impl FeedConfig {
     /// Record that `source_exe`'s audio is sent into `target_exe`'s input.
     pub fn add(&self, source_exe: &str, target_exe: &str) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
-        inner.map.add_rule(source_exe, target_exe);
-        inner.persist()
+        let FeedConfigInner { path, map } = &mut *inner;
+        persist_change(map, path, |next| {
+            next.add_rule(source_exe, target_exe);
+            Ok(())
+        })
     }
 
     /// Whether the rule `source_exe -> target_exe` is already on file.
@@ -162,8 +165,11 @@ impl FeedConfig {
     /// Drop one target from a source's rule; an empty rule removes the entry.
     pub fn remove(&self, source_exe: &str, target_exe: &str) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
-        inner.map.remove_rule(source_exe, target_exe);
-        inner.persist()
+        let FeedConfigInner { path, map } = &mut *inner;
+        persist_change(map, path, |next| {
+            next.remove_rule(source_exe, target_exe);
+            Ok(())
+        })
     }
 
     /// Whether recording `source_exe -> target_exe` would close a loop.
@@ -190,15 +196,11 @@ impl FeedConfig {
     /// inherit screen offers a machine walking in from an older release.
     pub fn clear(&self) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
-        inner.map.feeds.clear();
-        inner.persist()
-    }
-}
-
-impl FeedConfigInner {
-    /// Persist to disk.
-    fn persist(&self) -> Result<(), String> {
-        persist_json(&self.path, &self.map)
+        let FeedConfigInner { path, map } = &mut *inner;
+        persist_change(map, path, |next| {
+            next.feeds.clear();
+            Ok(())
+        })
     }
 }
 
@@ -357,5 +359,33 @@ mod tests {
         let mut again: FeedMap = serde_json::from_str(&json).unwrap();
         again.consolidate_case_variants();
         assert_eq!(serde_json::to_string(&again).unwrap(), json);
+    }
+
+    /// A rule the file refused must not stand in this session's memory: the
+    /// board and the restore pass both read this map, and a feed that exists
+    /// only until the next launch is a wire the user cannot explain. The
+    /// removal and the wipe follow the same rule, in the other direction.
+    #[test]
+    fn a_failed_write_leaves_the_feed_rules_the_file_still_holds() {
+        let dir = std::env::temp_dir().join(format!("aar-feed-write-{}", std::process::id()));
+        let path = dir.join("feed-memory.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&path).unwrap();
+        let mut map = FeedMap::default();
+        map.add_rule("game.exe", "obs64.exe");
+        let config = FeedConfig {
+            inner: Mutex::new(FeedConfigInner { path, map }),
+        };
+
+        assert!(config.add("game.exe", "audacity.exe").is_err());
+        assert_eq!(
+            config.all(),
+            vec![("game.exe".to_string(), "obs64.exe".to_string())]
+        );
+        assert!(config.remove("game.exe", "obs64.exe").is_err());
+        assert!(config.contains("game.exe", "obs64.exe"));
+        assert!(config.clear().is_err());
+        assert!(config.contains("game.exe", "obs64.exe"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

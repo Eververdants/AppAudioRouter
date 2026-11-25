@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use super::file_io::{persist_json, read_or_default};
+use super::file_io::{persist_change, read_or_default};
 
 /// Window and shell behaviour the **native** side has to know about.
 ///
@@ -14,7 +14,7 @@ use super::file_io::{persist_json, read_or_default};
 /// localStorage. These are read while handling a window event or writing the
 /// startup registry key — possibly with no webview involved at all — so they
 /// belong with the other backend settings.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct SettingsMap {
     /// Whether the close button hides the window to the tray instead of quitting.
     ///
@@ -62,15 +62,11 @@ impl AppSettings {
     /// Set and persist the close-to-tray preference.
     pub fn set_close_to_tray(&self, enabled: bool) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
-        inner.map.close_to_tray = enabled;
-        inner.persist()
-    }
-}
-
-impl AppSettingsInner {
-    /// Persist to disk.
-    fn persist(&self) -> Result<(), String> {
-        persist_json(&self.path, &self.map)
+        let AppSettingsInner { path, map } = &mut *inner;
+        persist_change(map, path, |next| {
+            next.close_to_tray = enabled;
+            Ok(())
+        })
     }
 }
 
@@ -86,5 +82,26 @@ mod tests {
         assert!(!map.close_to_tray);
         let map: SettingsMap = serde_json::from_str(r#"{"close_to_tray":true}"#).unwrap();
         assert!(map.close_to_tray);
+    }
+
+    /// The close button reads this value on the native side, where no toast
+    /// could explain a divergence. A refused write must leave the behaviour
+    /// the file still describes.
+    #[test]
+    fn a_failed_write_keeps_the_close_behaviour_the_file_still_holds() {
+        let dir = std::env::temp_dir().join(format!("aar-settings-write-{}", std::process::id()));
+        let path = dir.join("app-settings.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&path).unwrap();
+        let config = AppSettings {
+            inner: Mutex::new(AppSettingsInner {
+                path,
+                map: SettingsMap::default(),
+            }),
+        };
+
+        assert!(config.set_close_to_tray(true).is_err());
+        assert!(!config.close_to_tray());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
