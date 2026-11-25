@@ -173,10 +173,7 @@ impl SourceLevels {
             entry.1.peak = entry.1.peak.max(level.peak);
             entry.1.at = entry.1.at.max(level.at);
         }
-        let mut fresh: Vec<(String, SourceLevel)> = folded
-            .into_values()
-            .map(|(name, level)| (name, level))
-            .collect();
+        let mut fresh: Vec<(String, SourceLevel)> = folded.into_values().collect();
         fresh.sort_by(|a, b| a.0.cmp(&b.0));
         fresh
     }
