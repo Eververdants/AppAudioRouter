@@ -47,6 +47,17 @@ pub fn validate_device_id(device_id: &str) -> Result<(), AudioError> {
     if device_id.len() > MAX_DEVICE_ID_LEN {
         return Err(AudioError::Api("device id too long".to_string()));
     }
+    // An endpoint id is a GUID-shaped token with no whitespace. A padded or
+    // control-bearing one would be stored as a delay/share key no enumeration
+    // can ever name again, and a newline in it would forge a log line.
+    if device_id
+        .chars()
+        .any(|c| c.is_whitespace() || c.is_control())
+    {
+        return Err(AudioError::Api(
+            "device id contains whitespace or control characters".to_string(),
+        ));
+    }
     Ok(())
 }
 
@@ -443,5 +454,10 @@ mod tests {
         assert!(
             validate_device_id("{0.0.0.00000000}.{1c1b1e0d-e0e3-41de-915c-5db74e4b693a}").is_ok()
         );
+        // A padded or control-bearing id is not an endpoint: it would land in
+        // the config as a key no device can ever answer for.
+        assert!(validate_device_id(" {0.0.0.00000000}.{a}").is_err());
+        assert!(validate_device_id("{0.0.0.00000000}.{a}\n").is_err());
+        assert!(validate_device_id("{0.0.0.00000000}.{a b}").is_err());
     }
 }
