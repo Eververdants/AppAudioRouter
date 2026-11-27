@@ -3,9 +3,23 @@
 //! between those functions and the window — resolve the data directory, hand
 //! the file walk to a blocking thread, report a path a person can click.
 
+use std::time::Duration;
+
 use tauri::{AppHandle, Manager};
 
 use crate::config;
+
+/// How long the window has to show the import's answer before the process
+/// restarts to apply it.
+///
+/// Import replaces every remembered file at once, but the running stores still
+/// hold the old maps: the very next write from the window — a delay, a share,
+/// a level — would publish one of those old maps over the file just restored.
+/// A note asking the user to restart is not enough, because nothing stops them
+/// from changing a setting first. The restart is the only moment the two can be
+/// made the same again, so the command asks for it itself. The grace exists for
+/// the report: its IPC answer and its paint come first, then the restart.
+const APPLY_RESTART_GRACE: Duration = Duration::from_millis(1200);
 
 /// The data directory every remembered file lives under.
 fn data_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
@@ -32,8 +46,10 @@ pub async fn export_profile(app: AppHandle) -> Result<String, String> {
 
 /// Restore a profile over the remembered files, backing up first.
 ///
-/// The running stores do not re-read — the report says so, and the interface
-/// asks for a restart rather than pretending the window caught up.
+/// A successful restore restarts the app once the report has been answered: the
+/// running stores do not re-read, and a window left on the old memory would
+/// overwrite the restored files on its next write. An import that carried no
+/// file this version manages changes nothing and is not worth a restart.
 #[tauri::command]
 pub async fn import_profile(
     app: AppHandle,
@@ -41,11 +57,20 @@ pub async fn import_profile(
 ) -> Result<config::profile::ImportReport, String> {
     log::info!("cmd: import_profile {path}");
     let data = data_dir(&app)?;
-    tokio::task::spawn_blocking(move || {
+    let report = tokio::task::spawn_blocking(move || {
         config::profile::import_from(&data, std::path::Path::new(&path))
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())??;
+    if !report.imported.is_empty() {
+        log::info!("profile restored; restarting in {APPLY_RESTART_GRACE:?} to apply it");
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(APPLY_RESTART_GRACE).await;
+            app.request_restart();
+        });
+    }
+    Ok(report)
 }
 
 /// The newest profile in `exports/`, if there is one.

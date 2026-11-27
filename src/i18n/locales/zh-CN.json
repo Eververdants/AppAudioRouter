@@ -189,7 +189,7 @@
     "profileImport": "导入最近一份",
     "profileNone": "还没有导出过。",
     "profileSaved": "已保存到 {{path}}",
-    "profileImported": "已恢复 {{n}} 个文件；之前的状态在 {{dir}}。重启后生效。",
+    "profileImported": "已恢复 {{n}} 个文件；之前的状态在 {{dir}}。正在重启以使其生效。",
     "profileImportedNone": "没有可恢复的内容——该配置文件不含此版本管理的文件。",
     "profileFailed": "配置档操作失败。"
   },

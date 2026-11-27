@@ -189,7 +189,7 @@
     "profileImport": "Import latest",
     "profileNone": "No export yet.",
     "profileSaved": "Saved to {{path}}",
-    "profileImported": "Restored {{n}} files; the previous state is in {{dir}}. Restart to apply.",
+    "profileImported": "Restored {{n}} files; the previous state is in {{dir}}. Restarting to apply it.",
     "profileImportedNone": "Nothing to restore — the profile carried no files this version manages.",
     "profileFailed": "The profile operation failed."
   },

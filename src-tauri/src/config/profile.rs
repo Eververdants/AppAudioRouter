@@ -8,10 +8,12 @@
 //!
 //! Import is a *restore*, not a merge: the current files are copied into a
 //! timestamped backup directory first, then the profile's files replace them
-//! wholesale. The running stores keep what they loaded — the command says so,
-//! and the interface asks for a restart. There is deliberately no "apply live":
-//! eight stores re-reading under a running engine is the kind of half-state
-//! this module exists to prevent.
+//! wholesale. The running stores keep what they loaded, and one more write from
+//! the window would publish one of those old maps over the file just restored —
+//! so the command that imports asks the app to restart once its report has been
+//! answered. There is deliberately no "apply live": eight stores re-reading
+//! under a running engine is the kind of half-state this module exists to
+//! prevent.
 
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -59,7 +61,8 @@ pub struct ImportReport {
     /// Where the pre-import state was copied, so the restore is itself
     /// reversible with a file manager.
     pub backup_dir: String,
-    /// Always true today: the running stores do not re-read.
+    /// True: the running stores do not re-read. The command that imports asks
+    /// the app to restart once this report has been answered.
     pub restart_required: bool,
 }
 
