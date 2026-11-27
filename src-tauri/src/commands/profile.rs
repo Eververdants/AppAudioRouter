@@ -63,7 +63,13 @@ pub async fn import_profile(
     .await
     .map_err(|e| e.to_string())??;
     if !report.imported.is_empty() {
-        log::info!("profile restored; restarting in {APPLY_RESTART_GRACE:?} to apply it");
+        // The note names the backup directory, but the restart takes the
+        // window's record with it; the file log is where that path survives.
+        log::info!(
+            "profile restored ({} file(s)); previous state at {}; restarting in {APPLY_RESTART_GRACE:?}",
+            report.imported.len(),
+            report.backup_dir
+        );
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(APPLY_RESTART_GRACE).await;
