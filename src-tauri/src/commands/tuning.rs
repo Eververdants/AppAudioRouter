@@ -266,14 +266,24 @@ pub fn align_source_levels(
     // other, and counting them would tell a user who can hear exactly one
     // program that nothing was sounding at all.
     let audible = audible_count(&playing);
-    let mut applied = Vec::new();
-    for (exe_name, gain) in gains {
-        let percent = (gain * 100.0).round().clamp(0.0, SOURCE_VOLUME_MAX as f32) as u32;
-        sources.set(&exe_name, percent)?;
-        duplications.update_source_volume(&exe_name, percent);
-        info!("aligned {exe_name} to {percent}%");
-        applied.push((exe_name, percent));
+    // One batch, one file write: the group is evened out together or not at
+    // all. Per-program writes could stop halfway through a refused file, with
+    // the first programs already raised on the engines and the rest untouched.
+    let updates: Vec<(String, u32)> = gains
+        .into_iter()
+        .map(|(exe_name, gain)| {
+            let percent = (gain * 100.0).round().clamp(0.0, SOURCE_VOLUME_MAX as f32) as u32;
+            (exe_name, percent)
+        })
+        .collect();
+    if !updates.is_empty() {
+        sources.set_many(&updates)?;
     }
+    for (exe_name, percent) in &updates {
+        duplications.update_source_volume(exe_name, *percent);
+        info!("aligned {exe_name} to {percent}%");
+    }
+    let applied = updates;
 
     let changed: HashSet<String> = applied
         .iter()

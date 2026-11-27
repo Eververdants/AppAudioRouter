@@ -120,6 +120,24 @@ impl SourceVolumeConfig {
         persist_change(map, path, |next| next.store(exe_name, percent))
     }
 
+    /// Set several programs' levels as one published change.
+    ///
+    /// The level alignment writes a whole group at once. Per-program writes
+    /// meant a refused file could leave half the group at its old level while
+    /// the first half had already been pushed to the engines — a group the user
+    /// asked to even out, left uneven. One map, one persist: the whole batch
+    /// lands or none of it does.
+    pub fn set_many(&self, levels: &[(String, u32)]) -> Result<(), String> {
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let SourceVolumeConfigInner { path, map } = &mut *inner;
+        persist_change(map, path, |next| {
+            for (exe_name, percent) in levels {
+                next.store(exe_name, *percent)?;
+            }
+            Ok(())
+        })
+    }
+
     /// All entries as `(exe_name, percent)` pairs.
     pub fn all(&self) -> Vec<(String, u32)> {
         self.inner
@@ -226,6 +244,70 @@ mod tests {
         assert_eq!(config.get("quiet.exe"), 250);
         assert!(config.clear().is_err());
         assert_eq!(config.get("quiet.exe"), 250);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The alignment writes a group as one change: every program moves
+    /// together, or none of them does. A per-program write could stop at the
+    /// first refusal with the earlier programs already raised on the engines.
+    #[test]
+    fn a_batch_of_levels_lands_as_one_change() {
+        let dir = std::env::temp_dir().join(format!("aar-source-batch-{}", std::process::id()));
+        let path = dir.join("source-volumes.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        let config = SourceVolumeConfig {
+            inner: Mutex::new(SourceVolumeConfigInner {
+                path: path.clone(),
+                map: SourceVolumeMap::default(),
+            }),
+        };
+        let batch = vec![("a.exe".to_string(), 80), ("b.exe".to_string(), 160)];
+        config.set_many(&batch).unwrap();
+        assert_eq!(config.get("a.exe"), 80);
+        assert_eq!(config.get("b.exe"), 160);
+        let written: SourceVolumeMap =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(written.level("a.exe"), 80);
+        assert_eq!(written.level("b.exe"), 160);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A batch with one bad value writes nothing — not even the entries that
+    /// were valid — and a refused file leaves the memory where the old file
+    /// has it.
+    #[test]
+    fn a_refused_or_invalid_batch_stores_nothing() {
+        let dir = std::env::temp_dir().join(format!("aar-source-batch-bad-{}", std::process::id()));
+        let path = dir.join("source-volumes.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        let map = SourceVolumeMap {
+            volumes: HashMap::from([("a.exe".to_string(), 40)]),
+        };
+        let config = SourceVolumeConfig {
+            inner: Mutex::new(SourceVolumeConfigInner {
+                path: path.clone(),
+                map,
+            }),
+        };
+
+        // One value past the ceiling: the whole batch is refused.
+        assert!(config
+            .set_many(&[
+                ("a.exe".to_string(), 80),
+                ("b.exe".to_string(), SOURCE_VOLUME_MAX + 1),
+            ])
+            .is_err());
+        assert_eq!(config.get("a.exe"), 40);
+        assert_eq!(config.get("b.exe"), SOURCE_VOLUME_NEUTRAL);
+        assert!(!path.exists(), "a refused batch never reached the file");
+
+        // A file that cannot be written refuses the whole batch too.
+        std::fs::create_dir_all(&path).unwrap();
+        assert!(config
+            .set_many(&[("a.exe".to_string(), 80), ("b.exe".to_string(), 60),])
+            .is_err());
+        assert_eq!(config.get("a.exe"), 40);
+        assert_eq!(config.get("b.exe"), SOURCE_VOLUME_NEUTRAL);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
