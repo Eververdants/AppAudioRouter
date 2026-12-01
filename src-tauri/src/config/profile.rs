@@ -1,7 +1,7 @@
 //! One file for everything the app remembers.
 //!
-//! The app's memory is eight small JSON files under `app_data_dir`. Useful on
-//! their own, hostile to a machine move: eight files to find, and no answer to
+//! The app's memory is nine small JSON files under `app_data_dir`. Useful on
+//! their own, hostile to a machine move: nine files to find, and no answer to
 //! "did I get them all". A profile is the answer — one JSON carrying every file
 //! (or the explicit fact that a file was absent), with a schema version so a
 //! profile from a future layout is refused instead of half-applied.
@@ -11,7 +11,7 @@
 //! wholesale. The running stores keep what they loaded, and one more write from
 //! the window would publish one of those old maps over the file just restored —
 //! so the command that imports asks the app to restart once its report has been
-//! answered. There is deliberately no "apply live": eight stores re-reading
+//! answered. There is deliberately no "apply live": nine stores re-reading
 //! under a running engine is the kind of half-state this module exists to
 //! prevent.
 
@@ -66,7 +66,7 @@ pub struct ImportReport {
     pub restart_required: bool,
 }
 
-/// Pack the eight files into one profile value. A file that is absent or does
+/// Pack the nine files into one profile value. A file that is absent or does
 /// not parse stays out of the map; both facts are the exporting machine's
 /// truth, and neither is an error. A file that cannot be read for any other
 /// reason also stays out — import treats absent as "do not touch", so a failed
