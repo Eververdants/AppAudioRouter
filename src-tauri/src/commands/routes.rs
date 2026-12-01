@@ -229,7 +229,7 @@ fn dedupe_device_ids(device_ids: Vec<String>) -> Vec<String> {
         // plays natively — the same program heard twice, offset by the copy's
         // own latency.
         if !seen.insert(id.to_ascii_lowercase()) {
-            warn!("apply_route: {id} was named twice; the route uses it once");
+            warn!("apply_route: {id:?} was named twice; the route uses it once");
             continue;
         }
         unique.push(id);
