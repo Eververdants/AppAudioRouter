@@ -7,7 +7,7 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  NODE_VERSION: '20'
+  NODE_VERSION: '24'
 
 permissions:
   contents: write
@@ -79,12 +79,13 @@ jobs:
 
             ### What's in this release
 
-            - **A shell with room for what comes next** — a sidebar carries six surfaces: home, the routing board, status, diagnostics, activity and settings; the home surface answers "where does this program's sound go" at a glance.
-            - **The system explains itself** — a diagnostics page reads the signal path as a one-time snapshot (session → endpoint assignment → engine → each copy → feeds → primary output), every segment a plain-language verdict, and the report can be copied or kept as a file.
-            - **Devices introduce themselves; the engine speaks their format** — pickers and diagnostics show each endpoint's mix format (48 kHz · 2 ch), capture follows the route's primary device as canonical float32, and a latency ledger books every chain's depth so a future processor cannot desync the copies.
-            - **One file carries every memory** — Settings → About exports the whole configuration as a versioned JSON; restoring backs the current state up first and refuses a schema it does not know.
-            - **Feeds tell the truth about inputs** — a rule that would close a loop is refused before it is recorded, and the wording says the target's input is replaced, not mixed.
-            - **A device that comes back rejoins** — replugging a copy's device restores that copy once from the remembered route; nothing polls.
+            - **One continuous routing table** — the left rail lists the programs that are making sound; each program is a group of output rows carrying role, device, delay and volume share, and the add-output chips live inside the selected group.
+            - **Routing rules by path** — a rule maps a path pattern to a set of devices, so a launcher's whole folder lands on the right output. Rules always run after remembered routes: an explicit entry for an executable wins, and a rule fills in only where memory has nothing to say.
+            - **Delay on one layer, volume share on two** — delay belongs to the device alone, written once from the settings page, the routing row and the calibration assistant. Volume share has a device layer in Settings and a per-route override on the stage row, and every value says which layer it came from.
+            - **A sync calibration assistant** — measures one device at a time against a steady beat, proposes compensation per copy, and lets you trim each device by ear with the whole set pulsing together before one save writes the result.
+            - **One file carries every memory** — export and import the whole configuration as versioned JSON with `schema_version`; import backs up the current state first, refuses a schema it does not know, and restarts the app to apply.
+            - **Feeds are an extra path, not a detour** — a feed writes the same audio into a loopback carrier endpoint pair you install and name once; a rule that would close a loop is refused before it is stored, and the source program keeps playing to its own devices.
+            - **Copies stay aligned** — a copy runs on a ~60 ms software pipeline, and clock drift is corrected by adjusting playback rate within a ±2 ms band instead of dropping frames. Window geometry is remembered, the app is single-instance, lives in the tray, and can start with Windows.
 
             ### Install
 

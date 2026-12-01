@@ -124,7 +124,7 @@ AppAudioRouter/
 │   │                               #   StepButton / ConfirmButton / DelayStepper / Spinner
 │   │   ├── settings/               # 设置页的五个分区、Rail、Row/Block/DelayRow/RememberedChip 与 hooks/
 │   │   ├── calibration/            # 同步校准的四屏、两条 hook、useDialogKeys 与常量
-│   ├── hooks/                # useTheme / useLanguage / useDelayValue / useLiveness（声流闸门）/ useBackendEvent /
+│   ├── hooks/                # useTheme / useLanguage / useDelayValue / useBackendEvent /
 │   │                         #   useProgramRoutes（把程序的账摊到它名下所有进程）
 │   ├── stores/               # Zustand store：routerStore.ts 只剩 create 与两个订阅 + router/：
 │   │                         #   types/（按域的 State+Actions 切片）/ pure/（无状态助手）/ slices/（动作工厂）/
@@ -139,8 +139,9 @@ AppAudioRouter/
 ├── docs/roadmap.md           # 路线图（§7 有 2.4.0 外壳选定与发布后实际形状的两条追记）；docs/g1-spike.md 是 G1 spike memo
 ├── docs/images/              # README 截图
 ├── e2e/                      # Playwright E2E（假 Tauri IPC 桥 + README 截图脚本）：spec 按问题分文件
-│                              #   （routing / inspector / programme / feeds / failures / keyboard / liveness /
-│                              #   layout / settings / memory / calibration / display-name / language / win10 …），
+│                              #   （routing / inspector / programme / feeds / failures / keyboard / layout /
+│                              #   settings / memory / calibration / display-name / language / rules / startup /
+│                              #   theme / win10 …），
 │                              #   tauri/ 桥按 src-tauri/src/commands/ 的家门分模块，bridge.ts 仍是唯一入口
 └── AGENTS.md                 # 本文件
 ```
@@ -166,8 +167,7 @@ AppAudioRouter/
 8. **动效只用来报告状态**：动画要说明一件正在发生的事（视图切换、下划线迁移、设置分区换页、路由已生效、程序正在出声），纯装饰的无限循环一律不加。
    ⚠️ **凡是动 opacity/transform 的 motion 元素一律挂 `MAIN_THREAD_TRANSFORM`**（`lib/motion.ts`，恒等 `transformTemplate`）——**入场和退场都算，tween 和弹簧都算**。
    Motion 的 WAAPI 路径在动画结束的那一帧先同步拆掉动画、批量样式提交却晚一帧，元素会闪回内联基态：退场的眨一下眼、纯入场的在落定那一刻整块闪没一帧再回来（从设置页切回工作区时整页闪就是这个）。别以为弹簧安全：framer 11 的弹簧经 `linear()` 缓动同样上 WAAPI。主线程动画每帧都提交内联样式，没有旧值可回落；纯 layout 动画（`layoutId` 迁移）与 SVG 不必挂。
-9. **常驻循环只有一个，且必须被闸门看住**：`Ring` 的 `-live::before` 脉冲（报告"正在出声"，左栏行尾的那枚）。节点看板时代的「线上的流动虚线」已随看板删除——现在除此之外一个循环都不许有。闸门（`useLiveness`）是硬约束：窗口不可见、失去焦点、或系统要求减少动效时，它**卸载**（不是暂停）——静止的界面不产生任何重绘。一个后台窗口里每帧重算的滤镜与重绘，代价落在 WebView2 的 GPU 进程上。
-   ⚠️ **新加一处脉冲或流动时，别忘了把它也接到 `useLiveness`**——它是 hook 而不是 CSS，不经由那道闸就等于没有。`reducedMotion="user"` 管的是入场与交互动画，与常驻循环不重叠。
+9. **当前没有常驻循环**：`Ring` 与 `useLiveness` 已随 2026-11-20 改版删除，节点看板时代的「线上的流动虚线」也早已移除——不要为"正在出声"再加一处脉冲或流动。**若将来重新引入任何常驻循环，必须接一道卸载式闸门**：窗口不可见、失去焦点、或系统要求减少动效时它**卸载**（不是暂停）——静止的界面不产生任何重绘。一个后台窗口里每帧重算的滤镜与重绘，代价落在 WebView2 的 GPU 进程上。闸门是 hook 而不是 CSS，不接就等于没有；`reducedMotion="user"` 管的是入场与交互动画，与常驻循环不重叠。
 10. **导入顺序**：React → 第三方 → 别名 → 相对路径，各组间空行
 
 ### Rust
@@ -238,7 +238,7 @@ AppAudioRouter/
 - 批量 = **显式多选**（行首勾选框 / Ctrl+点击），左栏单击永远替换为单选——「不同程序不同路由」是默认路径，不是要躲的坑。行末的批量小开关已删，别搬回来。**选中条只在多选（或选中的会话已消失）时出现**——单选由它的组命名；「全部回默认」在**左栏底部**（`routedCount > 0` 时才有的 ConfirmButton）。
 - 舞台没有固定宽度、没有画布、没有连线：左栏 320px + 一块居中舞台（内容 `mx-auto max-w-[960px]`），输出行高 48，栏与舞台之间是 `--groove` 画出的凹槽（`.groove-r`），组内分隔用 hairline；sticky 列头必须 `bg-bg-primary`（`bg-primary` 不是有效类，透明列头会漏字）。**别再把 `lib/stage.ts` 那套几何请回来**——文件已删，`alreadyApplied` 也随两段式一起删了。
 - 数值的字色就是它的层：**中性 = 跟着设备走，accent + 点标（`OverrideMark`）= 这条路由自己的覆盖**（`ScrubReadout` 的 `neutral` 传 `!overridden`）。别把 `neutral` 退回"值等于默认点"——那会让两件事共用一个颜色，用户就看不出这个数是谁的。延迟与份额只在副本行出现（程序要有两路输出），主输出行只有程序音量。
-- 左栏搜索是**一条 hairline 行**（无输入框、无凹坑），`/` 全局聚焦，过滤支持 PID；Ring 是行尾状态列，停止槽位固定（无路由时也占位）。左栏选中高亮是**实底 + 行首竖规**，不是胶囊。
+- 左栏搜索是**一条 hairline 行**（无输入框、无凹坑），`/` 全局聚焦，过滤支持 PID；发声灯是 `ProgramBand` 组头上的静态 `.led`（亮 = 在出声，灭 = 不在），只有两态，不是循环脉冲，也没有行尾状态列。左栏选中高亮是**实底 + 行首竖规**，不是胶囊。
 - **失败分两条路**：用户刚发起、却没做成的事走 `raiseError`（Toast 里一条 `role="alert"`，同时照常写 error 日志）；后台读取失败**只**写日志——开机时三份数据谁先到不由人，全举起来等于应用一开口就在抱怨。撤销卡不许被复用成错误提示，错误卡没有按钮。
 - **键盘要能走到每一个入口**：会自己打开的菜单（如设置页的 `Select` combobox 与向导）按各自规矩收焦点还焦点；会自己卸载的输入控件（`ScrubReadout` 键入态）必须把焦点交回宿主；只有滚动条能到的区域要挂 `tabIndex`。
 - 已删不复活：**节点看板（`NodeStage` + `nodeStage/*`）与底部调音条**、液态玻璃、自由画布、路由树、设备表格、同心圆舞台、`SourceLevelDial`、`shell/Sidebar`、`StatusBriefing`（「直说」浮层）、**「现状」页（`BriefingPage`）**、**整页诊断（`DiagnosticsPage`）与诊断浮层（`DiagnosticsSheet`）**、**「程序电平」独立分区**、**输出分配表与两段式计划/生效（`OutputTable` + `applyRoute`）**、**已路由胶囊（`RoutedCapsule`）**、**行末批量小开关（`MiniToggle`）**、**托盘芯片货架与 per-card 添加输出菜单（`AddOutput`）**（[board-ui.md](docs/agents/board-ui.md) 有完整清单）；`tauri-plugin-*` 见「安全注意事项」。
@@ -257,7 +257,7 @@ AppAudioRouter/
 
 两条流水线，职责不同（以 `.github/workflows/` 里的 `ci.yml` / `release.yml` 为准）：
 
-- **CI（`ci.yml`）：任意 push + 所有 PR 都跑**，四份作业，Node 钉 `20`、pnpm 钉 `10`：
+- **CI（`ci.yml`）：任意 push + 所有 PR 都跑**，四份作业，Node 钉 `24`、pnpm 钉 `10`：
   `frontend-check`（ubuntu：`pnpm install --frozen-lockfile` → `pnpm fmt:check` → `tsc --noEmit` → `pnpm build`）、
   `unit-test`（ubuntu：`pnpm test`）、`e2e-test`（ubuntu：装 chromium 后 `pnpm test:e2e`，失败时上传 playwright 报告）、
   `rust-check`（windows：`cargo fmt -- --check` → `cargo check` → `cargo clippy -- -D warnings` → `cargo test`）。
