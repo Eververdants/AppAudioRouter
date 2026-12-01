@@ -94,15 +94,22 @@ fn soak(drift_ppm: f64, cycles: usize, bump_delay_at: Option<usize>) -> (Vec<i64
 
         // The target is read live, the way the render cycle reads it — a delay
         // the user moved must move it the moment the push lands.
-        let target = target_frames(&shared, mirror) as i64;
+        let target = target_frames(&shared, mirror);
         let total = padding + mirror.buffered_frames(CHANNELS);
-        let error = total as i64 - target;
+        let error = total as i64 - target as i64;
         if error > band || error < -band {
             settles.push(cycle);
         }
-        let rate = drift::settle(&mut corrector, &shared, mirror, error, Instant::now());
+        let rate = drift::settle(
+            &mut corrector,
+            &shared,
+            mirror,
+            error,
+            target,
+            Instant::now(),
+        );
 
-        let allowed = (target as usize)
+        let allowed = target
             .saturating_sub(padding)
             .min(DEVICE_BUFFER_FRAMES - padding);
         if allowed > 0 {
@@ -169,4 +176,85 @@ fn a_moved_delay_still_lands_in_one_cycle() {
             "cycle {cycle} after the move: {error} frames off"
         );
     }
+}
+
+/// One out-of-band cycle is a measurement artefact, not a backlog: the capture
+/// delivers whole packets, and one packet's phase can cross the render event
+/// boundary. Neither a drop nor a prepend may happen on that cycle, and it must
+/// not feed the controller either — only a second consecutive excursion proves
+/// the backlog really moved.
+#[test]
+fn one_out_of_band_cycle_neither_drops_nor_prepends() {
+    let shared = engine(&[0], 0, true);
+    let mirror = &shared.mirrors[0];
+    let target = target_frames(&shared, mirror);
+    let band = shared.settle_band_frames as i64;
+    let frames = vec![0.0f32; (target + 2 * PERIOD_FRAMES) * CHANNELS];
+    mirror.push(&frames, CHANNELS);
+    let mut corrector = DriftCorrector::with_fixed_period(CYCLE);
+
+    // The first cycle establishes the target and sits in band.
+    drift::settle(&mut corrector, &shared, mirror, 0, target, Instant::now());
+    let before = mirror.buffered_frames(CHANNELS);
+    let spike = band + PERIOD_FRAMES as i64;
+    drift::settle(
+        &mut corrector,
+        &shared,
+        mirror,
+        spike,
+        target,
+        Instant::now(),
+    );
+    assert_eq!(
+        mirror.buffered_frames(CHANNELS),
+        before,
+        "one packet-phase spike is not a backlog and is not settled"
+    );
+    assert_eq!(corrector.rate(), 0.0, "and it does not feed the controller");
+
+    // A second consecutive cycle out of band confirms it, and the settle drops
+    // exactly the excess.
+    drift::settle(
+        &mut corrector,
+        &shared,
+        mirror,
+        spike,
+        target,
+        Instant::now(),
+    );
+    assert_eq!(
+        mirror.buffered_frames(CHANNELS),
+        before - spike as usize,
+        "the confirmed cycle drops the excess in one step"
+    );
+}
+
+/// The user moving a delay is not an artefact: a target that differs from the
+/// previous cycle settles immediately — here a raised target is filled with
+/// silence on that very cycle, not two cycles later.
+#[test]
+fn a_moved_target_settles_on_its_first_cycle() {
+    let shared = engine(&[0], 0, true);
+    let mirror = &shared.mirrors[0];
+    let target = target_frames(&shared, mirror);
+    let band = shared.settle_band_frames as i64;
+    let mut corrector = DriftCorrector::with_fixed_period(CYCLE);
+
+    // Establish the old target; the ring is deliberately empty.
+    drift::settle(&mut corrector, &shared, mirror, 0, target, Instant::now());
+    let new_target = target + PERIOD_FRAMES;
+    let shortfall = band + PERIOD_FRAMES as i64;
+    drift::settle(
+        &mut corrector,
+        &shared,
+        mirror,
+        -shortfall,
+        new_target,
+        Instant::now(),
+    );
+    assert_eq!(
+        mirror.buffered_frames(CHANNELS),
+        shortfall as usize,
+        "the moved target is reached on the cycle it moved"
+    );
 }

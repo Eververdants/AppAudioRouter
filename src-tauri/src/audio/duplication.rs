@@ -113,8 +113,11 @@ const LATENCY_TARGET_MS: usize = 60;
 /// (see `drift`) is the only correction, so ordinary crystal drift never
 /// produces a step: the backlog holds within about a millisecond of its
 /// target, corrected continuously, instead of wandering up to the band edge
-/// and jumping back. A delay the user just moved or a stall that ate the
-/// cushion lands beyond the band and settles in one step, as it always has.
+/// and jumping back. A delay the user just moved lands beyond the band and
+/// settles in one step, as it always has; a stall, or any other excursion
+/// while the target stands still, is confirmed by a second consecutive cycle
+/// before it does, so a capture packet's phase crossing the render event
+/// cannot by itself produce a step.
 const SETTLE_BAND_MS: usize = 2;
 
 /// Extra room in an engine's ring beyond the arithmetic worst case. The three

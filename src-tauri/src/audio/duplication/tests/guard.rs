@@ -87,6 +87,7 @@ fn a_render_period_allocates_nothing_once_the_pipeline_is_warm() {
             &shared,
             mirror,
             total as i64 - target as i64,
+            target,
             Instant::now(),
         );
         let need = ((target as f64) * (1.0 + rate / 1_000_000.0)).ceil() as usize + 2;
@@ -111,6 +112,7 @@ fn a_render_period_allocates_nothing_once_the_pipeline_is_warm() {
             &shared,
             mirror,
             total as i64 - target as i64,
+            target,
             Instant::now(),
         );
         let need = ((target as f64) * (1.0 + rate / 1_000_000.0)).ceil() as usize + 2;

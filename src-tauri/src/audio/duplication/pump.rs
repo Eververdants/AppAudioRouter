@@ -94,9 +94,10 @@ pub(super) fn render_run(
 /// linear interpolation (see `drift`), so the backlog never wanders far
 /// enough to need a step. A step is what happens beyond the band — a delay
 /// the user just moved, or a stall that ate the cushion — and it settles the
-/// backlog exactly on its target in one cycle. Hardware latency (e.g. a
-/// Bluetooth codec's buffer) adds on top of this and is outside software
-/// control.
+/// backlog exactly on its target in one cycle (after a second consecutive
+/// out-of-band cycle confirms it, unless the target itself moved). Hardware
+/// latency (e.g. a Bluetooth codec's buffer) adds on top of this and is
+/// outside software control.
 /// One render cycle's read of ring data, with the retire crossing counted.
 ///
 /// The render thread's guard against a retirement is the `shutdown` check at
@@ -147,6 +148,9 @@ fn pump_render(
         // written into it, and stopping is silent too.
         if mirror.buffered_frames(shared.channels) == 0 && mirror_quiet(shared, mirror) {
             park_mirror(shared, mirror, session)?;
+            // The park can last minutes; the corrector must not integrate that
+            // wall time into its rate when the source comes back.
+            corrector.reset_clock();
             if shared.shutdown.load(Ordering::Relaxed) {
                 return Ok(());
             }
@@ -179,6 +183,7 @@ fn pump_render(
             shared,
             mirror,
             total as i64 - target as i64,
+            target,
             Instant::now(),
         );
         let free = session.buffer_frames.saturating_sub(padding);

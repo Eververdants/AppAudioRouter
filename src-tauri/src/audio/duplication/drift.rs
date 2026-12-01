@@ -29,7 +29,10 @@
 //! follow *now*, not over seconds), a render thread that stalled long enough
 //! to eat its cushion, a device drifting past the rate authority itself. When
 //! the error leaves the band, one step settles the backlog exactly on its
-//! target, as before — only the band is now two milliseconds, not twenty.
+//! target as before — but only once a second consecutive cycle confirms it,
+//! because a capture packet's phase crossing the render event boundary can
+//! read as one wildly-off cycle; a target that moved is not that artefact and
+//! settles on the spot. Only the band is now two milliseconds, not twenty.
 //!
 //! One [`DriftCorrector`] lives per render thread — it is that thread's own
 //! state, never shared, never locked — and [`settle`] plus [`read`] are the
@@ -90,6 +93,16 @@ pub(super) struct DriftCorrector {
     /// The frame the read position sits inside: the interpolation's left
     /// neighbor for the next cycle's first output frame.
     carry: Vec<f32>,
+    /// The backlog target the previous cycle was measured against. A moved
+    /// delay (or any other change of the target) must land immediately, so a
+    /// change is told apart from an out-of-band error by comparison with this.
+    last_target: Option<usize>,
+    /// Consecutive cycles whose error left the band without the target moving.
+    /// Packetisation puts the capture chunk's phase across the render event
+    /// boundary, which can read as one wildly-off cycle; the discrete settle
+    /// is deferred until the second such cycle proves the error is not that
+    /// artefact.
+    out_of_band: u8,
 }
 
 /// The interval source of one corrector, as [`DriftCorrector`]'s docs say.
@@ -110,6 +123,8 @@ impl DriftCorrector {
             clock: Clock::Real(None),
             frac: 0.0,
             carry: Vec::new(),
+            last_target: None,
+            out_of_band: 0,
         }
     }
 
@@ -122,6 +137,27 @@ impl DriftCorrector {
             clock: Clock::Fixed(period),
             ..Self::new()
         }
+    }
+
+    /// Forget the interval the controller has been integrating over, and any
+    /// half-seen out-of-band streak.
+    ///
+    /// Called after a park, whose wait can be minutes long: the `Real` clock's
+    /// last stamp would otherwise put that whole idle stretch into the next
+    /// `update`'s seconds and wind the integral by a parked duration's worth of
+    /// error. The fixed test clock is left alone — it has no wall time to skip,
+    /// and the soak walks cycles back to back. The target memory is kept: a
+    /// park does not move the target, so the first cycle after the restart is
+    /// still measured the same way.
+    pub(super) fn reset_clock(&mut self) {
+        // A match rather than `if let`: in a non-test build `Clock` has only the
+        // `Real` variant, and the irrefutable pattern is a clippy error.
+        match &mut self.clock {
+            Clock::Real(last) => *last = None,
+            #[cfg(test)]
+            Clock::Fixed(_) => {}
+        }
+        self.out_of_band = 0;
     }
 
     /// Whether the corrector holds no frame — the render cycle's test for the
@@ -307,22 +343,52 @@ fn seq_sample(
 /// narrowed to the band (`SETTLE_BAND_MS`), so a delay the user just moved or
 /// a stall that ate the cushion still takes effect in one step, and ordinary
 /// crystal drift never gets near it.
+///
+/// `target_frames` is the target `error_frames` was measured against. When it
+/// differs from the previous cycle's, the user moved something and the settle
+/// runs immediately, exactly as before. When it does not, a single out-of-band
+/// cycle is not acted on: the capture delivers whole packets, so one packet's
+/// phase can cross the render event boundary and read as a spurious excursion.
+/// Only a second consecutive cycle out of band proves the backlog really moved;
+/// the first is neither dropped nor prepended, and it does not feed the
+/// controller either — its error is the artefact, not the clock.
 pub(super) fn settle(
     corrector: &mut DriftCorrector,
     shared: &EngineShared,
     mirror: &MirrorChannel,
     error_frames: i64,
+    target_frames: usize,
     now: Instant,
 ) -> f64 {
     let band = shared.settle_band_frames as i64;
+    let target_moved = corrector.last_target != Some(target_frames);
+    corrector.last_target = Some(target_frames);
     if error_frames > band {
-        mirror.drop_oldest(error_frames as usize, shared.channels);
+        // The first cycle of an unchanged-target excursion is the packet
+        // artefact until a second one confirms it.
+        let confirmed = target_moved || bump_out_of_band(corrector) >= 2;
+        if confirmed {
+            mirror.drop_oldest(error_frames as usize, shared.channels);
+            corrector.out_of_band = 0;
+        }
     } else if error_frames < -band {
-        mirror.prepend_silence((-error_frames) as usize, shared.channels);
+        let confirmed = target_moved || bump_out_of_band(corrector) >= 2;
+        if confirmed {
+            mirror.prepend_silence((-error_frames) as usize, shared.channels);
+            corrector.out_of_band = 0;
+        }
     } else {
+        corrector.out_of_band = 0;
         corrector.update(error_frames, shared.sample_rate, now);
     }
     corrector.rate()
+}
+
+/// Count one cycle out of band without the target having moved, saturating so
+/// a long excursion cannot wrap the streak back to "unconfirmed".
+fn bump_out_of_band(corrector: &mut DriftCorrector) -> u8 {
+    corrector.out_of_band = corrector.out_of_band.saturating_add(1);
+    corrector.out_of_band
 }
 
 #[cfg(test)]
