@@ -304,7 +304,17 @@ export default function App() {
   return (
     // The window is one plane. Surfaces above it separate by value and
     // hairlines — no backdrop, no sky.
-    <div className="relative isolate flex h-screen overflow-hidden bg-bg-primary text-text-primary">
+    <div className="relative isolate flex h-screen flex-col overflow-hidden bg-bg-primary text-text-primary">
+      {/* The bar stands over every surface, including the first-run read and
+          the upgrade tour: the window's caption buttons and its drag region are
+          not a property of the work area. The three places are, and the wizard
+          owns the window while it asks, so they stay out of its way. */}
+      <TitleBar
+        view={view}
+        onChange={setView}
+        unreadErrors={unreadErrors}
+        hideNav={!startupNoticeLoaded || wizardActive}
+      />
       {!startupNoticeLoaded ? (
         // The work area holds its breath for the one read that decides what
         // belongs in it — a frame or two of nothing beats a flash of the board
@@ -323,8 +333,6 @@ export default function App() {
         </motion.div>
       ) : (
         <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
-          <TitleBar view={view} onChange={setView} unreadErrors={unreadErrors} />
-
           {/* Entrance only: the outgoing surface unmounts at once, which keeps
                 a fast switch from stacking two layouts on the same frame. */}
           <motion.main

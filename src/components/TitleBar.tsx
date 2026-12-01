@@ -73,10 +73,16 @@ export function TitleBar({
   view,
   onChange,
   unreadErrors,
+  hideNav = false,
 }: {
   view: WorkView;
   onChange: (view: WorkView) => void;
   unreadErrors: number;
+  /** Keep the brand, the drag region and the caption buttons; leave the three
+   *  places out. The upgrade tour owns the work area while it asks, and a place
+   *  the user can walk to from inside a modal question is a way out of the
+   *  question, not a place to be. */
+  hideNav?: boolean;
 }) {
   const { t } = useTranslation();
   const [maximized, setMaximized] = useState(false);
@@ -119,7 +125,7 @@ export function TitleBar({
       {/* The three places, on the bar itself. There is no recessed track
           around them: a well inside a bar is a panel inside a panel, and the
           active place already says which one it is with its own plate. */}
-      <nav className="ml-2 flex items-center gap-1">
+      <nav className={hideNav ? 'hidden' : 'ml-2 flex items-center gap-1'}>
         {ITEMS.map((item) => {
           const active = view === item.id;
           return (
