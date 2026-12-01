@@ -47,9 +47,45 @@ function stubIdleCallbacks(): void {
   }
 }
 
+/**
+ * Node 22+ defines a global `localStorage` of its own, unavailable unless the
+ * process was started with `--localstorage-file`. That property shadows the one
+ * jsdom would install, so `window.localStorage` and the bare global both read
+ * `undefined` and every test that touches storage throws before it starts.
+ * (Node 20, what CI pins, has no such global, so jsdom's own storage is used
+ * there.) Install a small in-memory `Storage` when the environment has none:
+ * the tests only need one shared store that `clear()` resets.
+ */
+function stubLocalStorage(): void {
+  // Node's own global is typed as a real `Storage` but is `undefined` at
+  // runtime without `--localstorage-file`; the check below is the guard.
+  const current = globalThis.localStorage as Storage | undefined;
+  if (current !== undefined && typeof current.clear === 'function') return;
+  const store = new Map<string, string>();
+  const storage: Storage = {
+    get length() {
+      return store.size;
+    },
+    clear: () => store.clear(),
+    getItem: (key) => store.get(key) ?? null,
+    key: (index) => [...store.keys()][index] ?? null,
+    removeItem: (key) => {
+      store.delete(key);
+    },
+    setItem: (key, value) => {
+      store.set(String(key), String(value));
+    },
+  };
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: storage,
+    configurable: true,
+  });
+}
+
 stubMatchMedia();
 stubResizeObserver();
 stubIdleCallbacks();
+stubLocalStorage();
 
 beforeEach(() => {
   localStorage.clear();
