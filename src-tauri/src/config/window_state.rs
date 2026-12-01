@@ -236,12 +236,7 @@ impl WindowStateConfig {
     /// module docs — it parks on [`Self::take_pending_maximize`] for the first
     /// focus after the reveal.
     pub fn restore_into(&self, window: &WebviewWindow) {
-        let Some(state) = self
-            .inner
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .saved
-        else {
+        let Some(state) = self.inner.lock().unwrap_or_else(|e| e.into_inner()).saved else {
             return;
         };
         // The maximize flag is independent of the geometry. A hand-edited or

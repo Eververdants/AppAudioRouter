@@ -77,7 +77,7 @@ impl DelayMap {
         // `abs()` is not total on i32: the minimum value has no positive twin
         // and panics in debug builds. Compare against both ends instead — a
         // hand-edited config or a hostile IPC caller can arrive with any i32.
-        if delay_ms < -DELAY_MAX_MS || delay_ms > DELAY_MAX_MS {
+        if !(-DELAY_MAX_MS..=DELAY_MAX_MS).contains(&delay_ms) {
             return Err(format!(
                 "delay {delay_ms} ms is outside the supported ±{DELAY_MAX_MS} ms bound"
             ));
