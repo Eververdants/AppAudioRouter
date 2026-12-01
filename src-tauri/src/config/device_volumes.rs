@@ -20,7 +20,11 @@ use super::file_io::{persist_change, read_or_default};
 const OVERRIDE_SEP: char = '\u{1f}';
 
 fn override_key(exe: &str, device_id: &str) -> String {
-    format!("{exe}{OVERRIDE_SEP}{device_id}")
+    // The executable's spelling depends on the launch (and on whichever path
+    // Windows reports); the same program routed twice must hit the same
+    // override, so the executable half is canonical here. The device id is left
+    // exactly as the audio service gave it.
+    format!("{}{OVERRIDE_SEP}{device_id}", exe.to_ascii_lowercase())
 }
 
 /// Per-device volume store: device_id -> percent (0–100), with a route layer
@@ -57,10 +61,24 @@ impl VolumeMap {
             *share = (*share).min(100);
         }
         self.volumes.retain(|_, share| *share != 100);
-        for share in self.overrides.values_mut() {
-            *share = (*share).min(100);
-        }
-        self.overrides.retain(|_, share| *share != 100);
+        // The route layer's keys are rebuilt through `override_key`, so a file
+        // written before the executable half was lower-cased — or by a launch
+        // that spelled its name differently — converges on the same key the
+        // writer and reader use. Two spellings of one (exe, device) pair are
+        // one override; the map survives the collision as whichever wins, which
+        // is the same value for both, so the choice does not matter.
+        let stored = std::mem::take(&mut self.overrides);
+        self.overrides = stored
+            .into_iter()
+            .map(|(key, share)| {
+                let canonical = match key.split_once(OVERRIDE_SEP) {
+                    Some((exe, device)) => override_key(exe, device),
+                    None => key,
+                };
+                (canonical, share.min(100))
+            })
+            .filter(|(_, share)| *share != 100)
+            .collect();
     }
 
     /// The device's own share (100 when unset).
@@ -275,6 +293,35 @@ mod tests {
         assert!(!clamped
             .overrides
             .contains_key(&override_key("c.exe", "dev")));
+    }
+
+    /// The executable's spelling varies with the launch; one program must find
+    /// one override whichever case its session reported, and a file written
+    /// under a mixed-case key must load back onto the canonical one.
+    #[test]
+    fn an_override_written_in_one_case_is_read_in_any_case() {
+        let mut map = VolumeMap::default();
+        map.volumes.insert("dev".to_string(), 60);
+        map.store_override("Chrome.exe", "dev", 30);
+        assert_eq!(map.effective("chrome.exe", "dev"), 30);
+        assert_eq!(map.effective("CHROME.EXE", "dev"), 30);
+        assert_eq!(map.effective("Chrome.exe", "dev"), 30);
+        assert!(map
+            .overrides
+            .contains_key(&override_key("chrome.exe", "dev")));
+
+        // An older file with a mixed-case key converges on load. The separator
+        // is a control character, so the fixture spells it as the JSON escape
+        // (`\u001f`) rather than embedding it raw — serde_json refuses raw
+        // control characters in a string.
+        let mut loaded: VolumeMap = serde_json::from_str(
+            r#"{"volumes": {"dev": 60}, "overrides": {"Chrome.exe\u001fdev": 25}}"#,
+        )
+        .unwrap();
+        loaded.clamp_to_range();
+        assert_eq!(loaded.effective("chrome.exe", "dev"), 25);
+        assert_eq!(loaded.effective("CHROME.EXE", "dev"), 25);
+        assert_eq!(loaded.overrides.len(), 1);
     }
 
     /// Both layers have to survive a refused write together: the device share
