@@ -221,8 +221,15 @@ impl RouteRulesConfig {
 impl RouteRulesInner {
     /// The compiled rule list, rebuilt when the generation says the list moved
     /// on. Compilation runs per rules change, not per session enumerated.
+    ///
+    /// The empty-cache arm is not redundant: `load` starts both the store and
+    /// the cache at generation 0, so a rule file that was already on disk would
+    /// otherwise keep the cache empty until the user's first save bumped the
+    /// generation — every restart would silently disable every rule.
     fn compiled(&mut self) -> &[CompiledRule] {
-        if self.cache.generation != self.generation {
+        if self.cache.generation != self.generation
+            || (self.cache.compiled.is_empty() && !self.rules.rules.is_empty())
+        {
             self.cache.compiled = RouteRuleMap::compile(&self.rules.rules);
             self.cache.generation = self.generation;
         }
@@ -340,7 +347,30 @@ mod tests {
         assert!(compiled[2].matcher.is_none());
     }
 
-    /// First match wins, in list order — the order the user created rules in.
+    /// A rule file that was already on disk must match on the first
+    /// enumeration after startup. `load` starts the store and the empty cache
+    /// at the same generation, so a cache keyed on generation alone would wait
+    /// for the user's first save and silently disable every rule on restart.
+    #[test]
+    fn a_reloaded_rule_list_compiles_before_the_first_enumeration() {
+        let mut inner = RouteRulesInner {
+            path: PathBuf::from("route-rules.json"),
+            rules: RouteRuleMap {
+                rules: vec![rule("r1", "steamapps", false)],
+            },
+            generation: 0,
+            cache: RuleCache::default(),
+        };
+
+        let compiled = inner.compiled();
+        assert_eq!(compiled.len(), 1);
+        assert!(compiled[0]
+            .matcher
+            .as_ref()
+            .is_some_and(|re| re.is_match(r"D:\Steam\steamapps\common\Game\game.exe")));
+    }
+
+    /// The first match wins, in list order — the order the user created rules in.
     #[test]
     fn the_first_matching_rule_takes_the_route() {
         let mut second = rule("r2", r"games", false);
