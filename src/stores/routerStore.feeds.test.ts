@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import i18next from 'i18next';
 
 import type { AudioSession } from '@/lib/types';
 

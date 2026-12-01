@@ -38,25 +38,27 @@ export function createStopSlice(set: SetRouterState, get: GetRouterState): Route
           // A feed offer's wires come down through their own verb — it unrecords
           // the memory and releases the target's side the same way a manual cut
           // does, and none of it touches routes, so no reconciliation is due.
-          for (const source of snapshot.feed.sources) {
-            try {
-              await get().removeFeed(source.pid, snapshot.feed.targetPid);
-            } catch (e) {
-              failure ??= String(e);
+          // One user action, one card: every refused wire is collected by the
+          // batch, while each one's own log line lands the moment it happens.
+          // The undo is only "undone" when every wire came down.
+          const feed = snapshot.feed;
+          let failed = 0;
+          beginErrorBatch();
+          try {
+            for (const source of feed.sources) {
+              if (!(await get().removeFeed(source.pid, feed.targetPid))) failed += 1;
             }
+          } finally {
+            endErrorBatch(set);
           }
-          if (failure === null) {
+          if (failed === 0) {
             get().addLog(
               i18next.t('log.feedUndone', {
-                n: snapshot.feed.sources.length,
-                target: snapshot.feed.targetExe,
+                n: feed.sources.length,
+                target: feed.targetExe,
               }),
               'info',
             );
-          } else {
-            get().raiseError(i18next.t('log.routeUndoFailed', { error: failure }), {
-              detail: failure,
-            });
           }
           return;
         }

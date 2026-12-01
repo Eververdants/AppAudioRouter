@@ -52,8 +52,10 @@ export interface FeedsActions {
    *  action the route verbs keep. */
   addFeedsToTarget: (sourcePids: number[], targetPid: number) => Promise<void>;
   /** Take one landed feed rule down: unrecord it, release the target's side,
-   *  and leave the source's own output untouched. */
-  removeFeed: (sourcePid: number, targetPid: number) => Promise<void>;
+   *  and leave the source's own output untouched. Resolves `true` when the wire
+   *  is gone (or was not there to begin with) and `false` when the backend
+   *  refused and the rule was put back. */
+  removeFeed: (sourcePid: number, targetPid: number) => Promise<boolean>;
   /** Put every remembered feed whose two ends are live back on. Like the
    * device-route restore, it waits for the lists and the memory; whichever of
    * the three lands last calls it. */

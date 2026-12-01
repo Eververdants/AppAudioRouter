@@ -232,7 +232,7 @@ export function createFeedsSlice(set: SetRouterState, get: GetRouterState): Feed
     },
 
     removeFeed: async (sourcePid, targetPid) => {
-      const { sessions, windowApps, feeds, rememberedFeeds } = get();
+      const { sessions, windowApps, feeds, rememberedFeeds, undoSnapshot } = get();
       const source = sessions.find((s) => s.pid === sourcePid);
       const target = findInPool(sessions, windowApps, targetPid);
       // The same address `addFeed` and `deriveFeeds` use: the row can be reached
@@ -249,11 +249,21 @@ export function createFeedsSlice(set: SetRouterState, get: GetRouterState): Feed
         (sourceExe === undefined ? undefined : sourceByExe.get(sourceExe)) ?? sourcePid;
       const canonicalTarget =
         (targetExe === undefined ? undefined : targetByExe.get(targetExe)) ?? targetPid;
-      if (!(feeds[canonicalSource] ?? []).includes(canonicalTarget)) return;
+      if (!(feeds[canonicalSource] ?? []).includes(canonicalTarget)) return true;
       // A standing undo card may describe the wire this cut takes down, and a
       // manual cut is the user acting against the offer — the same reason a
       // manual stop drops the route snapshot instead of leaving it standing.
-      set({ undoSnapshot: null });
+      // Only that wire's own offer goes: a cut elsewhere on the board must not
+      // silently withdraw an offer for feeds it never touched.
+      if (
+        undoSnapshot !== null &&
+        undoSnapshot.offer === 'feed' &&
+        undoSnapshot.feed !== undefined &&
+        undoSnapshot.feed.targetPid === canonicalTarget &&
+        undoSnapshot.feed.sources.some((entry) => entry.pid === canonicalSource)
+      ) {
+        set({ undoSnapshot: null });
+      }
       // Where this wire sat among its source's other wires, in the board and in
       // the memory the board is rebuilt from: a rollback that appended would
       // renumber every feed the user still has standing.
@@ -300,6 +310,9 @@ export function createFeedsSlice(set: SetRouterState, get: GetRouterState): Feed
         if (stuck.length > 0) {
           get().raiseError(i18next.t('log.feedRemovedStuck', { processes: stuck.join(', ') }));
         }
+        // The wire came down, even if a leftover pin needed saying: the removal
+        // itself is what the caller counts.
+        return true;
       } catch (e) {
         // The removal was refused, so the rule may still stand: hand the claim
         // back and put this one wire and this one memory entry in place — not
@@ -333,6 +346,7 @@ export function createFeedsSlice(set: SetRouterState, get: GetRouterState): Feed
         get().raiseError(i18next.t('log.feedRemoveFailed', { error: String(e) }), {
           detail: String(e),
         });
+        return false;
       }
     },
 
