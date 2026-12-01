@@ -158,7 +158,17 @@ pub fn import_from(app_data: &Path, path: &Path) -> Result<ImportReport, String>
             log::warn!("profile carries {name}, which this version does not manage; skipped");
             continue;
         }
-        persist_json(&app_data.join(name), value)?;
+        if let Err(e) = persist_json(&app_data.join(name), value) {
+            // A restore that fails midway has already replaced some files; the
+            // backup taken above is the only way back. Say where it is, both in
+            // the log and in the error the user sees, instead of letting `?`
+            // turn a half-restored state into a bare I/O message.
+            let backup = backup_dir.display();
+            log::warn!("could not restore {name}: {e}; the previous state is in {backup}");
+            return Err(format!(
+                "could not restore {name}: {e}; the previous state is in {backup}"
+            ));
+        }
         imported.push(name.clone());
         untouched.retain(|n| n != name);
     }
