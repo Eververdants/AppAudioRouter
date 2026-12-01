@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import i18next from 'i18next';
 
-import type { AudioSession } from '@/lib/types';
+import type { AudioSession, RouteRule } from '@/lib/types';
 
 import {
   SPEAKERS,
@@ -338,12 +338,20 @@ describe('stop of every route', () => {
 
 describe("the tour's start clean", () => {
   it('takes down what the restore put up, then forgets the memory and tuning', async () => {
+    const RULE: RouteRule = {
+      id: 'rule-1',
+      pattern: 'steamapps',
+      is_regex: false,
+      enabled: true,
+      device_ids: ['tv'],
+    };
     const backend = installBackend({
       remembered: [['music.exe', ['tv']]],
       feeds: [['music.exe', 'game.exe']],
       delays: [['tv', 120]],
       volumes: [['tv', 80]],
       routeVolumes: [['music.exe', 'tv', 60]],
+      rules: [RULE],
     });
     reset({
       devices: [SPEAKERS, TV],
@@ -353,6 +361,8 @@ describe("the tour's start clean", () => {
       rememberedRoutes: [{ exeName: 'music.exe', deviceIds: ['tv'] }],
       rememberedFeeds: [{ sourceExe: 'music.exe', targetExe: ['game.exe'] }],
       feeds: { [MUSIC.pid]: [GAME.pid] },
+      routeRules: [RULE],
+      ruleAppliedExes: { 'game.exe': 'rule-1' },
       deviceDelays: { tv: 120 },
       deviceVolumes: { tv: 80 },
       routeVolumes: { 'music.exe|tv': 60 },
@@ -384,6 +394,12 @@ describe("the tour's start clean", () => {
     expect(seen).toContain('get_route_volumes');
     expect(state().routeVolumes).toEqual({});
     expect(backend.routeVolumes).toEqual([]);
+    // The route rules are part of the wipe too: the settings page re-reads an
+    // empty table, and the layer word's evidence goes with it.
+    expect(seen).toContain('get_route_rules');
+    expect(state().routeRules).toEqual([]);
+    expect(state().ruleAppliedExes).toEqual({});
+    expect(backend.rules).toEqual([]);
   });
 
   it('refuses out loud when the memory would not go', async () => {

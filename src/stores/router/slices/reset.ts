@@ -76,6 +76,10 @@ export function createResetSlice(set: SetRouterState, get: GetRouterState): Rout
           get().loadDelaySettings(),
           get().loadDeviceVolumes(),
           get().loadSourceVolumes(),
+          // The wipe clears the route rules too, so the settings page must stop
+          // listing them and the restore pass must stop acting on them: an empty
+          // rule table makes the next pass a no-op on its own.
+          get().loadRouteRules(),
           // The wipe clears the route share overrides backend-side, so that
           // map has to be re-read with the rest: left standing, the strip
           // would keep showing an override over a value the file no longer
@@ -83,6 +87,9 @@ export function createResetSlice(set: SetRouterState, get: GetRouterState): Rout
           // cleared with `loadDelaySettings` above.
           get().loadRouteVolumes(),
         ]);
+        // The evidence behind the stage's "from a rule" layer word reads the
+        // rule table, and there are no rules left to stand behind.
+        set({ ruleAppliedExes: {} });
         get().addLog(i18next.t('log.forgetPrevious'), 'info');
       } finally {
         endErrorBatch(set);
