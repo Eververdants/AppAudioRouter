@@ -14,9 +14,6 @@ on:
         required: true
         type: string
 
-env:
-  NODE_VERSION: '20'
-
 permissions:
   contents: write
 

@@ -11,7 +11,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  NODE_VERSION: '20'
+  NODE_VERSION: '24'
 
 jobs:
   # Layer 0 — the code has to be well-formed before it is worth testing.
