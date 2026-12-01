@@ -27,6 +27,9 @@ export function RouteRuleRow({ rule, devices }: { rule: RouteRule; devices: Audi
   const saveRouteRule = useRouterStore((s) => s.saveRouteRule);
   const deleteRouteRule = useRouterStore((s) => s.deleteRouteRule);
   const hostRef = useRef<HTMLDivElement | null>(null);
+  /** Set by Escape so the blur it triggers drops the draft instead of saving
+   *  it — the delay field's `reverting` flag, in this field's own words. */
+  const canceling = useRef(false);
 
   // The pattern is a draft until Enter or blur commits it. The prop is the
   // truth: a save that landed elsewhere (a second window, a failed save's
@@ -41,6 +44,11 @@ export function RouteRuleRow({ rule, devices }: { rule: RouteRule; devices: Audi
   };
 
   const commitPattern = (): void => {
+    // Escape already dropped this edit; the blur it caused must not write it.
+    if (canceling.current) {
+      canceling.current = false;
+      return;
+    }
     if (draft === rule.pattern) return;
     save({ pattern: draft });
   };
@@ -56,7 +64,10 @@ export function RouteRuleRow({ rule, devices }: { rule: RouteRule; devices: Audi
     if (e.key === 'Escape') {
       // The first press belongs to the field, the next one to the page: drop
       // the draft and move the focus to the row's host, which the field's blur
-      // then finds already out of the way.
+      // then finds already out of the way. The flag is raised before either
+      // move, because the blur fires commitPattern on its way out and must not
+      // save what this press abandoned.
+      canceling.current = true;
       setDraft(rule.pattern);
       hostRef.current?.focus();
       e.currentTarget.blur();
