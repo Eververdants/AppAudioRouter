@@ -601,6 +601,37 @@ describe('engine events', () => {
     expect(state().routedPids[8402]).toBeUndefined();
   });
 
+  it('does not let a reconciliation asked before an unknown engine died put its ghost route back', async () => {
+    // Same window as the stop and the known-generation exit, but with no
+    // record to clear: the engine's process is gone, yet the ask already in
+    // the air still lists it. Left standing, that reply would write a badge
+    // and a generation for an engine this event has just declared dead.
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const GHOST: AudioSession = { pid: 8421, exe_name: 'ghost-engine.exe' };
+    installBackend({
+      routes: { [GHOST.pid]: ['speakers', 'tv'] },
+      routeGenerations: { [GHOST.pid]: 9 },
+      holdActive: gate,
+    });
+    reset({ devices: [SPEAKERS, TV], sessions: [MUSIC] });
+
+    const reconciling = state().reconcileActiveDuplications();
+    state().handleDuplicationStopped({
+      pid: GHOST.pid,
+      generation: 9,
+      reason: 'process-exited',
+      error: null,
+    });
+    release();
+    await reconciling;
+
+    expect(state().routedPids[GHOST.pid]).toBeUndefined();
+    expect(state().engineGenerations[GHOST.pid]).toBeUndefined();
+  });
+
   it('does not let a reconciliation asked before a mirror died put that device back', async () => {
     // One engine finishing its devices asks for the readings, and a mirror can go
     // quiet inside that window. The reply still names the dead device: the badge

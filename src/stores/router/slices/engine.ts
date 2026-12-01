@@ -51,6 +51,11 @@ export function createEngineSlice(set: SetRouterState, get: GetRouterState): Eng
         get().routedPids[pid] === undefined &&
         get().engineGenerations[pid] === undefined
       ) {
+        // A reconciliation asked before this report is still picturing the
+        // engine it declares gone. Its reply would write the badge and the
+        // generation of a route that no longer exists — the ghost this branch
+        // exists to prevent — and a quiet machine asks nothing a third time.
+        invalidateReconciliation();
         queueAssignmentWork(() => get().releaseStaleRoutes());
         return;
       }
@@ -225,6 +230,14 @@ export function createEngineSlice(set: SetRouterState, get: GetRouterState): Eng
           (entry) => entry.exeName.toLowerCase() === exeName.toLowerCase(),
         );
         if (memory === undefined) continue;
+        // Re-land the memory's live devices, not the memory whole: a device
+        // that is still away would be handed to the backend as part of the
+        // route. The order is the memory's — primary first — because the
+        // primary's position is what the engine's roles follow. Nothing live
+        // to land (the memory named only devices still away) means the next
+        // notification asks again, and no claim is spent here.
+        const next = memory.deviceIds.filter((id) => live.has(id));
+        if (next.length === 0) continue;
         // The one combination this pass exists for: a copy the memory names,
         // the route lost, and the device list holds again. A device that is
         // still missing from the list is not back yet — the next notification
@@ -241,14 +254,14 @@ export function createEngineSlice(set: SetRouterState, get: GetRouterState): Eng
           // generation cannot arrive through it — it has to land here, or every
           // event the new engine sends is read as stale and dropped.
           const previousGeneration = get().engineGenerations[pid] ?? 0;
-          const generation = await get().routeOne(pid, exeName, [...memory.deviceIds], false);
+          const generation = await get().routeOne(pid, exeName, [...next], false);
           // Only this program's retry was overtaken. The same device
           // notification can bring several programs' mirrors back, and the
           // others still have to be re-landed — `return` here would strand
           // every program after this one until the next audio change.
           if ((get().engineGenerations[pid] ?? 0) !== previousGeneration) continue;
           set((s) => ({
-            routedPids: { ...s.routedPids, [pid]: [...memory.deviceIds] },
+            routedPids: { ...s.routedPids, [pid]: [...next] },
             engineGenerations: { ...s.engineGenerations, [pid]: generation },
           }));
           get().addLog(
