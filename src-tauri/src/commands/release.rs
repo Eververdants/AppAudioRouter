@@ -236,8 +236,16 @@ pub async fn release_stale_routes(
     // same moment a stop frees it, so the feeds waiting on it resume here too.
     let mut routes_ended: Vec<String> = Vec::new();
     for (pid, exe_name, _device) in pinned {
-        if live_pids.contains(&pid) {
-            // Still the process we pinned; its route is live.
+        // A live process's pin is the only record that the assignment has to be
+        // handed back when this app exits (`take_all` at exit walks exactly this
+        // book). `live_pids` cannot stand in for that record: the session
+        // enumeration drops `Expired` sessions, so a process that is alive — and
+        // routed — can be missing from it. Reading absence there as death would
+        // let the sibling branch below `forget` the pin of a live route, and the
+        // exit walk would then leave that program fixed to its endpoint for
+        // good. Only the bookkeeping of a process that is gone *and* is not a
+        // route may be dropped here.
+        if !sweep_may_drop(pins.is_routed(pid), live_pids.contains(&pid)) {
             continue;
         }
         let Some(&relaunched_pid) = live_by_exe.get(&exe_name.to_ascii_lowercase()) else {
@@ -367,6 +375,18 @@ fn smallest_pid_per_exe<'a>(
     by_exe
 }
 
+/// Whether the stale sweep may touch a pinned entry at all: only when it is not
+/// a live route and its process is not in the session list.
+///
+/// The two facts are deliberately separate. A routed process may be missing
+/// from the enumeration — its sessions are `Expired` and therefore not listed —
+/// so liveness alone would read "gone" and forget the entry that the exit walk
+/// needs to hand the endpoint back. Conversely, a live process that is not a
+/// route is not stale either. The pin stays on the book in both cases.
+fn sweep_may_drop(is_routed: bool, is_live: bool) -> bool {
+    !is_routed && !is_live
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -402,6 +422,25 @@ mod tests {
             by_exe.len(),
             2,
             "one entry per executable, whatever the case"
+        );
+    }
+
+    /// A routed process can be alive while missing from the session list: the
+    /// enumeration drops `Expired` sessions, which is exactly what a routed app
+    /// leaves behind when it moves. The sweep must keep that pin — it is the
+    /// exit walk's only record of the endpoint — and may drop only bookkeeping
+    /// whose process is gone and whose entry is not a route.
+    #[test]
+    fn a_pin_is_swept_only_when_it_is_no_route_and_its_process_is_gone() {
+        assert!(
+            !sweep_may_drop(true, false),
+            "a routed pid absent from the session list is the Expired-session leak"
+        );
+        assert!(!sweep_may_drop(true, true), "a live route is never stale");
+        assert!(!sweep_may_drop(false, true), "a live process is not stale");
+        assert!(
+            sweep_may_drop(false, false),
+            "a dead, unrouted pin is bookkeeping the sweep may drop"
         );
     }
 }
