@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { Block } from '@/components/settings/Block';
+import { DeviceShareSection } from '@/components/settings/DeviceShareSection';
 import { ROW_BUTTON_CLASS, Row } from '@/components/settings/Row';
 import { RememberedChip } from '@/components/settings/RememberedChip';
 import { RouteRuleRow } from '@/components/settings/RouteRuleRow';
@@ -183,6 +184,12 @@ export function RoutingSection({
                 .finally(() => setResetBusy(false));
             }}
           />
+          {/* What the press actually reaches: every fixed assignment on the
+              machine, hand-set ones included, both data flows. The title alone
+              ("Reset per-app output") reads as this app's own bookkeeping. */}
+          <span className="max-w-[42ch] text-right text-xs leading-relaxed text-text-muted">
+            {t('settings.resetEndpointsDesc')}
+          </span>
           {resetOutcome !== null && (
             <span className="max-w-[34ch] text-right text-xs leading-relaxed text-text-muted">
               {t('startup.resetDone', { n: resetOutcome.released })}
@@ -218,6 +225,9 @@ export function RoutingSection({
           {t('settings.sourceLevelsAlignAction')}
         </button>
       </Row>
+      {/* The device layer under every route's share: a value set here is what
+ every copy of this device plays at unless that route carries its own. */}
+      <DeviceShareSection devices={devices} />
       {/* Sending one program's audio into another's input runs through a
  loopback pair. The app ships no driver, so the pair is picked here. */}
       <Block title={t('settings.feedCarrier')}>
