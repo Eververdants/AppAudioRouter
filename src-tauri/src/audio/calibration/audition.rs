@@ -144,15 +144,18 @@ pub(crate) struct Target {
 }
 
 /// Where in the period a device's pulse sits, in frames: its compensation plus
-/// the route's base depth for that output. `base_ms` is clamped to a sane,
-/// non-negative depth — a caller that hands over nonsense gets the native
-/// treatment, not a negative phase that would move the pulse backwards — and
-/// the **sum** is clamped at [`MAX_DELAY_MS`] so a pulse can never wrap onto
-/// its own next beat and read as no delay at all. Only the preview clamps: the
-/// value the plan computes and the route plays is never touched by this.
+/// the route's base depth for that output. Each contribution is clamped on its
+/// own — `base_ms` to a sane, non-negative depth, so a caller that hands over
+/// nonsense gets the native treatment rather than a phase that runs backwards,
+/// and `delay_ms` to what the audition can represent — and the **sum** is
+/// clamped just below one period, [`PERIOD_MS`] − 1, so a pulse can never wrap
+/// onto its own next beat and read as no delay at all. Only the preview clamps:
+/// the value the plan computes and the route plays is never touched by this.
 fn phase_frames(delay_ms: i64, base_ms: i64, sample_rate: u32) -> usize {
-    let total_ms = clamp_delay(delay_ms) + base_ms.clamp(0, MAX_DELAY_MS);
-    total_ms.min(MAX_DELAY_MS) as usize * sample_rate as usize / 1000
+    let delay_ms = clamp_delay(delay_ms);
+    let base_ms = base_ms.clamp(0, MAX_DELAY_MS);
+    let total_ms = (delay_ms + base_ms).min(PERIOD_MS as i64 - 1);
+    total_ms as usize * sample_rate as usize / 1000
 }
 
 /// Why one stream stopped before the run was cancelled.
@@ -499,9 +502,15 @@ mod tests {
         // A negative base (a malformed caller) is the native treatment, not a
         // phase that runs backwards, and the sum never leaves the period.
         assert_eq!(phase_frames(0, -500, RATE), 0);
+        // The sum is clamped just under the period, so MAX + the copy's base
+        // (960 ms) is representable and 1000 ms never is.
         assert_eq!(
             phase_frames(MAX_DELAY_MS, 60, RATE),
-            MAX_DELAY_MS as usize * RATE as usize / 1000
+            960 * RATE as usize / 1000
+        );
+        assert_eq!(
+            phase_frames(MAX_DELAY_MS, MAX_DELAY_MS, RATE),
+            (PERIOD_MS as usize - 1) * RATE as usize / 1000
         );
     }
 
