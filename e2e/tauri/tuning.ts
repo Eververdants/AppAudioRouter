@@ -22,11 +22,15 @@ export function registerTuningCommands(): void {
   } = window.__AAR_CONSTANTS__;
 
   /** `audio::routing::validate_device_id` (`routing/endpoints.rs`): the key is
-   *  checked even though a delay never reaches a COM call — a blank or absurd id
-   *  is an entry no enumeration can name, list back or clear. */
+   *  checked even though a delay never reaches a COM call — a blank, absurd or
+   *  control-bearing id is an entry no enumeration can name, list back or
+   *  clear. */
   const validateDeviceId = (deviceId: string): void => {
     if (deviceId.length === 0) throw new Error('empty device id');
     if (deviceId.length > MAX_DEVICE_ID_LEN) throw new Error('device id too long');
+    if (/\s/.test(deviceId) || /[\u0000-\u001f\u007f-\u009f]/.test(deviceId)) {
+      throw new Error('device id contains whitespace or control characters');
+    }
   };
 
   /** `VolumeMap::default_of`: the device's own share, 100 (the neutral) when

@@ -268,23 +268,28 @@ export function registerDiscoveryCommands(): void {
 
     return stages;
   });
-  handlers.set(
-    'export_profile',
-    () =>
-      'C:////////Users////////you////////AppData////////Roaming////////com.eververdants.aar////////exports////////aar-profile-1.json',
-  );
-  handlers.set('latest_profile', () => null);
+  handlers.set('export_profile', () => {
+    // The real command writes the newest export and answers its path; that
+    // path is also what `latest_profile` reports (the export screen's
+    // "open the folder" walk), so the fake keeps it in the books.
+    const path =
+      'C:////////Users////////you////////AppData////////Roaming////////com.eververdants.aar////////exports////////aar-profile-1.json';
+    state.lastProfile = path;
+    return path;
+  });
+  handlers.set('latest_profile', () => state.lastProfile ?? null);
   handlers.set('import_profile', (payload) => {
     // The real command takes a `path` (`commands/profile.rs`), not a `files`
     // map, and imports the profile's files ∩ `PROFILE_FILES`. The fake has no
     // filesystem to read, so it models the export→import round trip the UI
-    // offers: a complete profile carries all eight managed files.
-    const path = (payload as { path?: string }).path;
+    // offers: a complete profile carries all nine managed files.
+    const path = payload.path;
     if (typeof path !== 'string' || path.length === 0) {
       throw new Error('a profile import needs the file to restore from');
     }
     const managed = [
       'route-memory.json',
+      'route-rules.json',
       'device-delays.json',
       'device-volumes.json',
       'source-volumes.json',

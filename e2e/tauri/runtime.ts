@@ -82,6 +82,8 @@ export function bridgeCore(initial: BridgeState): void {
       sets: [],
     } as BridgeAuditionBooks,
     calls: [] as { cmd: string; args: Record<string, unknown> }[],
+    /** The newest profile export's path; `latest_profile` answers it. */
+    lastProfile: null as string | null,
     generation: 0,
     failing: [...(initial.failing ?? [])],
   };

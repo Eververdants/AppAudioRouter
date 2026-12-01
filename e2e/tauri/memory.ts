@@ -11,6 +11,34 @@
 export function registerMemoryCommands(): void {
   const { state, handlers } = window.__AAR_BRIDGE__;
 
+  /** What Rust's `regex` crate does not support but JavaScript's engine does:
+   *  look-around and backreferences. `save_route_rule` compiles with
+   *  `regex::Regex`, so a rule this fake accepts must be one it accepts too —
+   *  otherwise a lookahead pattern would save green here and be refused by the
+   *  real backend. Returns the construct's name, or null when Rust would take
+   *  the pattern. Backreferences are counted from an odd run of backslashes so
+   *  an escaped literal (`\\1`) is not mistaken for one. */
+  const rustUnsupported = (pattern: string): string | null => {
+    for (const [token, what] of [
+      ['(?=', 'look-ahead'],
+      ['(?!', 'look-ahead'],
+      ['(?<=', 'look-behind'],
+      ['(?<!', 'look-behind'],
+    ] as const) {
+      if (pattern.includes(token)) return what;
+    }
+    let slashes = 0;
+    for (const ch of pattern) {
+      if (ch === '\\') {
+        slashes += 1;
+        continue;
+      }
+      if (slashes % 2 === 1 && ch >= '1' && ch <= '9') return 'a backreference';
+      slashes = 0;
+    }
+    return null;
+  };
+
   handlers.set('get_remembered_routes', () => state.remembered);
   handlers.set('clear_route', (payload) => {
     const exe = String(payload.exeName).toLowerCase();
@@ -27,6 +55,13 @@ export function registerMemoryCommands(): void {
     const rule = payload.rule as { id: string; pattern: string; is_regex: boolean };
     if (rule.id.trim() === '') throw new Error('route rule has no id');
     if (rule.is_regex && rule.pattern !== '') {
+      const unsupported = rustUnsupported(rule.pattern);
+      if (unsupported !== null) {
+        throw new Error(
+          `route rule pattern does not compile: ${rule.pattern} uses ${unsupported}, ` +
+            'which the Rust regex engine does not support',
+        );
+      }
       try {
         new RegExp(rule.pattern, 'i');
       } catch {

@@ -68,6 +68,9 @@ const TAIL_MS = 250;
  *  compensation rather than a clamped zero. */
 const FAST_REACTION_MS = 60;
 const SLOW_REACTION_MS = 240;
+/** `LATENCY_TARGET_MS` in `src/lib/delay.ts`: the base pipeline a copy carries
+ *  before its own compensation, and none for the output Windows plays natively. */
+const BASE_MS = 60;
 /** The assistant's own trim step, and two presses of it. */
 const TRIM_STEP = 5;
 const TRIM_PRESSES = 2;
@@ -295,6 +298,39 @@ test('a group with more than one output carries the way into the assistant', asy
   await expect(entry).toBeFocused();
 });
 
+test('the preview carries the route base depth: none on the main output, one pipeline per copy', async ({
+  page,
+}) => {
+  // The preview must sound on the route's grid, not a grid of its own: the
+  // native head of a live route has no branch of ours to delay, and every copy
+  // carries the engine's pipeline before its compensation. A preview that
+  // omitted the base would let the ear certify a sync the saved route never
+  // reaches.
+  await openApp(page);
+  await landRoute(page, 'music.exe', ['TV', 'Speakers']);
+  const entry = page.locator('[data-sync-group="music.exe"]');
+  await expect(entry).toBeVisible();
+  await entry.click();
+
+  const dialog = page.getByRole('dialog', { name: 'Sync assistant' });
+  await expect(dialog).toBeVisible();
+  await installScheduledEar(page);
+  await dialog.getByRole('button', { name: 'Start measuring' }).click();
+  await expect(dialog.locator('[data-sync-plan]')).toBeVisible({ timeout: 120_000 });
+
+  await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(dialog).toContainText('Previewing · 2 outputs');
+
+  const previews = await auditionRuns(page);
+  expect(previews).toHaveLength(1);
+  // Keyed by device rather than position: which row is the baseline is the
+  // measurement's answer, but which device is the route's main output is not.
+  const bases = Object.fromEntries(
+    (previews[0]?.delays ?? []).map(([id, , baseMs]) => [id, baseMs]),
+  );
+  expect(bases).toEqual({ [SLOW]: 0, [FAST]: BASE_MS });
+});
+
 test('the assistant measures, proposes, previews, trims by ear and writes once', async ({
   page,
 }) => {
@@ -450,9 +486,11 @@ test('the assistant measures, proposes, previews, trims by ear and writes once',
   await expect(dialog).toContainText('Previewing · 2 outputs');
   const previews = await auditionRuns(page);
   expect(previews).toHaveLength(1);
+  // No route is running here, so neither output is the native head: both are
+  // copies of the candidate route and both carry the base pipeline.
   expect(previews[0]?.delays).toEqual([
-    [SLOW, 0],
-    [FAST, proposed],
+    [SLOW, 0, BASE_MS],
+    [FAST, proposed, BASE_MS],
   ]);
 
   // ---- the ear trims it: two steps up on the copy

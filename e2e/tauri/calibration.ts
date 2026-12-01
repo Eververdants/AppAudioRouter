@@ -96,6 +96,9 @@ export function registerCalibrationCommands(): void {
     const device = typeof payload.deviceId === 'string' ? payload.deviceId : '';
     if (device.length === 0) return Promise.reject(new Error('empty device id'));
     if (device.length > MAX_DEVICE_ID_LEN) return Promise.reject(new Error('device id too long'));
+    if (/\s/.test(device) || /[\u0000-\u001f\u007f-\u009f]/.test(device)) {
+      return Promise.reject(new Error('device id contains whitespace or control characters'));
+    }
     const token = runTokenOf(payload.run);
     const refusal = beginCalibrationRun(token);
     if (refusal !== null) {

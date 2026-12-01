@@ -157,8 +157,10 @@ export interface BridgeAuditionRun {
   endedAt: number | null;
   /** Ended because `audition_stop` (or a cancel) was asked to. */
   cancelled: boolean;
-  /** `(device_id, delay_ms)` — the compensation in force when the run ended. */
-  delays: [string, number][];
+  /** `(device_id, delay_ms, base_ms)` — the compensation each target was
+   *  admitted with, and the route's own base depth for that output (0 for the
+   *  native head, the engine's pipeline for a copy). */
+  delays: [string, number, number][];
 }
 
 /** The audition's books: the run that is sounding (if any), every run there
@@ -223,6 +225,10 @@ export interface BridgeRuntimeState extends BridgeState {
   audition: BridgeAuditionBooks;
   /** Every command the frontend sent, in order. */
   calls: BridgeCall[];
+  /** The path the last `export_profile` answered with — `latest_profile` reads
+   *  it back, as the real command reads the newest export it wrote. Null until
+   *  an export has happened. */
+  lastProfile?: string | null;
   /** The next engine generation: `apply_route` hands these out in order. */
   generation: number;
   /** The mutable copy of `BridgeState.failing`, which a spec can move. */

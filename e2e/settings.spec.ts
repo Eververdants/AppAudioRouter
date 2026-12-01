@@ -126,3 +126,38 @@ test('the about section keeps the way back to the documentation', async ({ page 
   await page.getByRole('button', { name: 'Open the documentation' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
 });
+
+test('a profile export can be handed straight back to import', async ({ page }) => {
+  // The About section's two buttons are one round trip: export writes the
+  // newest path, and "Import latest" must read that path rather than answer
+  // "No export yet". The fake records the export for the same reason the real
+  // command writes the file.
+  await openApp(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'About' }).click();
+
+  await page.getByRole('button', { name: 'Export…' }).click();
+  await expect(page.locator('[data-profile-note]')).toContainText('Saved to');
+  expect(await callsFor(page, 'export_profile')).toHaveLength(1);
+  const exported = await callsFor(page, 'latest_profile');
+  expect(exported).toHaveLength(0);
+
+  await page.getByRole('button', { name: 'Import latest' }).click();
+  await expect(page.locator('[data-profile-note]')).toContainText('Restored 9 files');
+  expect(await callsFor(page, 'import_profile')).toHaveLength(1);
+  expect((await callsFor(page, 'import_profile'))[0]?.args).toMatchObject({
+    path: expect.stringContaining('aar-profile-1.json'),
+  });
+});
+
+test('the routing section carries the device share layer', async ({ page }) => {
+  // The device layer is a settings-page number now, not just a fallback on the
+  // stage: the share a copy inherits has an editor, and the section says how
+  // many routes have overridden it.
+  await openApp(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.locator('[data-settings-rail]').getByRole('button', { name: 'Routing' }).click();
+
+  await expect(page.getByText('Device share', { exact: true })).toBeVisible();
+  await expect(page.getByText('No routes override this device').first()).toBeVisible();
+});

@@ -32,8 +32,16 @@ export function registerRouteCommands(): void {
     // the rest as the engine's mirrors. A blank or absurd id is a route the board
     // draws and no device answers, refused with the position it holds.
     deviceIds.forEach((id, index) => {
-      if (id.length === 0 || id.length > MAX_DEVICE_ID_LEN) {
-        const reason = id.length === 0 ? 'empty device id' : 'device id too long';
+      let reason: string | null = null;
+      if (id.length === 0) reason = 'empty device id';
+      else if (id.length > MAX_DEVICE_ID_LEN) reason = 'device id too long';
+      // `validate_device_id` also refuses whitespace and control characters: a
+      // padded id is one no enumeration can name again, and a newline in it
+      // forges a log line.
+      else if (/\s/.test(id) || /[\u0000-\u001f\u007f-\u009f]/.test(id)) {
+        reason = 'device id contains whitespace or control characters';
+      }
+      if (reason !== null) {
         throw new Error(`device ${index + 1} of this route is not usable: ${reason}`);
       }
     });

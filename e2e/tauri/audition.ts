@@ -41,17 +41,18 @@ export function registerAuditionCommands(): void {
 
   handlers.set('audition_start', (payload) => {
     const raw = Array.isArray(payload.devices)
-      ? (payload.devices as { id?: unknown; delayMs?: unknown }[])
+      ? (payload.devices as { id?: unknown; delayMs?: unknown; baseMs?: unknown }[])
       : [];
     if (raw.length === 0) throw new Error('the audition needs at least one device');
+    // `audition_start` validates every id before it admits the run: a blank,
+    // absurd or control-bearing endpoint is refused synchronously and nothing
+    // is left sounding.
     for (const target of raw) {
       const id = typeof target.id === 'string' ? target.id : '';
       if (id.length === 0) throw new Error('empty device id');
       if (id.length > MAX_DEVICE_ID_LEN) throw new Error('device id too long');
-      if (!state.devices.some((device) => device.id === id)) {
-        // The real `GetDevice` runs after admission, but inside the same
-        // command: the caller sees a refusal either way, and nothing sounds.
-        throw new Error('GetDevice failed: element not found (injected)');
+      if (/\s/.test(id) || /[\u0000-\u001f\u007f-\u009f]/.test(id)) {
+        throw new Error('device id contains whitespace or control characters');
       }
     }
     const books = state.calibration;
@@ -67,12 +68,37 @@ export function registerAuditionCommands(): void {
     if (books.busy) throw new Error(BUSY_MESSAGE);
     books.busy = true;
 
+    // `GetDevice` runs in the player's worker *after* `begin` admitted the
+    // run, so the command resolves first and the failure arrives on
+    // `audition-ended` — the sentence the command itself would have answered
+    // with. The guard hands the busy flag back when the worker ends.
+    const missing = raw.some((target) => {
+      const id = typeof target.id === 'string' ? target.id : '';
+      return !state.devices.some((device) => device.id === id);
+    });
+    if (missing) {
+      window.setTimeout(() => {
+        books.busy = false;
+        deliver('audition-ended', { error: 'GetDevice failed: element not found (injected)' });
+      }, 0);
+      return null;
+    }
+
     const run: BridgeAuditionRun = {
       token,
       startedAt: performance.now(),
       endedAt: null,
       cancelled: false,
-      delays: raw.map((target) => [String(target.id), clampDelay(target.delayMs)]),
+      // The base depth is the route's own pipeline for that output, kept as
+      // the caller sent it: the player clamps it only when it computes a
+      // phase, never in the table itself.
+      delays: raw.map((target) => [
+        String(target.id),
+        clampDelay(target.delayMs),
+        typeof target.baseMs === 'number' && Number.isFinite(target.baseMs)
+          ? Math.trunc(target.baseMs)
+          : 0,
+      ]),
     };
     state.audition.runs.push(run);
     state.audition.run = run;
@@ -88,7 +114,9 @@ export function registerAuditionCommands(): void {
     // so a press from a screen that already moved on cannot reach a new run.
     if (index < 0) return null;
     const delayMs = clampDelay(payload.delayMs);
-    run.delays[index] = [id, delayMs];
+    // `AuditionState::set` moves only the compensation atomic; the route's base
+    // depth is part of the installed target and stays put.
+    run.delays[index] = [id, delayMs, run.delays[index]?.[2] ?? 0];
     state.audition.sets.push({ id, delayMs, at: performance.now() });
     return null;
   });

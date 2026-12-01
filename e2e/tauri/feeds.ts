@@ -11,11 +11,15 @@ export function registerFeedCommands(): void {
   const { state, handlers } = window.__AAR_BRIDGE__;
   const { MAX_DEVICE_ID_LEN } = window.__AAR_CONSTANTS__;
 
-  /** `audio::routing::validate_device_id`: non-empty, and under the length
-   *  bound — copied word for word so a refusal here reads like the real one. */
+  /** `audio::routing::validate_device_id`: non-empty, under the length bound,
+   *  and free of whitespace and control characters — copied word for word so a
+   *  refusal here reads like the real one. */
   const validateDeviceId = (id: string): void => {
     if (id.length === 0) throw new Error('empty device id');
     if (id.length > MAX_DEVICE_ID_LEN) throw new Error('device id too long');
+    if (/\s/.test(id) || /[\u0000-\u001f\u007f-\u009f]/.test(id)) {
+      throw new Error('device id contains whitespace or control characters');
+    }
   };
 
   handlers.set('get_feed_carrier', () => state.feedCarrier);

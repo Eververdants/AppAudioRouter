@@ -118,6 +118,18 @@ test('a rule is written where it is shown, and a pattern that cannot compile is 
   await expect(page.getByRole('alert')).toBeVisible();
   expect(await callsFor(page, 'save_route_rule')).toHaveLength(4);
 
+  // A lookahead is the other half of the contract: JavaScript compiles it, but
+  // the Rust `regex` crate does not, so the fake must refuse it too — a save
+  // that went green here would be a rule the real backend answers with a
+  // compile error. The row rolls back to the last pattern it accepted.
+  await row.locator('[data-rule-pattern]').fill('(?=x)');
+  await row.locator('[data-rule-pattern]').press('Enter');
+  // The earlier refusal's card is still standing; match this one by its words
+  // rather than asking the page for "the alert" (there are two).
+  await expect(page.getByRole('alert').filter({ hasText: '(?=x)' })).toBeVisible();
+  expect(await callsFor(page, 'save_route_rule')).toHaveLength(5);
+  await expect(row.locator('[data-rule-pattern]')).toHaveValue('steamapps');
+
   // The way out of one rule asks nobody: it is deleted then and there.
   await row.locator('[data-rule-delete]').click();
   expect(await callsFor(page, 'delete_route_rule')).toHaveLength(1);

@@ -108,6 +108,32 @@ export interface Backend {
   holdActive: Promise<void> | null;
 }
 
+/** What Rust's `regex` crate refuses but JavaScript accepts: look-around and
+ *  backreferences. `save_route_rule` compiles with `regex::Regex`, so the fake
+ *  must refuse the same patterns or a unit test could save a rule the real
+ *  backend answers with a compile error. Backreferences are detected from an
+ *  odd run of backslashes, so an escaped literal (`\\1`) stays legal. */
+function rustRegexUnsupported(pattern: string): string | null {
+  for (const [token, what] of [
+    ['(?=', 'look-ahead'],
+    ['(?!', 'look-ahead'],
+    ['(?<=', 'look-behind'],
+    ['(?<!', 'look-behind'],
+  ] as const) {
+    if (pattern.includes(token)) return what;
+  }
+  let slashes = 0;
+  for (const ch of pattern) {
+    if (ch === '\\') {
+      slashes += 1;
+      continue;
+    }
+    if (slashes % 2 === 1 && ch >= '1' && ch <= '9') return 'a backreference';
+    slashes = 0;
+  }
+  return null;
+}
+
 export function installBackend(overrides: Partial<Backend> = {}): Backend {
   const backend: Backend = {
     devices: [SPEAKERS, TV],
@@ -259,6 +285,13 @@ export function installBackend(overrides: Partial<Backend> = {}): Backend {
         const rule = args.rule as RouteRule;
         if (rule.id.trim() === '') throw new Error('route rule has no id');
         if (rule.is_regex && rule.pattern !== '') {
+          const unsupported = rustRegexUnsupported(rule.pattern);
+          if (unsupported !== null) {
+            throw new Error(
+              `route rule pattern does not compile: ${rule.pattern} uses ${unsupported}, ` +
+                'which the Rust regex engine does not support',
+            );
+          }
           try {
             new RegExp(rule.pattern, 'i');
           } catch {
