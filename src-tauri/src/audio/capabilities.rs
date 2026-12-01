@@ -61,11 +61,12 @@ impl serde::Serialize for DeviceCaps {
     /// is computed, not stored, so it cannot drift from what `label()` prints.
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;
-        let mut st = serializer.serialize_struct("DeviceCaps", 5)?;
+        let mut st = serializer.serialize_struct("DeviceCaps", 6)?;
         st.serialize_field("sample_rate", &self.sample_rate)?;
         st.serialize_field("channels", &self.channels)?;
         st.serialize_field("mask", &self.mask)?;
         st.serialize_field("bits", &self.bits)?;
+        st.serialize_field("sample_format", &self.sample_format)?;
         st.serialize_field("label", &self.label())?;
         st.end()
     }
@@ -313,5 +314,6 @@ mod tests {
         assert_eq!(json["channels"], 2);
         assert_eq!(json["mask"], 3);
         assert_eq!(json["bits"], 32);
+        assert_eq!(json["sample_format"], "f32");
     }
 }
