@@ -238,8 +238,66 @@ describe('routing rules', () => {
     expect(state().routeRules[0]?.pattern).toBe('steamapps\\common');
   });
 
+  it('re-reads the process list after a save, so the rule lands on a program already running', async () => {
+    // `matched_rule` is the backend's answer at enumeration time: the sessions
+    // on screen were read before the rule existed, so without a fresh list the
+    // save would be recorded and never reach the program it covers. The fake
+    // answers the next enumeration with the rule it has just stored.
+    const backend = installBackend({ sessions: [], rules: [] });
+    reset({ devices: [SPEAKERS, TV], sessions: [], autoRemember: true });
+
+    const rule: RouteRule = { ...GAME_RULE, id: 'rule-save-live' };
+    backend.sessions = [ruled(4701, rule.id)];
+    await state().saveRouteRule(rule);
+
+    expect(backend.calls.filter((c) => c.cmd === 'list_sessions')).toHaveLength(1);
+    // The refresh queues the restore behind it; one turn of the queue is what
+    // lets the rule pass land.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const applied = backend.calls.filter((c) => c.cmd === 'apply_route');
+    expect(applied).toHaveLength(1);
+    expect(applied[0]?.args.pid).toBe(4701);
+    expect(applied[0]?.args.deviceIds).toEqual(['tv']);
+    expect(applied[0]?.args.remember).toBe(false);
+    expect(state().routedPids[4701]).toEqual(['tv']);
+  });
+
+  it('re-reads the process list after a delete, so the next matching rule takes over', async () => {
+    // The session still names the deleted rule until it is enumerated again.
+    // The re-read is what lets the backend answer with the rule that now covers
+    // the program — and the restore pass behind the read lands it.
+    const SECOND: RouteRule = {
+      id: 'rule-2',
+      pattern: 'steamapps',
+      is_regex: false,
+      enabled: true,
+      device_ids: ['speakers'],
+    };
+    const backend = installBackend({
+      sessions: [ruled(4801, 'rule-2')],
+      rules: [GAME_RULE, SECOND],
+    });
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [],
+      routeRules: [GAME_RULE, SECOND],
+      autoRemember: true,
+    });
+
+    await state().deleteRouteRule('rule-1');
+
+    expect(backend.calls.filter((c) => c.cmd === 'list_sessions')).toHaveLength(1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const applied = backend.calls.filter((c) => c.cmd === 'apply_route');
+    expect(applied).toHaveLength(1);
+    expect(applied[0]?.args.pid).toBe(4801);
+    expect(applied[0]?.args.deviceIds).toEqual(['speakers']);
+    expect(state().routedPids[4801]).toEqual(['speakers']);
+    expect(state().ruleAppliedExes['game.exe']).toBe('rule-2');
+  });
+
   it('deletes a rule and leaves the route it applied alone', async () => {
-    installBackend({
+    const backend = installBackend({
       sessions: [ruled(4601)],
       rules: [GAME_RULE],
     });
@@ -254,6 +312,8 @@ describe('routing rules', () => {
 
     await state().deleteRouteRule('rule-1');
 
+    // Deleting re-enumerates too: what remains has to be allowed to take over.
+    expect(backend.calls.filter((c) => c.cmd === 'list_sessions')).toHaveLength(1);
     expect(state().routeRules).toEqual([]);
     // Deleting a rule says nothing about the route that exists now: taking it
     // away unasked would be the app undoing a route on its own. The stage's

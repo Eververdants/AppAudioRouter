@@ -211,9 +211,13 @@ export function createMemorySlice(set: SetRouterState, get: GetRouterState): Mem
         return;
       }
       // A saved rule is the moment already-running, not-yet-routed programs get
-      // theirs — the same "the switch was just turned on" pass
-      // `toggleAutoRemember` queues.
-      queueAssignmentWork(() => get().restoreRuleRoutes());
+      // theirs — but the sessions on screen were enumerated before the rule
+      // existed: `matched_rule` is the backend's answer at enumeration time, so
+      // only a fresh read tells a program that the rule now covers it. That read
+      // (`refreshSessions`) is itself what queues the memory-then-rules pass, in
+      // the one order the two layers obey; queueing a restore here as well would
+      // run the rules a second time with nothing new to decide.
+      await get().refreshSessions(true);
     },
 
     deleteRouteRule: async (id) => {
@@ -237,6 +241,13 @@ export function createMemorySlice(set: SetRouterState, get: GetRouterState): Mem
       // the app undoing a route on its own. The stage's layer word goes away
       // on its own — the model reads the rule through this list, and the rule
       // is no longer in it.
+      //
+      // The sessions still carry the deleted rule's id as `matched_rule`, and
+      // the next rule in order may now be the one that covers a program — but
+      // that is an enumeration answer, so the list is read again. The pass
+      // `refreshSessions` queues behind the read is what lets the surviving
+      // rule take over; the routes already up stay untouched either way.
+      await get().refreshSessions(true);
     },
 
     restoreRuleRoutes: async () => {
