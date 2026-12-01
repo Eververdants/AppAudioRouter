@@ -149,6 +149,7 @@
     "ruleNoDevices": "至少选一台设备",
     "rulesGateOff": "自动记忆已关闭",
     "resetEndpoints": "重置每应用音频输出",
+    "resetEndpointsDesc": "释放每个正在运行程序的每应用音频输出分配（播放与录音两侧），包括你在音量合成器里手动指定的设备；仍在路由的程序不受影响。",
     "resetEndpointsAction": "重置",
     "resetEndpointsConfirm": "确认？",
     "stopAllRoutes": "停止全部路由",
@@ -164,6 +165,10 @@
     "delayStep": "调节步进",
     "sourceLevelsAlign": "对齐电平",
     "sourceLevelsAlignAction": "对齐",
+    "deviceShareTitle": "设备份额",
+    "deviceShareDesc": "这台设备作为副本时的响度，相对最响的一台；只能调低，单条路由可以覆盖它。",
+    "deviceShareOverrides": "{{n}} 条路由在覆盖这台设备",
+    "deviceShareNone": "没有路由覆盖这台设备",
     "noDevices": "暂无音频设备",
     "devicesReadFailed": "没能读取音频设备列表",
     "retry": "重试",
@@ -194,14 +199,14 @@
     "profileFailed": "配置档操作失败。"
   },
   "startup": {
-    "upgradeTitle": "清理旧版本留下的输出固定",
-    "upgradeBody": "旧版本可能把程序固定在某个输出上。",
-    "upgradeBodyVersion": "上次运行的是 {{version}}，它可能把程序固定在某个输出上。",
-    "resetHint": "只清理正在播放的程序。",
+    "upgradeTitle": "清除每应用音频输出",
+    "upgradeBody": "这会清除当前每个正在运行的程序的音频输出分配（播放与录音两侧），包括你在音量合成器里手动指定的设备。",
+    "upgradeBodyVersion": "上次运行的是 {{version}}。这会清除当前每个正在运行的程序的音频输出分配（播放与录音两侧），包括你在音量合成器里手动指定的设备。",
+    "resetHint": "只处理当前正在运行的程序；没在运行的程序会保留它的设备，直到它下次启动。",
     "resetAction": "清理",
     "resetting": "正在清理…",
     "resetDone": "已清除 {{n}} 个程序。",
-    "resetRemaining": "未能清除 {{processes}}——请先让其播放声音，再重试。"
+    "resetRemaining": "未能清除 {{processes}}——程序需要在运行且持有音频会话才能被释放；请重试。"
   },
   "wizard": {
     "skip": "跳过",

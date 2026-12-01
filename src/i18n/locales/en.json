@@ -149,6 +149,7 @@
     "ruleNoDevices": "Pick at least one device",
     "rulesGateOff": "Auto-remember is off",
     "resetEndpoints": "Reset per-app output",
+    "resetEndpointsDesc": "Frees every running program's per-app audio assignments, playback and recording — including devices set by hand in the volume mixer. Routed programs are left alone.",
     "resetEndpointsAction": "Reset",
     "resetEndpointsConfirm": "Confirm?",
     "stopAllRoutes": "Stop all routing",
@@ -164,6 +165,10 @@
     "delayStep": "Step size",
     "sourceLevelsAlign": "Align levels",
     "sourceLevelsAlignAction": "Align",
+    "deviceShareTitle": "Device share",
+    "deviceShareDesc": "The level every copy of this device plays at, relative to the loudest one. It can only turn a copy down; a route can override it.",
+    "deviceShareOverrides": "{{n}} routes override this device",
+    "deviceShareNone": "No routes override this device",
     "noDevices": "No audio devices",
     "devicesReadFailed": "Could not read the audio device list",
     "retry": "Retry",
@@ -194,14 +199,14 @@
     "profileFailed": "The profile operation failed."
   },
   "startup": {
-    "upgradeTitle": "Clear outputs pinned by the old version",
-    "upgradeBody": "The old version may have pinned apps to an output.",
-    "upgradeBodyVersion": "{{version}} ran last and may have pinned apps to an output.",
-    "resetHint": "Only apps that are playing now can be cleared.",
+    "upgradeTitle": "Clear per-app audio assignments",
+    "upgradeBody": "This clears every program that is running now — including devices you set by hand in the volume mixer — for both playback and recording.",
+    "upgradeBodyVersion": "{{version}} ran last. This clears every program that is running now — including devices you set by hand in the volume mixer — for both playback and recording.",
+    "resetHint": "Only programs that are running now can be cleared. A program that is not running keeps its device until it starts.",
     "resetAction": "Clear",
     "resetting": "Clearing…",
     "resetDone": "Cleared {{n}} apps.",
-    "resetRemaining": "{{processes}} could not be cleared — a program must be playing audio to be released; try again."
+    "resetRemaining": "{{processes}} could not be cleared — a program must be running with an audio session to be released; try again."
   },
   "wizard": {
     "skip": "Skip",
