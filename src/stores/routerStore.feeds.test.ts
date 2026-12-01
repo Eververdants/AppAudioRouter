@@ -174,6 +174,67 @@ describe('feeds', () => {
     expect(state().feeds[MUSIC.pid]).toBeUndefined();
   });
 
+  it('keeps a feed offer a cut elsewhere on the board does not describe', async () => {
+    // The offer names one target and one set of sources. A cut for another
+    // wire of the same source, or for another source into the same target, is
+    // a different gesture and must not withdraw the standing offer.
+    const OBS: AudioSession = { pid: 1003, exe_name: 'obs.exe' };
+    const backend = installBackend({ sessions: [MUSIC, GAME, OBS] });
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC, GAME, OBS],
+      feedCarrier: backend.carrier,
+    });
+
+    await state().addFeedsToTarget([MUSIC.pid], GAME.pid);
+    // Same source, another target.
+    await state().addFeed(MUSIC.pid, OBS.pid);
+    await state().removeFeed(MUSIC.pid, OBS.pid);
+    expect(state().undoSnapshot?.offer).toBe('feed');
+
+    // Another source, the offered target.
+    await state().addFeed(OBS.pid, GAME.pid);
+    await state().removeFeed(OBS.pid, GAME.pid);
+    expect(state().undoSnapshot?.offer).toBe('feed');
+    expect(state().undoSnapshot?.feed?.targetPid).toBe(GAME.pid);
+  });
+
+  it('collects a refused feed undo into one card, and never logs it as undone', async () => {
+    // Each refused wire says so in the record the moment it happens, but the
+    // notice is one card for the whole gesture and it goes up only when the
+    // gesture ends. A gesture that left a wire standing is not "undone".
+    const OBS: AudioSession = { pid: 1003, exe_name: 'obs.exe' };
+    const noticesSeen: Array<unknown> = [];
+    const backend = installBackend({
+      sessions: [MUSIC, GAME, OBS],
+      fail: (cmd) => {
+        if (cmd !== 'remove_feed_target') return false;
+        // Read on each attempt: the first refusal is already collected when
+        // the second attempt runs, and neither may be on screen yet.
+        noticesSeen.push(state().errorNotice);
+        return true;
+      },
+    });
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC, GAME, OBS],
+      feedCarrier: backend.carrier,
+    });
+
+    await state().addFeedsToTarget([MUSIC.pid, OBS.pid], GAME.pid);
+    expect(state().undoSnapshot?.offer).toBe('feed');
+
+    await state().undoLastRoute();
+
+    expect(noticesSeen).toEqual([null, null]);
+    expect(state().errorNotice).not.toBeNull();
+    expect(
+      state().logs.some(
+        (entry) => entry.message === i18next.t('log.feedUndone', { n: 2, target: GAME.exe_name }),
+      ),
+    ).toBe(false);
+  });
+
   it('delivers remembered feeds again after a restart — the rack is not delivery', async () => {
     // Fresh names: the restore-decided set lives at module level, and a pair
     // an earlier test added was claimed by that add.

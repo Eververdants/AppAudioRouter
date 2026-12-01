@@ -768,6 +768,27 @@ describe('retryRegainedMirrors', () => {
     expect(backend.calls.filter((c) => c.cmd === 'apply_route').length).toBe(1);
   });
 
+  it('re-lands only the remembered devices that are actually live', async () => {
+    // The memory still names a device that is away: handing it to the backend
+    // as part of the route would ask for an endpoint the list does not hold.
+    // The retry lands the live tail of the memory, in the memory's order.
+    const MIXED: AudioSession = { pid: 6310, exe_name: 'returning.exe' };
+    const backend = installBackend();
+    reset({
+      devices: [TV, HEADPHONES],
+      sessions: [MIXED],
+      routedPids: { [MIXED.pid]: ['tv'] },
+      engineGenerations: { [MIXED.pid]: 3 },
+      rememberedRoutes: [{ exeName: 'returning.exe', deviceIds: ['speakers', 'tv', 'headphones'] }],
+    });
+
+    await state().retryRegainedMirrors();
+
+    const apply = backend.calls.find((c) => c.cmd === 'apply_route');
+    expect(apply?.args.deviceIds).toEqual(['tv', 'headphones']);
+    expect(state().routedPids[MIXED.pid]).toEqual(['tv', 'headphones']);
+  });
+
   it('does not put an old retry over a newer engine that landed while it was in the air', async () => {
     let answer!: () => void;
     const hold = new Promise<void>((resolve) => {
