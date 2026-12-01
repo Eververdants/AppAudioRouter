@@ -45,7 +45,7 @@ const LEFTOVER_VERSION: &str = "2.1.0";
 /// also carries the one screen asking whether to keep the predecessor's
 /// settings — the reason an upgrade is worth a tour at all, and the only thing
 /// that separates it from a first run beyond the tour itself.
-const WIZARD_VERSION: &str = "2.3.0";
+const WIZARD_VERSION: &str = "2.4.0";
 
 /// Debug-only override for what this launch says: `first-run` or `upgrade`
 /// bypasses the probe, so a machine that has already acknowledged once — which
@@ -69,7 +69,7 @@ pub struct StartupNotice {
 }
 
 /// Whether `a` names an earlier release than `b`, component by component
-/// (`2.2.9` below `2.3.0`, `2.3` equal to `2.3.0`). A component that is not a
+/// (`2.2.9` below `2.4.0`, `2.4` equal to `2.4.0`). A component that is not a
 /// number counts as zero, so a mangled record can never pass itself off as
 /// newer than the tour's line and silence the wizard.
 fn version_below(a: &str, b: &str) -> bool {
@@ -338,7 +338,7 @@ mod tests {
         let dir = std::env::temp_dir().join("aar-install-probe-empty");
         let _ = std::fs::remove_dir_all(&dir);
         let notice = probe(Some(dir.join("roaming")), Some(dir.join("local")))
-            .notice("2.3.0")
+            .notice("2.4.0")
             .expect("a first run still says something");
         assert_eq!(notice.kind, NoticeKind::FirstRun);
         assert!(!notice.leftover_endpoints);
@@ -353,7 +353,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("local").join(PROFILE_DIR)).unwrap();
         let notice = probe(Some(dir.join("roaming")), Some(dir.join("local")))
-            .notice("2.3.0")
+            .notice("2.4.0")
             .expect("an update is worth mentioning");
         assert_eq!(notice.kind, NoticeKind::Upgrade);
         assert_eq!(notice.previous_version, None);
@@ -366,34 +366,35 @@ mod tests {
         let dir = std::env::temp_dir().join("aar-install-probe-acked");
         let _ = std::fs::remove_dir_all(&dir);
         let probe = probe(Some(dir.clone()), None);
-        probe.record("2.3.0").unwrap();
-        assert_eq!(probe.notice("2.3.0"), None);
+        probe.record("2.4.0").unwrap();
+        assert_eq!(probe.notice("2.4.0"), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The first launch on the tour's line walks the user in whatever ran here
     /// before — that is what the screen asking about the predecessor's settings
-    /// is for — but a predecessor from 2.1.1 on returned what it pinned on
-    /// every path, so its screen has no reset to offer. Once the machine is on
-    /// the line, later releases say nothing at all.
+    /// is for — including the 2.3.0 → 2.4.0 upgrade this release ships. A
+    /// predecessor from 2.1.1 on returned what it pinned on every path, so its
+    /// screen has no reset to offer. Once the machine is on the line, later
+    /// releases say nothing at all.
     #[test]
     fn the_first_launch_on_the_tour_line_is_walked_in() {
         let dir = std::env::temp_dir().join("aar-install-probe-post-2-1-0");
         let _ = std::fs::remove_dir_all(&dir);
         let probe = probe(Some(dir.clone()), None);
-        for seen in ["2.1.1", "2.2.0", "2.2.9"] {
+        for seen in ["2.1.1", "2.2.0", "2.2.9", "2.3.0"] {
             probe.record(seen).unwrap();
             let notice = probe
-                .notice("2.3.0")
-                .expect("a machine walking into 2.3.0 is shown the tour");
+                .notice("2.4.0")
+                .expect("a machine walking into 2.4.0 is shown the tour");
             assert_eq!(notice.kind, NoticeKind::Upgrade);
             assert_eq!(notice.previous_version.as_deref(), Some(seen));
             assert!(!notice.leftover_endpoints);
         }
-        probe.record("2.3.0").unwrap();
-        assert_eq!(probe.notice("2.3.0"), None);
-        probe.record("2.3.1").unwrap();
-        assert_eq!(probe.notice("2.3.2"), None);
+        probe.record("2.4.0").unwrap();
+        assert_eq!(probe.notice("2.4.0"), None);
+        probe.record("2.4.1").unwrap();
+        assert_eq!(probe.notice("2.4.2"), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -402,11 +403,11 @@ mod tests {
     /// line and skip it.
     #[test]
     fn versions_compare_by_their_numbers() {
-        assert!(version_below("2.2.9", "2.3.0"));
-        assert!(!version_below("2.3", "2.3.0"));
-        assert!(version_below("2.3.0", "2.3.1"));
-        assert!(version_below("beta", "2.3.0"));
-        assert!(!version_below("2.3.1", "2.3.0"));
+        assert!(version_below("2.2.9", "2.4.0"));
+        assert!(!version_below("2.4", "2.4.0"));
+        assert!(version_below("2.4.0", "2.4.1"));
+        assert!(version_below("beta", "2.4.0"));
+        assert!(!version_below("2.4.1", "2.4.0"));
     }
 
     /// Only 2.1.0 earns the notice. The state file postdates that release, so
@@ -419,7 +420,7 @@ mod tests {
         let probe = probe(Some(dir.clone()), None);
         probe.record(LEFTOVER_VERSION).unwrap();
         let notice = probe
-            .notice("2.3.0")
+            .notice("2.4.0")
             .expect("2.1.0 is the version the reset is for");
         assert_eq!(notice.kind, NoticeKind::Upgrade);
         assert_eq!(notice.previous_version.as_deref(), Some("2.1.0"));
@@ -457,7 +458,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let notice = probe(Some(dir.clone()), None)
-            .notice("2.3.0")
+            .notice("2.4.0")
             .expect("an update is worth mentioning");
         assert_eq!(notice.kind, NoticeKind::Upgrade);
         assert_eq!(notice.previous_version, None);
@@ -476,7 +477,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("roaming").join(crate::logging::LOGS_DIR)).unwrap();
         let notice = probe(Some(dir.join("roaming")), Some(dir.join("local")))
-            .notice("2.3.0")
+            .notice("2.4.0")
             .expect("a first run still says something");
         assert_eq!(notice.kind, NoticeKind::FirstRun);
         assert!(!notice.leftover_endpoints);
@@ -494,7 +495,7 @@ mod tests {
         std::fs::create_dir_all(roaming.join(crate::logging::LOGS_DIR)).unwrap();
         std::fs::write(roaming.join("route-memory.json"), r#"{"memory":{}}"#).unwrap();
         let notice = probe(Some(roaming), Some(dir.join("local")))
-            .notice("2.3.0")
+            .notice("2.4.0")
             .expect("an update is worth mentioning");
         assert_eq!(notice.kind, NoticeKind::Upgrade);
         assert!(notice.leftover_endpoints);
@@ -512,7 +513,7 @@ mod tests {
         std::fs::create_dir_all(dir.join("roaming").join(crate::logging::LOGS_DIR)).unwrap();
         std::fs::create_dir_all(dir.join("local").join(PROFILE_DIR)).unwrap();
         let notice = probe(Some(dir.join("roaming")), Some(dir.join("local")))
-            .notice("2.3.0")
+            .notice("2.4.0")
             .expect("an update is worth mentioning");
         assert_eq!(notice.kind, NoticeKind::Upgrade);
         let _ = std::fs::remove_dir_all(&dir);
@@ -529,7 +530,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(STATE_FILE), r#"{"last_version":"  "}"#).unwrap();
         let notice = probe(Some(dir.clone()), None)
-            .notice("2.3.0")
+            .notice("2.4.0")
             .expect("a machine with our files on it is asked, not welcomed as new");
         assert_eq!(notice.kind, NoticeKind::Upgrade);
         assert_eq!(notice.previous_version, None);
@@ -543,13 +544,13 @@ mod tests {
     fn the_tour_is_offered_once_because_the_ack_writes_the_record() {
         let dir = std::env::temp_dir().join("aar-install-state-ack");
         let _ = std::fs::remove_dir_all(&dir);
-        let state = StartupNoticeState::from_probe(probe(Some(dir.clone()), None), "2.3.0");
+        let state = StartupNoticeState::from_probe(probe(Some(dir.clone()), None), "2.4.0");
         assert!(state.notice().is_some(), "an empty machine is walked in");
         state
             .ack()
             .expect("the record lands in the app's own directory");
         assert!(state.notice().is_none(), "an answered tour stays answered");
-        let again = StartupNoticeState::from_probe(probe(Some(dir.clone()), None), "2.3.0");
+        let again = StartupNoticeState::from_probe(probe(Some(dir.clone()), None), "2.4.0");
         assert!(
             again.notice().is_none(),
             "the record on disk is what keeps the tour from coming back"
@@ -569,7 +570,7 @@ mod tests {
         // A file where the record's directory would have to be: the write fails.
         std::fs::write(dir.join("blocker"), b"x").unwrap();
         let blocked = dir.join("blocker").join("roaming");
-        let state = StartupNoticeState::from_probe(probe(Some(blocked.clone()), None), "2.3.0");
+        let state = StartupNoticeState::from_probe(probe(Some(blocked.clone()), None), "2.4.0");
         assert!(state.notice().is_some());
         state
             .ack()
@@ -578,7 +579,7 @@ mod tests {
             state.notice().is_none(),
             "the window is not left on a tour the user already closed"
         );
-        let again = StartupNoticeState::from_probe(probe(Some(blocked), None), "2.3.0");
+        let again = StartupNoticeState::from_probe(probe(Some(blocked), None), "2.4.0");
         assert!(
             again.notice().is_some(),
             "an unrecorded answer is asked again, never reported as kept"
