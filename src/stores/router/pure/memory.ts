@@ -7,12 +7,26 @@ import { autoRestoreDecided } from '../gates';
  * webview-side preferences. */
 export const AUTO_REMEMBER_STORAGE_KEY = 'aar-auto-remember';
 
+/**
+ * Whether routes are remembered, and put back on their own.
+ *
+ * On unless it was turned off — and that default is load-bearing, not a
+ * nicety. Of a route's devices only the primary survives a relaunch by itself:
+ * it is the audio service's own per-app assignment. Every further device is a
+ * copy, which exists exactly as long as our engine does. So with the memory
+ * off, a program routed to two devices comes back on one after its next
+ * launch, and nothing on the board says where the other half went — which
+ * reads as this app losing a device it never lost, only never wrote down.
+ * Remembering what the user just plugged is what the app promises; the switch
+ * is there for somebody who does not want it, and it stays off once they say
+ * so (the stored `0` below).
+ */
 export function readAutoRemember(): boolean {
   try {
-    return localStorage.getItem(AUTO_REMEMBER_STORAGE_KEY) === '1';
+    return localStorage.getItem(AUTO_REMEMBER_STORAGE_KEY) !== '0';
   } catch {
-    /* storage may be unavailable; the preference just does not persist */
-    return false;
+    /* storage may be unavailable; the promise to remember is the safer fallback */
+    return true;
   }
 }
 

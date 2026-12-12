@@ -13,11 +13,20 @@ import { callsFor, landRoute, openApp } from './fixtures';
  * thing under test.
  */
 
-/** Turn auto-remember on in the routing section, then go back to the rack. */
-async function turnAutoRememberOn(page: import('@playwright/test').Page) {
+/** Put the auto-remember switch in the state a test needs, then go back to the
+ *  rack.
+ *
+ *  Read, not blind-toggled: remembering is now the default, and a helper that
+ *  assumed the starting state would flip the switch the wrong way — which is
+ *  exactly what happened to this file when that default changed. */
+async function setAutoRemember(page: import('@playwright/test').Page, on: boolean) {
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.locator('[data-settings-rail]').getByRole('button', { name: 'Routing' }).click();
-  await page.getByRole('switch', { name: 'Auto-remember' }).click();
+  const toggle = page.getByRole('switch', { name: 'Auto-remember' });
+  if ((await toggle.getAttribute('aria-checked')) !== String(on)) {
+    await toggle.click();
+  }
+  await expect(toggle).toHaveAttribute('aria-checked', String(on));
   await page.locator('header [data-view="router"]').click();
 }
 
@@ -30,7 +39,7 @@ test('a plug with auto-remember on writes the record, and the record can be clea
   page,
 }) => {
   await openApp(page);
-  await turnAutoRememberOn(page);
+  await setAutoRemember(page, true);
 
   // Nothing has been landed yet, so there is no record to show.
   await openRememberedSection(page);
@@ -59,6 +68,7 @@ test('a plug with auto-remember on writes the record, and the record can be clea
 
 test('a plug with auto-remember off writes no record', async ({ page }) => {
   await openApp(page);
+  await setAutoRemember(page, false);
 
   await landRoute(page, 'music.exe', ['TV']);
 

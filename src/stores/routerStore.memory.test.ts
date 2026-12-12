@@ -1,8 +1,11 @@
+import i18next from 'i18next';
 import { describe, expect, it } from 'vitest';
 
 import type { AudioSession } from '@/lib/types';
+import { readAutoRemember } from '@/stores/router/pure/memory';
 
 import {
+  HEADPHONES,
   SPEAKERS,
   TV,
   MUSIC,
@@ -12,6 +15,22 @@ import {
   reset,
   state,
 } from '@/test/routerHarness';
+
+describe('the auto-remember default', () => {
+  it('remembers on a fresh install, and only forgets when told to', () => {
+    // Off-until-found cost every program half of its route: only the primary
+    // survives a relaunch on the audio service's own assignment, while a copy
+    // exists only as long as our engine does. A user who routed a program to
+    // two devices then reopened it came back to one device and no explanation.
+    expect(readAutoRemember()).toBe(true);
+
+    localStorage.setItem('aar-auto-remember', '1');
+    expect(readAutoRemember()).toBe(true);
+
+    localStorage.setItem('aar-auto-remember', '0');
+    expect(readAutoRemember()).toBe(false);
+  });
+});
 
 describe('remembered routes', () => {
   it('restores one route per program — the lowest pid of each', async () => {
@@ -175,7 +194,9 @@ describe('remembered routes', () => {
     });
     reset({
       devices: [SPEAKERS, TV],
-      sessions: [MUSIC, GAME],
+      // Game is heard on the TV: the plug inside the window pins it there, so
+      // this lane stays about which row the rollback restores.
+      sessions: [MUSIC, { ...GAME, device_ids: ['tv'] }],
       rememberedRoutes: [
         { exeName: 'music.exe', deviceIds: ['tv'] },
         { exeName: 'game.exe', deviceIds: ['speakers'] },
@@ -254,14 +275,14 @@ describe('remembered routes', () => {
     const backend = installBackend({ sessions: [LATE], holdRestore: gate });
     reset({
       devices: [SPEAKERS, TV],
-      sessions: [LATE],
+      // Heard on the speakers, so the hand plug pins it there alone: this lane
+      // is about which write the badge ends up naming, not about a copy.
+      sessions: [{ ...LATE, device_ids: ['speakers'] }],
       rememberedRoutes: [{ exeName: 'late-restore.exe', deviceIds: ['tv'] }],
       autoRemember: true,
       selectedPids: [LATE.pid],
-      // The default is the TV, so plugging the Speakers is a change the rack
-      // lands at once. A plug that only names the system default would still
-      // land — the click is the intent to pin — but this race is staged against
-      // a real move so the last write is unambiguous.
+      // The memory names the TV while the program sits on the speakers — the
+      // race is between two applies that disagree, and the hand one must win.
       defaultDeviceId: 'tv',
     });
 
@@ -277,6 +298,76 @@ describe('remembered routes', () => {
     expect(applied[applied.length - 1]?.args).toMatchObject({ deviceIds: ['speakers'] });
   });
 
+  it('restores a two-device route whole after the program starts again', async () => {
+    // The report this pins: a program routed to the headphones, then to the
+    // built-in speakers as well, came back on one device after it was closed
+    // and reopened. The primary is the audio service's own assignment and
+    // outlives the program; the copy is ours and dies with the engine — so
+    // unless the list is remembered whole and replayed whole, the second
+    // device is exactly what goes missing.
+    const FIRST: AudioSession = { pid: 9101, exe_name: 'twinned.exe' };
+    const RELAUNCH: AudioSession = { pid: 9102, exe_name: 'twinned.exe' };
+    const backend = installBackend({ sessions: [FIRST] });
+    reset({
+      devices: [SPEAKERS, HEADPHONES],
+      sessions: [FIRST],
+      selectedPids: [FIRST.pid],
+      autoRemember: true,
+      defaultDeviceId: 'speakers',
+    });
+
+    await state().plugDevice('speakers');
+    await state().plugDevice('headphones');
+    expect(state().routedPids[FIRST.pid]).toEqual(['speakers', 'headphones']);
+    expect(backend.remembered).toEqual([['twinned.exe', ['speakers', 'headphones']]]);
+
+    // The program exits on its own: its engine goes with it and the copy is
+    // gone, which is why only a memory can bring it back.
+    backend.sessions = [];
+    backend.routes = {};
+    backend.routeGenerations = {};
+    await state().refreshSessions();
+    expect(state().routedPids).toEqual({});
+
+    backend.sessions = [RELAUNCH];
+    await state().refreshSessions();
+    // The refresh queues the restore behind the stale sweep; the restore then
+    // awaits its own apply. Two ticks is that whole chain, not a poll.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(state().routedPids[RELAUNCH.pid]).toEqual(['speakers', 'headphones']);
+    const applied = backend.calls.filter((call) => call.cmd === 'apply_route');
+    expect(applied[applied.length - 1]?.args).toMatchObject({
+      deviceIds: ['speakers', 'headphones'],
+    });
+  });
+
+  it('says a copy will not come back when the switch that would keep it is off', async () => {
+    // With the memory off the copy is lost on the program's next launch, and
+    // the board has nothing to say about it. The landing says it instead.
+    const LONE: AudioSession = { pid: 9201, exe_name: 'unremembered.exe' };
+    installBackend({ sessions: [LONE] });
+    reset({
+      devices: [SPEAKERS, HEADPHONES],
+      sessions: [LONE],
+      selectedPids: [LONE.pid],
+      autoRemember: false,
+      defaultDeviceId: 'speakers',
+    });
+
+    await state().plugDevice('speakers');
+    await state().plugDevice('headphones');
+
+    expect(
+      state().logs.some(
+        (entry) =>
+          entry.message ===
+          i18next.t('log.routeNotRemembered', { process: 'unremembered.exe', m: 1 }),
+      ),
+    ).toBe(true);
+  });
+
   it('writes the memory on a remembered plug, and the next launch reads it back', async () => {
     // The fake backend saves the row on `remember: true` the way the real
     // command does (`commands/routes.rs`); without that write this round-trip
@@ -284,7 +375,9 @@ describe('remembered routes', () => {
     const backend = installBackend();
     reset({
       devices: [SPEAKERS, TV],
-      sessions: [MUSIC],
+      // Heard on the TV: the plug pins it there alone, so the record this lane
+      // reads back is the single-device one it asserts.
+      sessions: [{ ...MUSIC, device_ids: ['tv'] }],
       selectedPids: [MUSIC.pid],
       autoRemember: true,
       defaultDeviceId: 'speakers',

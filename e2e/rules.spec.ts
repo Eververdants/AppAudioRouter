@@ -23,12 +23,20 @@ const RULE = {
 
 const GAME_MATCHED = { pid: 1002, exe_name: 'game.exe', matched_rule: 'rule-1' };
 
-/** Turn auto-remember on in the routing section; the pass it queues is the
- *  moment rules already stored get their chance on running programs. */
+/** Make sure auto-remember is on in the routing section; the pass it queues is
+ *  the moment rules already stored get their chance on running programs.
+ *
+ *  Read, not blind-toggled: remembering is the default now, so a click would
+ *  switch the gate *off* and leave the rules idle. A test that wants the idle
+ *  state says so by asking for it. */
 async function turnAutoRememberOn(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.locator('[data-settings-rail]').getByRole('button', { name: 'Routing' }).click();
-  await page.getByRole('switch', { name: 'Auto-remember' }).click();
+  const toggle = page.getByRole('switch', { name: 'Auto-remember' });
+  if ((await toggle.getAttribute('aria-checked')) !== 'true') {
+    await toggle.click();
+  }
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
 }
 
 async function openRoutingSection(page: import('@playwright/test').Page) {
