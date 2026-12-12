@@ -136,7 +136,10 @@ AppAudioRouter/
 │   └── styles/index.css      # Tailwind 入口 + CSS variables（色板唯一事实来源）
 ├── docs/agents/              # 专题规范（state / background / theme / board-ui / processing / acceptance，按需读）
 ├── DESIGN.md                 # 设计系统的结构化令牌表（frontmatter）+ 概览；值与 src/styles/index.css 逐条对应，改令牌两处一起动
-├── docs/roadmap.md           # 路线图（§7 有 2.4.0 外壳选定与发布后实际形状的两条追记）；docs/g1-spike.md 是 G1 spike memo
+├── docs/roadmap-v2.md        # 现行执行稿 · 密版 · Hifi 优先（2026-12-12：2.5.0 透明可控 + 本地控制面；2.6 EQ+分频；4 次发布 + 2 周闸门）
+├── docs/hifi-beta-program.md # Hifi 志愿者招募/内测方案（渠道 / 招募贴 / 筛选 / 测试脚本 / G0 开门条件）
+├── docs/hifi-beta-survey.md  # 现阶段只做招募问卷（13 题，程序未就绪）；验证问卷与应用内提示等程序能跑后再做
+├── docs/roadmap.md           # 历史基线与证据档案（§7 有 2.4.0 外壳选定与发布后实际形状的两条追记）；docs/g1-spike.md 是 G1 spike memo
 ├── docs/images/              # README 截图
 ├── e2e/                      # Playwright E2E（假 Tauri IPC 桥 + README 截图脚本）：spec 按问题分文件
 │                              #   （routing / inspector / programme / feeds / failures / keyboard / layout /
