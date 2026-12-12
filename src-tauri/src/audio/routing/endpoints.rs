@@ -543,8 +543,20 @@ async fn set_process_default_endpoint_flow(
                     }
                 }
                 // `applied` coming up short means some role failed every
-                // candidate, so a code was recorded for it.
-                let hr = last_err.unwrap();
+                // candidate, so a code was recorded for it — unless the list of
+                // id forms itself came up empty, where the inner loop never ran
+                // and there is nothing to report but the fact.
+                let hr = match last_err {
+                    Some(hr) => hr,
+                    None => {
+                        return Err(AudioError::Api(format!(
+                            "SetPersistedDefaultAudioEndpoint failed: no usable form of the endpoint id \
+                             (roles applied: {} of {})",
+                            applied.len(),
+                            wanted.len()
+                        )))
+                    }
+                };
                 return Err(AudioError::Api(format!(
                     "SetPersistedDefaultAudioEndpoint failed: 0x{:08X} (roles applied: {} of {})",
                     hr.0,
