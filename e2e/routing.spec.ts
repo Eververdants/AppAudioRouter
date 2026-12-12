@@ -167,24 +167,37 @@ test('the open socket of a copy moves the seat there', async ({ page }) => {
   await expect(pairRow(page, 'TV', 'music.exe').locator('[data-make-main]')).toBeVisible();
 });
 
-test('an unrouted programme names the output it is on, and is not offered it', async ({ page }) => {
-  // Windows is already playing this programme somewhere. The stage says where,
-  // and who is driving it; the shelf is the other places it could go. Offering
-  // its own output as a target would be a plug that lands nothing.
-  await openApp(page);
+test('an unrouted programme names the output it is on, and keeps it as the seat', async ({
+  page,
+}) => {
+  // A reading is not a destination. Windows is already playing this programme
+  // somewhere, and the stage says where and who is driving it — but the chip
+  // for that same output is still offered, because pressing it is how a
+  // programme is *pinned* there. Counting the reading as a destination hid
+  // every chip and left such a programme unroutable from the stage.
+  //
+  // What the first plug elsewhere must not do is turn the heard output into a
+  // copy: it stays in front, as the seat Windows plays natively, because a copy
+  // is the only seat a software delay can hold and a slow device handed that
+  // seat can never be brought into step.
+  await openApp(page, {
+    sessions: [
+      { pid: 1001, exe_name: 'music.exe', device_ids: ['speakers'] },
+      { pid: 1002, exe_name: 'game.exe' },
+    ],
+  });
   await appRow(page, 'music.exe').click();
 
   const preview = page.locator('main [data-program-preview="music.exe"]');
   await expect(preview).toContainText('Speakers');
   await expect(preview).toContainText('System');
-  await expect(page.locator('main [data-device-card="speakers"]')).toHaveCount(0);
+  await expect(deviceCard(page, 'Speakers')).toBeVisible();
 
-  // The other output is still reachable, and the click lands as always.
   await plug(page, 'TV');
 
   const applied = await callsFor(page, 'apply_route');
   expect(applied).toHaveLength(1);
-  expect(applied[0]?.args.deviceIds).toEqual(['tv']);
+  expect(applied[0]?.args.deviceIds).toEqual(['speakers', 'tv']);
 });
 
 test('the activity tab shows what the app did', async ({ page }) => {
