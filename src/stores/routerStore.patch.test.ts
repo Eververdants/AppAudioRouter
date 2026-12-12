@@ -446,6 +446,30 @@ describe('unplugDevice', () => {
     expect(state().undoSnapshot).toBeNull();
   });
 
+  it('hands the seat to the output that needs no holding when the seat leaves', async () => {
+    // Unplugging the main output is not a choice of a new order: the seat falls
+    // to whatever copy stood next, and a copy carries a delay value the seat
+    // cannot spend. The remaining list is therefore seated the way a landing
+    // seats one — the smallest value first, which is the device calibration
+    // wrote 0 for (the physically slowest, the only one that cannot be held).
+    const backend = installBackend();
+    reset({
+      devices: [SPEAKERS, TV, HEADPHONES],
+      sessions: [MUSIC],
+      routedPids: { 1001: ['speakers', 'headphones', 'tv'] },
+      engineGenerations: { 1001: 1 },
+      deviceDelays: { headphones: 120, tv: 40 },
+      autoRemember: true,
+    });
+
+    await state().unplugDevice(1001, 'speakers');
+
+    const apply = backend.calls.find((c) => c.cmd === 'apply_route');
+    expect(apply?.args.deviceIds).toEqual(['tv', 'headphones']);
+    expect(state().routedPids[1001]).toEqual(['tv', 'headphones']);
+    expect(lastLog()?.message).toContain('TV');
+  });
+
   it('addresses the route through the program, from any sibling’s row', async () => {
     const SIBLING: AudioSession = { pid: 1006, exe_name: 'music.exe' };
     installBackend({ sessions: [MUSIC, SIBLING] });

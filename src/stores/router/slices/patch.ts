@@ -198,7 +198,16 @@ export function createPatchSlice(set: SetRouterState, get: GetRouterState): Patc
         if (current.length > 1) {
           // Still at least one device after this one leaves: a plain re-route
           // without it. The undo offer puts the full previous list back.
-          const next = current.filter((id) => id !== deviceId);
+          const remaining = current.filter((id) => id !== deviceId);
+          // When the device that leaves *is* the seat, the head of the route
+          // falls to whatever copy stood beside it — and a copy carries a delay
+          // value, which the seat cannot spend (see `orderSeat`): the group
+          // would then play one pipeline out of step with nothing able to hold
+          // it back. The remaining list is therefore seated exactly as a
+          // landing seats one. With no calibration the values are all zero and
+          // the user's own order is kept as it is.
+          const next = orderSeat(remaining, get().deviceDelays);
+          const seatMoved = next[0] !== remaining[0] ? next[0] : undefined;
           const remember = get().autoRemember && isRememberableName(exeName);
           try {
             const generation = await get().routeOne(owner, exeName, next, remember);
@@ -217,6 +226,15 @@ export function createPatchSlice(set: SetRouterState, get: GetRouterState): Patc
               ),
             }));
             get().addLog(i18next.t('log.unplugged', { process: exeName, device }), 'info');
+            if (seatMoved !== undefined) {
+              get().addLog(
+                i18next.t('log.seatForSync', {
+                  process: exeName,
+                  device: deviceName(seatMoved, get().devices),
+                }),
+                'info',
+              );
+            }
             await get().reconcileActiveDuplications();
           } catch (e) {
             get().raiseError(i18next.t('log.routeFailed', { error: String(e) }), {
