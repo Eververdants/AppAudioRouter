@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import {
   TapScorer,
+  buildProposal,
   computeHolds,
   markerDevice,
   median,
   resolveHead,
+  suspectsOf,
 } from '@/components/calibration/measure';
 
 describe('median', () => {
@@ -99,6 +101,47 @@ describe('computeHolds', () => {
     expect(first.lagging).toEqual([{ id: 'speakers', diff: 240, late: 300, native: true }]);
     expect(second.values).toEqual({ speakers: 0, tv: 0 });
     expect(second.lagging).toEqual([{ id: 'tv', diff: -240, late: 300 }]);
+  });
+});
+
+describe('suspects, and the proposal that leaves them out', () => {
+  const copy = { baseMs: 60, native: false };
+  const roleFor = () => copy;
+
+  it('names the readings that landed a beat early', () => {
+    // A mis-lock flips a reading to about `true − period`, so it sits hundreds
+    // of milliseconds before the beat — far past any tap bias or device
+    // latency, and past the threshold that marks it.
+    expect(suspectsOf({ speakers: 420, tv: -460 })).toEqual(['tv']);
+    expect(suspectsOf({ speakers: 420, tv: 180 })).toEqual([]);
+    // Exactly at the threshold is still a tap a person could have made.
+    expect(suspectsOf({ tv: -250 })).toEqual([]);
+  });
+
+  it('reports a suspect and never proposes a value for it', () => {
+    // The reported bug: the suspect's row was flagged with one sentence and
+    // then written anyway — a hold of several hundred milliseconds derived
+    // from a tap that answered the next beat, persisted for every later route
+    // on that device. A suspect must leave `values` entirely; the screens show
+    // the note instead of a number.
+    const proposal = buildProposal({ speakers: 480, tv: -460 }, 'speakers', roleFor);
+
+    expect(proposal.suspects).toEqual(['tv']);
+    expect(proposal.computed?.values).toEqual({ speakers: 0 });
+    expect(Object.keys(proposal.computed?.values ?? {})).not.toContain('tv');
+  });
+
+  it('has no proposal when the only reading left is a suspect', () => {
+    const proposal = buildProposal({ speakers: -600, tv: -460 }, 'speakers', roleFor);
+    expect(proposal.computed).toBeNull();
+    expect(proposal.suspects).toEqual(['speakers', 'tv']);
+  });
+
+  it('keeps every row when nothing is suspect', () => {
+    const proposal = buildProposal({ speakers: 480, tv: 400 }, 'speakers', roleFor);
+    expect(proposal.suspects).toEqual([]);
+    // Both are copies, so the base cancels and the measured gap is the hold.
+    expect(proposal.computed?.values).toEqual({ speakers: 0, tv: 80 });
   });
 });
 

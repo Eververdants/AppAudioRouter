@@ -1,3 +1,4 @@
+import { SUSPECT_MS } from '@/components/calibration/constants';
 import type { ComputedDelays, ToneMarker } from '@/components/calibration/types';
 
 /** Median of a non-empty list — the tap the others agree with. */
@@ -64,6 +65,57 @@ export interface GroupHead {
   /** True only when that head is one of the measured outputs: the compensation
    *  arithmetic can place a device on the grid only once it has been heard. */
   measured: boolean;
+}
+
+/**
+ * The devices whose median reads as a wrong-beat lock.
+ *
+ * A tap assigned one beat off flips the reading to roughly `true − period`, so
+ * the device's median lands far *before* its beats — well past anything a
+ * person's anticipation or a device's output latency can explain. That number
+ * measures the wrong beat, not this output, and everything derived from it
+ * (a hold of several hundred milliseconds, typically) is arithmetic about
+ * nothing. The screens name these devices and ask for a re-measure.
+ */
+export function suspectsOf(medians: Record<string, number>): string[] {
+  return Object.entries(medians)
+    .filter(([, value]) => value < -SUSPECT_MS)
+    .map(([id]) => id);
+}
+
+/** The proposal, and the readings it had to leave out. */
+export interface Proposal {
+  computed: ComputedDelays | null;
+  /** Devices the proposal says nothing about — see [`suspectsOf`]. */
+  suspects: string[];
+}
+
+/**
+ * The proposal the plan screen shows, from the measured medians.
+ *
+ * **A suspect is reported, never proposed.** Its rows leave the table, the
+ * preview and the write: a device given the hold its wrong-beat reading implies
+ * would be handed a number no ear asked for, and that number is persisted — the
+ * next route on that device plays at it too. Re-measuring is the way back, and
+ * the screens say so; writing a value nobody measured is not.
+ *
+ * The baseline is the caller's (the slowest usable output, picked when the run
+ * completed). A baseline that is itself a suspect — only possible when the
+ * caller hands one over — leaves no reference for the group, so there is no
+ * proposal rather than a proposal built against a wrong beat.
+ */
+export function buildProposal(
+  medians: Record<string, number>,
+  baselineId: string | null,
+  roleFor: (deviceId: string) => DeviceRole,
+): Proposal {
+  const suspects = suspectsOf(medians);
+  if (baselineId === null || !(baselineId in medians)) return { computed: null, suspects };
+  const usable = Object.fromEntries(
+    Object.entries(medians).filter(([id]) => !suspects.includes(id)),
+  );
+  if (!(baselineId in usable)) return { computed: null, suspects };
+  return { computed: computeHolds(usable, baselineId, roleFor), suspects };
 }
 
 /**

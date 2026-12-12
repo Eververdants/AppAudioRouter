@@ -8,13 +8,12 @@ import {
   PHASE_GAP_MS,
   PHASE_LEAD_MS,
   PHASE_TAIL_MS,
-  SUSPECT_MS,
   TAP_EARLY_MS,
   TAP_LATE_MS,
 } from '@/components/calibration/constants';
 import {
   TapScorer,
-  computeHolds,
+  buildProposal,
   isStaleRunMessage,
   markerDevice,
   median,
@@ -431,22 +430,18 @@ export function useCalibrationRun({
 
   /**
    * The values the results screen shows, from the measured per-device
-   * medians — see `computeHolds` for the arithmetic. The only engine term is
+   * medians — see `computeHolds` for the arithmetic and `buildProposal` for
+   * which readings may take part in it: a wrong-beat lock is reported and
+   * left out, never turned into a hold and written. The only engine term is
    * each output's *role*: a copy carries the base pipeline, the head of the
    * route carries none of it. The calibration player's own write-ahead is
    * common to every reading and cancels; the live engine's reported depth is
    * not used here because it describes the branch a device sits on right now,
    * not the role the compensation is being computed for.
    */
-  const computed = (() => {
-    if (baselineId === null || !(baselineId in medians)) return null;
-    return computeHolds(medians, baselineId, roleFor);
-  })();
-
-  /** Devices whose median reads as a wrong-beat lock — reported, not written. */
-  const suspects = Object.entries(medians)
-    .filter(([, value]) => value < -SUSPECT_MS)
-    .map(([id]) => id);
+  const proposal = buildProposal(medians, baselineId, roleFor);
+  const computed = proposal.computed;
+  const suspects = proposal.suspects;
 
   return {
     step,
