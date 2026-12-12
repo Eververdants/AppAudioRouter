@@ -18,9 +18,16 @@ use tauri::{AppHandle, Manager, WindowEvent};
 /// How long to wait for the frontend to reveal the window before forcing it.
 const REVEAL_FALLBACK: Duration = Duration::from_secs(5);
 
-/// How long a shutdown waits for the audio service to release the endpoint
-/// assignments this run wrote.
-const RELEASE_ON_EXIT_TIMEOUT: Duration = Duration::from_millis(1500);
+/// How long a shutdown waits for the audio service to hand the endpoint
+/// assignments this run wrote back to the system default.
+///
+/// One window covers both halves of that: the clear, and the fallback write for
+/// whatever refused it. A refused clear is not rare enough to leave out — a
+/// Bluetooth endpoint tearing down while AudioSrv is busy is exactly the moment
+/// it happens — and the state it leaves is the one a user reads as this app
+/// having taken their program's output away. Bounded all the same: a shutdown
+/// must never hang on the audio service.
+const RELEASE_ON_EXIT_TIMEOUT: Duration = Duration::from_millis(2500);
 
 fn main() {
     // Logging first: the banner names the version and the build, and every
@@ -425,11 +432,27 @@ fn release_pinned_routes(app: &AppHandle) {
             audio::duplication::restore_session_volume_now(pid, percent);
         }
     });
+    let handed_back = outcomes
+        .iter()
+        .filter(|(_, outcome)| *outcome == audio::routing::ReleaseOutcome::Released)
+        .count();
+    // `Superseded` is neither: a newer write claimed that program's slot while
+    // the release was setting itself up, so the assignment stays with it and
+    // nothing here may write over it.
     let stuck: Vec<String> = outcomes
         .iter()
-        .filter(|(_, outcome)| *outcome != audio::routing::ReleaseOutcome::Released)
+        .filter(|(_, outcome)| {
+            matches!(
+                outcome,
+                audio::routing::ReleaseOutcome::StillPinned(_)
+                    | audio::routing::ReleaseOutcome::Unknown
+            )
+        })
         .map(|(pid, _)| pid.to_string())
         .collect();
+    if handed_back > 0 {
+        log::info!("handed {handed_back} program(s) back to the system default on the way out");
+    }
     if !stuck.is_empty() {
         log::warn!(
             "these processes still carry an endpoint assignment: {}",

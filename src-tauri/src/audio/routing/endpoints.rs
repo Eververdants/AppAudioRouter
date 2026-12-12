@@ -160,11 +160,7 @@ pub fn exit_cleanup(
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         first();
-        let result = if pids.is_empty() {
-            Ok(Vec::new())
-        } else {
-            release_default_endpoints(&pids, Role::All)
-        };
+        let result = hand_back_on_exit(&pids);
         let _ = tx.send(result);
     });
     match rx.recv_timeout(timeout) {
@@ -178,6 +174,147 @@ pub fn exit_cleanup(
             Vec::new()
         }
     }
+}
+
+/// The whole of the exit's endpoint debt: clear what this run wrote, and point
+/// whatever refused the clear at the system default.
+///
+/// Two steps rather than one because they answer different questions. The clear
+/// says "this program has no assignment of ours"; the write says "this program
+/// plays where the system says it should, whatever the service thinks of the
+/// clear". A user quitting the app must never be left with a program parked on
+/// the device we chose, and a refused clear is exactly how that happens.
+fn hand_back_on_exit(pids: &[u32]) -> Result<Vec<(u32, ReleaseOutcome)>, AudioError> {
+    if pids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let cleared = release_default_endpoints(pids, Role::All)?;
+    let refused = needs_default_point(&cleared);
+    if refused.is_empty() {
+        return Ok(cleared);
+    }
+    match point_at_system_default(&refused) {
+        Ok(fallback) => Ok(with_fallbacks(cleared, fallback)),
+        Err(e) => {
+            // Nothing better is available: the programs keep the device we gave
+            // them, and the log is the only place left to say so.
+            log::warn!(
+                "{} program(s) refused the release and could not be pointed at the system default either: {e}",
+                refused.len()
+            );
+            Ok(cleared)
+        }
+    }
+}
+
+/// The processes whose clear did not take, and which therefore still hold an
+/// endpoint this run chose.
+///
+/// `Superseded` is deliberately not one of them: it means a newer write claimed
+/// the program's slot while this release was setting itself up, and pointing the
+/// program at the default would take that writer's route away — the one failure
+/// the claim order exists to prevent (see [`ReleaseOutcome::Superseded`]).
+fn needs_default_point(outcomes: &[(u32, ReleaseOutcome)]) -> Vec<u32> {
+    outcomes
+        .iter()
+        .filter(|(_, outcome)| {
+            matches!(
+                outcome,
+                ReleaseOutcome::StillPinned(_) | ReleaseOutcome::Unknown
+            )
+        })
+        .map(|(pid, _)| *pid)
+        .collect()
+}
+
+/// The clear's answers, with the fallback's standing in for the processes that
+/// needed it — so the one list the caller logs is the state of the machine.
+fn with_fallbacks(
+    cleared: Vec<(u32, ReleaseOutcome)>,
+    fallback: Vec<(u32, ReleaseOutcome)>,
+) -> Vec<(u32, ReleaseOutcome)> {
+    let fixed: std::collections::HashMap<u32, ReleaseOutcome> = fallback.into_iter().collect();
+    cleared
+        .into_iter()
+        .map(|(pid, outcome)| match fixed.get(&pid) {
+            Some(landed) => (pid, landed.clone()),
+            None => (pid, outcome),
+        })
+        .collect()
+}
+
+/// Point processes at the system default endpoint explicitly, for a release
+/// that did not take.
+///
+/// Clearing is the better answer and the one [`exit_cleanup`] prefers: a cleared
+/// assignment follows whatever the system default *becomes*, while an explicit
+/// write pins the program to the default of this instant. But a clear can be
+/// refused — the service is busy tearing down a Bluetooth endpoint, and app exit
+/// is the one path with no second chance — and what is left then is exactly the
+/// state a user reads as "this app took the program's output and never gave it
+/// back": the program keeps playing to the device we chose, with no window left
+/// to explain or undo it.
+///
+/// So this is the last resort, and only the render half: the capture half of an
+/// assignment belongs to a feed's carrier and has nothing to do with where the
+/// program plays now.
+pub fn point_at_system_default(pids: &[u32]) -> Result<Vec<(u32, ReleaseOutcome)>, AudioError> {
+    let default = crate::audio::devices::get_default_render_device()?;
+    validate_device_id(&default.id)?;
+    let hstring = HSTRING::from(default.id.as_str());
+    let com_owned = crate::audio::init_com()?;
+
+    let result = (|| -> Result<Vec<(u32, ReleaseOutcome)>, AudioError> {
+        let policy = AudioPolicyConfig::activate()?;
+        let mut outcomes = Vec::with_capacity(pids.len());
+        for &pid in pids {
+            if pid == 0 {
+                continue;
+            }
+            let mut written = false;
+            for &r in role_values(Role::All) {
+                if policy
+                    .set_persisted_default(pid, E_RENDER, r, &hstring)
+                    .is_ok()
+                {
+                    written = true;
+                }
+            }
+            if !written {
+                outcomes.push((pid, ReleaseOutcome::Unknown));
+                continue;
+            }
+            // Same discipline as the clear: the answer the user reads is a
+            // promise, so the assignment is read back rather than assumed.
+            let mut outcome = ReleaseOutcome::Released;
+            for &r in role_values(Role::All) {
+                match policy.get_persisted_default(pid, E_RENDER, r) {
+                    Ok(Some(device_id)) => {
+                        outcome = if device_id.eq_ignore_ascii_case(&default.id) {
+                            ReleaseOutcome::Released
+                        } else {
+                            ReleaseOutcome::StillPinned(device_id)
+                        };
+                        if outcome != ReleaseOutcome::Released {
+                            break;
+                        }
+                    }
+                    Ok(None) => {
+                        // The write landed and the service reads the program as
+                        // unpinned: it follows the default, which is the same
+                        // promise by a better route.
+                    }
+                    Err(e) => log::debug!("reading the assignment of PID {pid} failed: {e}"),
+                }
+            }
+            outcomes.push((pid, outcome));
+        }
+        Ok(outcomes)
+    })();
+
+    crate::audio::uninit_com(com_owned);
+
+    result
 }
 
 /// Async form of [`release_default_endpoints`] for the command layer.
@@ -442,6 +579,52 @@ async fn set_process_default_endpoint_flow(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The exit hands back what it can, and only then points the rest at the
+    /// system default. Both halves have to be judged on the same terms: a clear
+    /// that was refused leaves a program on the device this app chose, and a
+    /// program a newer write re-claimed mid-exit is not ours to move.
+    #[test]
+    fn only_a_refused_clear_needs_the_default_written_over_it() {
+        let outcomes = vec![
+            (1u32, ReleaseOutcome::Released),
+            (2, ReleaseOutcome::StillPinned("{dev}".to_string())),
+            (3, ReleaseOutcome::Unknown),
+            (4, ReleaseOutcome::Superseded),
+        ];
+
+        assert_eq!(
+            needs_default_point(&outcomes),
+            vec![2, 3],
+            "a refusal is what the fallback answers; a cleared pin needs nothing, \
+             and a superseded one belongs to a newer writer"
+        );
+    }
+
+    /// The list the caller logs is the state of the machine, so a program the
+    /// fallback got home must stop reading as a failure — and one it could not
+    /// reach must keep the refusal it actually got.
+    #[test]
+    fn the_fallback_answer_stands_in_for_the_refusal_it_repaired() {
+        let cleared = vec![
+            (1u32, ReleaseOutcome::Released),
+            (2, ReleaseOutcome::StillPinned("{old}".to_string())),
+            (3, ReleaseOutcome::Unknown),
+        ];
+        let fallback = vec![
+            (2u32, ReleaseOutcome::Released),
+            (3, ReleaseOutcome::StillPinned("{old}".to_string())),
+        ];
+
+        assert_eq!(
+            with_fallbacks(cleared, fallback),
+            vec![
+                (1, ReleaseOutcome::Released),
+                (2, ReleaseOutcome::Released),
+                (3, ReleaseOutcome::StillPinned("{old}".to_string())),
+            ]
+        );
+    }
 
     /// Every device id crosses the frontend boundary, and only some of them ever
     /// reach a COM call: the delay and share of a device are keys of a config
