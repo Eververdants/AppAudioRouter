@@ -55,7 +55,13 @@ export function createJournalSlice(set: SetRouterState, get: GetRouterState): Jo
 
     setView: (view) => set(view === 'activity' ? { view, unreadErrors: 0 } : { view }),
 
-    openSync: (deviceIds) => set({ syncOpen: [...deviceIds] }),
+    // Folded by id: one route per program means the same output can be named
+    // by two routes at once, and the settings page opens the assistant with
+    // every routed output in one list. Kept as given, such a device would get
+    // two rows on the selection screen and two trains of its own in the
+    // measurement — the same device measured twice, counted twice, and written
+    // once. Order is the caller's: the first mention is where it stands.
+    openSync: (deviceIds) => set({ syncOpen: [...new Set(deviceIds)] }),
 
     closeSync: () => set({ syncOpen: null }),
   };

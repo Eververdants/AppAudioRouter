@@ -471,3 +471,18 @@ describe('missing icons', () => {
     }
   });
 });
+
+describe('the sync assistant’s opening set', () => {
+  it('names each output once, however many routes carry it', () => {
+    // The settings page opens the assistant with every routed output in one
+    // list, and a device can stand in two routes at once (a browser and a game
+    // both on the TV). Kept as given, that device would show two rows on the
+    // selection screen and play two trains of its own in the measurement —
+    // measured twice, counted twice, written once.
+    reset({ devices: [SPEAKERS, TV, HEADPHONES] });
+
+    state().openSync(['tv', 'speakers', 'tv', 'headphones', 'speakers']);
+
+    expect(state().syncOpen).toEqual(['tv', 'speakers', 'headphones']);
+  });
+});
