@@ -91,7 +91,19 @@ export const TAP_LATE_MS = 600;
 /** A device's median this far *before* its beats is the signature of a
  *  wrong-beat lock (a tap read as the next beat flips the reading to
  *  `true − period`). The result screen says so instead of writing the
- *  nonsense into the delays. */
+ *  nonsense into the delays.
+ *
+ *  ⚠️ **It cannot fire as the numbers stand.** A tap is only kept as a reading
+ *  when it lands inside the window above, so every recorded offset is at least
+ *  `TAP_EARLY_MS` (200) before its beat — and a median of such offsets is
+ *  therefore never below −200, while this mark sits at −250. The taps that
+ *  would carry the signature are the ones the scorer has already thrown away,
+ *  and a run made of them surfaces as "recorded no taps" (the failure panel and
+ *  its re-run), which is the protection that actually works. The mark and the
+ *  write-side guard it feeds (`buildProposal`) are kept because that is where
+ *  "reported, never written" belongs; making the check live means widening the
+ *  window, which changes what counts as a measurement and needs the ear to
+ *  agree first. */
 export const SUSPECT_MS = 250;
 
 /** What `Tab` may land on inside the dialog, in DOM order.
