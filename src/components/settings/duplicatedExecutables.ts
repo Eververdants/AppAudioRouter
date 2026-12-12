@@ -21,9 +21,17 @@ export function duplicatedExecutables(
   routedPids: Record<number, string[]>,
 ): string[] {
   const names: string[] = [];
+  // Folded on the lower-cased name, like every other per-program key in this
+  // app: an image name carries whatever case the launch used, and two rows for
+  // one program would hand the settings page a list that disagrees with the
+  // board about how many programs are playing.
+  const seen = new Set<string>();
   for (const session of sessions) {
     if ((routedPids[session.pid]?.length ?? 0) < 2) continue;
-    if (!names.includes(session.exe_name)) names.push(session.exe_name);
+    const key = session.exe_name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    names.push(session.exe_name);
   }
   return names;
 }
