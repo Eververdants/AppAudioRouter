@@ -112,3 +112,33 @@ export function stepDelay(ms: number, direction: 1 | -1, stepMs: number, times =
 export function formatStep(stepMs: number): string {
   return stepMs >= 1000 && stepMs % 1000 === 0 ? `${stepMs / 1000} s` : `${stepMs} ms`;
 }
+
+/**
+ * A route's device list ordered so the seat belongs to the device that must not
+ * be held back — or the list unchanged when the delay values say nothing.
+ *
+ * The seat (the first device) is the one Windows plays natively: no stream of
+ * ours runs through it, so **no delay of ours can touch it**. Every further
+ * device is a copy, and the engine holds a copy *later* by its own value minus
+ * the group's smallest (`duplication::mix`'s `target_frames`) on top of the base
+ * pipeline. Copies can be held; the seat cannot.
+ *
+ * So the device that needs no holding at all is the physically slowest one — the
+ * one the sync assistant writes 0 for. Seat anything else and the slower copy
+ * behind it can only be pushed further behind: a headset with an unavoidable
+ * codec/radio latency in the copy seat can never be brought in step, and a
+ * value typed for the seat is ignored by Windows (it only lowers the copies'
+ * reference, i.e. holds them *less*).
+ *
+ * Equal values are no evidence — nobody has been calibrated — and then the order
+ * the caller has is the user's own arrangement, kept as it is.
+ */
+export function orderSeat(deviceIds: string[], delays: Record<string, number>): string[] {
+  const first = deviceIds[0];
+  if (first === undefined || deviceIds.length < 2) return deviceIds;
+  const delayOf = (id: string): number => delays[id] ?? 0;
+  let seat = first;
+  for (const id of deviceIds) if (delayOf(id) < delayOf(seat)) seat = id;
+  if (seat === first) return deviceIds;
+  return [seat, ...deviceIds.filter((id) => id !== seat)];
+}

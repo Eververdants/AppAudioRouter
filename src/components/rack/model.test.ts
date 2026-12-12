@@ -91,15 +91,31 @@ describe('buildStageModel', () => {
     expect(group.program.deviceIds).toEqual(['speakers']);
   });
 
-  it('chips exclude the devices every selected program is already on', () => {
-    // Music holds a route on the speakers; game is heard on them. Both are
-    // already there in every sense that matters, so the only chip is the TV.
+  it('chips exclude the devices every selected program is already routed to', () => {
+    // Both hold a route on the speakers — that is the only sense in which a
+    // device is "already there". The only chip left is the TV.
     const model = modelOf({
-      sessions: [MUSIC, { ...GAME, device_ids: ['speakers'] }],
-      routedPids: { 1001: ['speakers'] },
+      sessions: [MUSIC, GAME],
+      routedPids: { 1001: ['speakers'], 1002: ['speakers'] },
       selectedPids: [1001, 1002],
     });
     expect(model.addableDevices.map((d) => d.id)).toEqual(['tv']);
+  });
+
+  it('an unrouted program heard on every device still has something to plug', () => {
+    // The audio service can list one program on several endpoints (a session
+    // left on the device beside the sounding one). Counting those as places
+    // the program "is already on" filtered every chip out, and the row — the
+    // only way to route the programme at all — disappeared with them.
+    const model = modelOf({
+      sessions: [{ ...MUSIC, device_ids: ['speakers', 'tv'] }],
+      selectedPids: [1001],
+    });
+    expect(model.addableDevices.map((d) => d.id)).toEqual(['speakers', 'tv']);
+    // The row above still says where it is heard right now.
+    const group = onlyGroup(model);
+    if (group.kind !== 'preview') throw new Error('no preview group');
+    expect(group.preview.deviceName).toBe('Speakers');
   });
 
   it('the carrier’s playback half is not a plug target even though it is a device', () => {

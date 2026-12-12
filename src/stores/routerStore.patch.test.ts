@@ -54,9 +54,11 @@ describe('plugDevice', () => {
       sessions: [MUSIC],
       selectedPids: [1001],
       routedPids: { 1001: ['speakers'] },
-      // A delay on the TV does not move the seat: the route's first device is
-      // the one the OS plays natively, whatever the copies are compensated by.
-      deviceDelays: { tv: -30 },
+      // A copy's own delay does not move the seat: it makes the copy wait
+      // longer, it never pulls the slow device out of the first place. (A
+      // value below the seat's would — that device would have to play earlier
+      // than the seat, which no copy can do.)
+      deviceDelays: { tv: 30 },
     });
 
     await state().plugDevice('tv');
@@ -67,6 +69,137 @@ describe('plugDevice', () => {
       'tv',
     ]);
     expect(state().undoSnapshot?.entries[0]?.previous).toEqual(['speakers']);
+  });
+
+  it('seats the device the delay values hold last, not the one just clicked', async () => {
+    // The structural half of sync: the seat is the path Windows plays, so no
+    // delay reaches it; a copy can only be held *later*. The device that must
+    // not be held is the one the values say is earliest, and that is the one
+    // that has to lead — otherwise the slower copy behind it is pushed further
+    // behind and can never be pulled in. A headset with its own unavoidable
+    // latency is exactly the device that must lead.
+    const backend = installBackend({ sessions: [{ ...MUSIC, device_ids: ['speakers'] }] });
+    reset({
+      devices: [SPEAKERS, HEADPHONES],
+      sessions: [{ ...MUSIC, device_ids: ['speakers'] }],
+      selectedPids: [MUSIC.pid],
+      // The speakers are the fast one: they are held 245 ms to match the headset.
+      deviceDelays: { speakers: 245 },
+    });
+
+    await state().plugDevice('headphones');
+
+    expect(state().routedPids[MUSIC.pid]).toEqual(['headphones', 'speakers']);
+    expect(backend.calls.find((c) => c.cmd === 'apply_route')?.args.deviceIds).toEqual([
+      'headphones',
+      'speakers',
+    ]);
+    // The reorder is said out loud: the order on the board is not the one the
+    // click asked for.
+    expect(
+      state().logs.some(
+        (entry) =>
+          entry.message ===
+          i18next.t('log.seatForSync', { process: 'music.exe', device: 'Headphones' }),
+      ),
+    ).toBe(true);
+  });
+
+  it('says when a route is left with a seat no delay can hold back', async () => {
+    // ⇄ is the user's own call, so it is not refused — but a group whose seat
+    // is a device the engine would have to hold cannot line up, and that has to
+    // be said where they can read it.
+    installBackend({ sessions: [{ ...MUSIC, device_ids: ['headphones'] }] });
+    reset({
+      devices: [SPEAKERS, HEADPHONES],
+      sessions: [{ ...MUSIC, device_ids: ['headphones'] }],
+      routedPids: { [MUSIC.pid]: ['headphones', 'speakers'] },
+      deviceDelays: { speakers: 245 },
+    });
+
+    await state().makeMain(MUSIC.pid, 'speakers');
+
+    expect(state().routedPids[MUSIC.pid]).toEqual(['speakers', 'headphones']);
+    expect(
+      state().logs.some((entry) =>
+        entry.message.startsWith(
+          i18next.t('log.seatCannotHold', {
+            process: 'music.exe',
+            device: 'Speakers',
+            own: 245,
+            slowest: 0,
+          }),
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it('appends to the device an unrouted program is heard on, keeping it the seat', async () => {
+    // The verb is "add an output", and the seat is structural: only a copy has
+    // a delay at all, so a click that *moved* the program would hand the copy
+    // seat to whatever it was already playing through. A Bluetooth headset
+    // there can never be brought into step — software delay only adds, and what
+    // it needs is to be earlier — so adding must leave the seat where it is.
+    const backend = installBackend({ sessions: [{ ...MUSIC, device_ids: ['headphones'] }] });
+    reset({
+      devices: [HEADPHONES, SPEAKERS],
+      sessions: [{ ...MUSIC, device_ids: ['headphones'] }],
+      selectedPids: [MUSIC.pid],
+      // The system default is the other device: the program's own endpoint is
+      // what it is actually playing through, and the stage prints the same.
+      defaultDeviceId: 'speakers',
+    });
+
+    await state().plugDevice('speakers');
+
+    expect(state().routedPids[MUSIC.pid]).toEqual(['headphones', 'speakers']);
+    expect(backend.calls.find((c) => c.cmd === 'apply_route')?.args.deviceIds).toEqual([
+      'headphones',
+      'speakers',
+    ]);
+    // A copy means an engine, and the hand's way back is a stop of the whole
+    // route — the program was not routed before this click.
+    expect(state().engineGenerations[MUSIC.pid]).toBeGreaterThan(0);
+    expect(state().undoSnapshot?.entries[0]?.previous).toBeNull();
+  });
+
+  it('opens the route on the clicked device when the program reports no endpoint', async () => {
+    // A program with no endpoint of its own is not sitting anywhere — the
+    // system default is only the row's fallback, and Windows will put the
+    // program wherever this route says. Appending to the default here would
+    // turn "send this one to the TV" into "the TV and the laptop's speakers",
+    // and on a machine whose default is the slower device it would hand the
+    // copy seat to the one that cannot be brought in step.
+    const backend = installBackend();
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [MUSIC],
+      selectedPids: [MUSIC.pid],
+      defaultDeviceId: 'speakers',
+    });
+
+    await state().plugDevice('tv');
+
+    expect(state().routedPids[MUSIC.pid]).toEqual(['tv']);
+    expect(backend.calls.find((c) => c.cmd === 'apply_route')?.args.deviceIds).toEqual(['tv']);
+  });
+
+  it('pins a program on the device it already follows, alone', async () => {
+    // The click on that very device is still a landing, and it means "stop
+    // following the default and stay here" — one device, no copy.
+    const backend = installBackend({ sessions: [{ ...MUSIC, device_ids: ['tv'] }] });
+    reset({
+      devices: [SPEAKERS, TV],
+      sessions: [{ ...MUSIC, device_ids: ['tv'] }],
+      selectedPids: [MUSIC.pid],
+      defaultDeviceId: 'speakers',
+    });
+
+    await state().plugDevice('tv');
+
+    expect(state().routedPids[MUSIC.pid]).toEqual(['tv']);
+    expect(backend.calls.find((c) => c.cmd === 'apply_route')?.args.deviceIds).toEqual(['tv']);
+    expect(state().engineGenerations[MUSIC.pid]).toBe(0);
   });
 
   it('does not remember the route when auto-remember is off', async () => {

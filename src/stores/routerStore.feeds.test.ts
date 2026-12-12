@@ -512,7 +512,9 @@ describe('feeds', () => {
     });
     reset({
       devices: [SPEAKERS, TV],
-      sessions: [SOURCE, TARGET],
+      // Heard on the TV: the plug lands it there alone, which is the
+      // single-device route this lane is about.
+      sessions: [{ ...SOURCE, device_ids: ['tv'] }, TARGET],
       feedCarrier: { render: 'cable-in', capture: 'cable-out' },
       defaultDeviceId: 'speakers',
     });

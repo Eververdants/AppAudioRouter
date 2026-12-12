@@ -225,7 +225,9 @@ describe('hotplug', () => {
     const backend = installBackend({ devices: [SPEAKERS, TV] });
     reset({
       devices: [SPEAKERS, TV],
-      sessions: [MUSIC],
+      // Heard on the speakers: the plug pins it there alone, so this stays the
+      // single-device route the release guard is about.
+      sessions: [{ ...MUSIC, device_ids: [SPEAKERS.id] }],
       selectedPids: [MUSIC.pid],
       defaultDeviceId: TV.id,
     });

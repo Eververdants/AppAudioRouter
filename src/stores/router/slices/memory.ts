@@ -1,5 +1,6 @@
 import i18next from 'i18next';
 import * as api from '@/lib/invoke';
+import { orderSeat } from '@/lib/delay';
 import { programEntryOf } from '@/lib/routes';
 import { autoRestoreDecided, queueAssignmentWork } from '../gates';
 import { AUTO_REMEMBER_STORAGE_KEY, pickRestorable, pickRuleTargets } from '../pure/memory';
@@ -276,7 +277,12 @@ export function createMemorySlice(set: SetRouterState, get: GetRouterState): Mem
 
       const results = await Promise.allSettled(
         targets.map(async (target) => {
-          const ordered = [...target.deviceIds];
+          // A rule's list is the family-wide default, not a seating plan: the
+          // seat is the one path Windows plays and nothing of ours can hold it
+          // back, so the device the delay values need no holding for leads
+          // (see `orderSeat`). A hand-made route keeps the order it was landed
+          // with; only this automatic one is arranged.
+          const ordered = orderSeat([...target.deviceIds], get().deviceDelays);
           const generation = await api.applyRoute(target.pid, target.exeName, ordered, false);
           return { target, ordered, generation };
         }),

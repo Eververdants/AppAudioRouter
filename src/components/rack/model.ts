@@ -185,17 +185,22 @@ export function buildStageModel(input: StageInput): StageModel {
 
   /**
    * The chips the add row offers: outputs every selected program is *not*
-   * already on. A route counts its devices; a program without one counts the
-   * endpoint its own sessions name, or the system default. A device the
-   * whole selection is already using has no chip — its row is right above,
-   * in the same group — so nothing the row offers can land nothing.
+   * already on. Only a **route** can be "already on" a device — a program
+   * without one is merely *heard* somewhere, and where it is heard is a
+   * reading, not a destination: Windows plays it there until somebody plugs
+   * it, and plugging it there is exactly the pin the store's own verb is for
+   * ("an unrouted program is plugged even when the device it already follows:
+   * the click is the intent to pin it there").
+   *
+   * Reading that place as a route is what made the row vanish: a program the
+   * audio service happened to list on more than one endpoint (a leftover
+   * session beside the sounding one) counted as being on *all* of them, so
+   * every chip was filtered out and the programme could not be routed from
+   * the stage at all — no route, no chips, nothing to press.
    */
   const selectionPlaces = selectedPids.map((pid) => {
     const holder = programEntryOf(sessions, routedPids, pid);
-    if (holder !== undefined) return routedPids[holder] ?? [];
-    const heard = heardDevices(sessions, devices, pid);
-    if (heard.length > 0) return heard;
-    return defaultDeviceId === null ? [] : [defaultDeviceId];
+    return holder === undefined ? [] : (routedPids[holder] ?? []);
   });
   const addableDevices: AudioDevice[] =
     selectedPids.length === 0

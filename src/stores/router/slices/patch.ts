@@ -1,11 +1,12 @@
 import i18next from 'i18next';
 import type { ReplacedRoute, UndoSnapshot } from '@/lib/types';
 import * as api from '@/lib/invoke';
-import { programEntryOf } from '@/lib/routes';
+import { orderSeat } from '@/lib/delay';
+import { heardDevices, programEntryOf } from '@/lib/routes';
 import { isRememberableName, rememberTargets } from '../pure/memory';
 import { oneProcessPerExe } from '../pure/processes';
 import { deviceName } from '../pure/targets';
-import type { GetRouterState, PatchActions, SetRouterState } from '../types';
+import type { GetRouterState, PatchActions, RouterData, SetRouterState } from '../types';
 
 /** One program a verb is about to move: its owner pid, the route list the verb
  *  is landing, and the list it replaces (empty when the program was not routed
@@ -15,6 +16,11 @@ interface Move {
   exeName: string;
   next: string[];
   previous: string[];
+  /** The device `orderSeat` moved to the front of `next`, when the delay values
+   *  said the seat had been given to a device that cannot hold the group in
+   *  step. Logged after the landing, never before: a refused route has nothing
+   *  to explain. */
+  seatMoved?: string;
 }
 
 /** The log line a landing writes, keyed by how many programs it moved and
@@ -105,18 +111,49 @@ export function createPatchSlice(set: SetRouterState, get: GetRouterState): Patc
       // that merged down to two executables lost nothing, it merged.
       const gone = selectedPids.filter((pid) => !sessions.some((s) => s.pid === pid)).length;
       if (gone > 0) get().addLog(i18next.t('log.someProcessesGone', { n: gone }), 'info');
-      // Per program: the device joins the tail of its route, or opens the route
-      // when the program had none (the first device is the one Windows plays).
+      // Per program: the device joins the tail of its route — and a program
+      // with no route of ours that is still sounding somewhere the sessions can
+      // name gets that device appended *in front*, rather than opening a route
+      // on the clicked device alone.
+      //
+      // That half is structural, not cosmetic. A route's first device is the
+      // one Windows plays natively: no stream of ours, no delay. Every further
+      // device is a copy, and a copy is the only seat with a delay at all. So
+      // a click that *moved* the program turned the device it was already on
+      // into the copy — hand a Bluetooth headset that seat and it can never be
+      // brought into step, because software delay only adds, and what the
+      // headset needs is to be earlier. "Add an output" therefore appends; the
+      // seat moves only by ⇄ (`makeMain`).
+      //
       // A program already plugged here is skipped — pressing [+] twice must not
-      // put one device on a route twice. An unrouted program is plugged even
-      // when the device is the one it already follows: the click is the intent
-      // to pin it there, which is exactly what the old model could not express.
+      // put one device on a route twice. The click on the device it already
+      // follows is still a landing: pinning it there is a real decision (it
+      // stops following the system default), which is what the old model could
+      // not express.
       const device = deviceName(deviceId, get().devices);
       const moves = targets
         .map((target): Move | null => {
           const previous = routedNow[target.pid] ?? [];
           if (previous.includes(deviceId)) return null;
-          return { ...target, next: [...previous, deviceId], previous };
+          // Where it plays right now, named the way the stage names it: the
+          // endpoint its own session reports. A pin left on the executable by
+          // an earlier route is exactly what that session reports, so the
+          // append keeps the seat the user is already listening to. No reading
+          // means no seat of its own to keep — see `heardOutputOf`.
+          const base = previous.length > 0 ? undefined : heardOutputOf(get(), target.pid);
+          const raw =
+            previous.length > 0
+              ? [...previous, deviceId]
+              : base !== undefined && base !== deviceId
+                ? [base, deviceId]
+                : [deviceId];
+          // The seat is not a preference: it is the one path Windows plays and we
+          // never touch, so nothing of ours can hold it back. A device whose
+          // delay value is above the group's smallest is a device the engine
+          // would have to hold — it cannot sit in the seat (see `orderSeat`).
+          const next = orderSeat(raw, get().deviceDelays);
+          const seatMoved = next[0] !== raw[0] ? next[0] : undefined;
+          return { ...target, next, previous, ...(seatMoved === undefined ? {} : { seatMoved }) };
         })
         .filter((move): move is Move => move !== null);
       if (moves.length === 0) {
@@ -236,6 +273,27 @@ export function createPatchSlice(set: SetRouterState, get: GetRouterState): Patc
   };
 }
 
+/** The device a program is playing through right now, if anything says so.
+ *
+ *  Only a *reading* counts here: the endpoint its own session reports — a
+ *  per-app assignment an earlier route left on the executable still shows up
+ *  there, and that is the device the user is listening to. Devices the machine
+ *  no longer has were already dropped by `heardDevices`.
+ *
+ *  The system default is deliberately **not** part of this. It is what the
+ *  stage prints on an unrouted row as a fallback, and it is what Windows will
+ *  use if nobody decides anything — but a program with no endpoint of its own is
+ *  not sitting anywhere we could be taking a seat from: opening its route on the
+ *  device just clicked is the honest answer there. Falling back to the default
+ *  would turn "send this program to the TV" into "TV *and* whatever the laptop
+ *  plays through", which is the double-route complaint this verb exists to
+ *  avoid, and on a machine whose default is slower than the target it would
+ *  hand the copy seat to the device that cannot be brought in step.
+ */
+function heardOutputOf(state: RouterData, pid: number): string | undefined {
+  return heardDevices(state.sessions, state.devices, pid)[0];
+}
+
 /** Where the three verbs converge: one flight, one snapshot taken before
  *  anything moves, one `Promise.allSettled` of per-program routes (each with
  *  its own list and its own remember flag), one `set` for the whole batch, one
@@ -317,6 +375,58 @@ async function landRoutes(
         undoSnapshot: offerFor(input.moves, accepted, autoRemember, input.device, input.offer),
       };
     });
+    // The seat is the one path Windows plays, so it is the one path no delay of
+    // ours reaches. Two things are owed here, after the landing and never
+    // before one: a seat `orderSeat` had to move (the order on the board is not
+    // the order that was asked for), and a seat the values say is faster than
+    // its own group — a route that only sounds right by luck.
+    for (const landed of applied) {
+      if (landed.seatMoved !== undefined) {
+        get().addLog(
+          i18next.t('log.seatForSync', {
+            process: landed.exeName,
+            device: deviceName(landed.seatMoved, get().devices),
+          }),
+          'info',
+        );
+      }
+      if (landed.next.length < 2) continue;
+      const delays = get().deviceDelays;
+      const delayOf = (id: string): number => delays[id] ?? 0;
+      const seat = landed.next[0];
+      if (seat === undefined) continue;
+      const slowest = landed.next.reduce((id, other) =>
+        delayOf(other) < delayOf(id) ? other : id,
+      );
+      if (delayOf(seat) <= delayOf(slowest)) continue;
+      get().addLog(
+        i18next.t('log.seatCannotHold', {
+          process: landed.exeName,
+          device: deviceName(seat, get().devices),
+          own: delayOf(seat),
+          slowest: delayOf(slowest),
+        }),
+        'info',
+      );
+    }
+    // A copy lives only as long as its engine does: Windows keeps the per-app
+    // endpoint assignment for the program, never the devices we duplicated
+    // into. So a landing that is not written down, and that put a copy
+    // somewhere, is a route the user will find half gone the next time the
+    // program starts — with nothing on the board to explain it. Say so here,
+    // where the decision was made, instead of leaving it to be discovered.
+    if (!autoRemember) {
+      const copies = applied.reduce((most, t) => Math.max(most, t.next.length - 1), 0);
+      if (copies > 0) {
+        get().addLog(
+          i18next.t('log.routeNotRemembered', {
+            process: applied[0]?.exeName ?? '',
+            m: copies,
+          }),
+          'info',
+        );
+      }
+    }
     const count = applied.length;
     const remember = autoRemember && applied.every((t) => isRememberableName(t.exeName));
     get().addLog(

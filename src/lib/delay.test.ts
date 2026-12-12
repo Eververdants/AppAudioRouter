@@ -7,6 +7,7 @@ import {
   clampStep,
   formatDelaySigned,
   formatStep,
+  orderSeat,
   parseDelay,
   readDelayStep,
   stepDelay,
@@ -170,5 +171,42 @@ describe('formatStep', () => {
     expect(formatStep(2000)).toBe('2 s');
     expect(formatStep(50)).toBe('50 ms');
     expect(formatStep(1500)).toBe('1500 ms');
+  });
+});
+
+describe('orderSeat', () => {
+  // The seat is the one path Windows plays itself: no stream of ours runs
+  // through it, so no delay of ours can hold it back. Copies are the only place
+  // a delay takes effect, and they are held *later* than the group's earliest —
+  // so the device that must not be held is the one that sits in the seat.
+  it('moves the device that must not be held to the front', () => {
+    // The headset is the slow one: the sync assistant writes 0 for it and 245
+    // for the speakers it has to out-wait.
+    expect(orderSeat(['speakers', 'headphones'], { speakers: 245 })).toEqual([
+      'headphones',
+      'speakers',
+    ]);
+  });
+
+  it('keeps the order when the values say nothing', () => {
+    // Nobody has been calibrated: equal values are no evidence, and the order
+    // is the user's own arrangement.
+    expect(orderSeat(['speakers', 'headphones'], {})).toEqual(['speakers', 'headphones']);
+    expect(orderSeat(['speakers', 'headphones'], { speakers: 0, headphones: 0 })).toEqual([
+      'speakers',
+      'headphones',
+    ]);
+  });
+
+  it('keeps the order when the seat is already the earliest device', () => {
+    expect(orderSeat(['headphones', 'speakers'], { speakers: 245 })).toEqual([
+      'headphones',
+      'speakers',
+    ]);
+  });
+
+  it('is a no-op for a single device or an empty route', () => {
+    expect(orderSeat(['speakers'], {})).toEqual(['speakers']);
+    expect(orderSeat([], {})).toEqual([]);
   });
 });
