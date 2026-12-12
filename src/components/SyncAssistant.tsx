@@ -77,6 +77,7 @@ export function SyncAssistant({
   const {
     step,
     setStep,
+    head,
     phaseIndex,
     phaseTotal,
     currentDevice,
@@ -192,6 +193,28 @@ export function SyncAssistant({
     setSelectedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   };
 
+  /**
+   * What the arithmetic had to assume about this group's head, said on screen
+   * before a number is written.
+   *
+   * The compensation carries one engine term — a copy plays one base pipeline
+   * (60 ms) later than the head — and that term only cancels out of a difference
+   * when both sides carry it. So the assistant has to know the head; when it
+   * does not, the numbers it proposes still align the copies **to each other**
+   * but cannot place the head, and that is exactly the sentence a person needs
+   * before pressing 保存 rather than after hearing the route play it wrong.
+   */
+  const headNotice = ((): string | null => {
+    if (head.source === null) return t('sync.headUnknown');
+    const name = head.id === null ? '—' : deviceName(head.id);
+    if (!head.measured) return t('sync.headOutside', { device: name });
+    if (head.source === 'remembered') {
+      return t('sync.headFromMemory', { device: name, exe: head.exeName ?? '' });
+    }
+    if (head.source === 'rule') return t('sync.headFromRule', { device: name });
+    return null;
+  })();
+
   // While a run is being answered, `Space`/`Enter` answer a beat from anywhere
   // in the dialog except a control. The pointer's door is the one large button
   // on the measure screen: an invisible tap zone made "where do I click" a
@@ -283,6 +306,16 @@ export function SyncAssistant({
         >
           {t('sync.title')}
         </h2>
+
+        {(step === 'plan' || step === 'listen') && headNotice !== null && (
+          <p
+            data-sync-head-notice
+            role="note"
+            className="well mt-3 rounded-ctl px-3 py-2 text-xs leading-relaxed text-text-secondary"
+          >
+            {headNotice}
+          </p>
+        )}
 
         {step === 'select' && (
           <SelectDevices

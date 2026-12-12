@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { TapScorer, computeHolds, markerDevice, median } from '@/components/calibration/measure';
+import {
+  TapScorer,
+  computeHolds,
+  markerDevice,
+  median,
+  resolveHead,
+} from '@/components/calibration/measure';
 
 describe('median', () => {
   it('is the tap the others agree with', () => {
@@ -93,6 +99,83 @@ describe('computeHolds', () => {
     expect(first.lagging).toEqual([{ id: 'speakers', diff: 240, late: 300, native: true }]);
     expect(second.values).toEqual({ speakers: 0, tv: 0 });
     expect(second.lagging).toEqual([{ id: 'tv', diff: -240, late: 300 }]);
+  });
+});
+
+describe('resolveHead', () => {
+  const live = (deviceIds: string[]) => ({ deviceIds, source: 'live' as const });
+  const remembered = (exeName: string, deviceIds: string[]) => ({
+    deviceIds,
+    source: 'remembered' as const,
+    exeName,
+  });
+
+  it('finds the head in the live route that shares the selection', () => {
+    expect(resolveHead([live(['speakers', 'tv', 'dac'])], ['speakers', 'tv'])).toEqual({
+      id: 'speakers',
+      source: 'live',
+      exeName: undefined,
+      measured: true,
+    });
+  });
+
+  it('reads a remembered route when nothing is running', () => {
+    // The settings page is opened while no program plays — `routedPids` is
+    // empty and the route lives in the memory. Assuming "every output is a
+    // copy" here is the 60 ms the preview used to certify as aligned.
+    const head = resolveHead([remembered('chrome.exe', ['tv', 'speakers'])], ['speakers', 'tv']);
+    expect(head).toEqual({ id: 'tv', source: 'remembered', exeName: 'chrome.exe', measured: true });
+  });
+
+  it('prefers a running route over a remembered one', () => {
+    const head = resolveHead(
+      [remembered('chrome.exe', ['tv', 'speakers']), live(['speakers', 'dac'])],
+      ['speakers', 'tv', 'dac'],
+    );
+    expect(head.id).toBe('speakers');
+    expect(head.source).toBe('live');
+  });
+
+  it('answers null when no record is about this group', () => {
+    // A record that shares one output is a different route using the same
+    // device: it says nothing about which of these outputs is the head.
+    expect(resolveHead([live(['speakers', 'tv'])], ['speakers', 'dac'])).toEqual({
+      id: null,
+      source: null,
+      measured: false,
+    });
+    expect(resolveHead([], ['speakers', 'tv'])).toEqual({
+      id: null,
+      source: null,
+      measured: false,
+    });
+  });
+
+  it('marks a head outside the measurement, so the copies are not sold as synced', () => {
+    // The route plays through `speakers` natively, but the user measured the
+    // two copies only: their compensation is right between themselves and says
+    // nothing about the head. `measured` is what the screen says so with.
+    const head = resolveHead([live(['speakers', 'tv', 'dac'])], ['tv', 'dac']);
+    expect(head.id).toBe('speakers');
+    expect(head.measured).toBe(false);
+  });
+
+  it('reports the residual a group with an unmeasured head still carries', () => {
+    // The concrete failure this whole resolution exists for: two measured
+    // outputs, no head among them, every role a copy — the 60 ms base cancels
+    // out of every difference and the plan reads as perfectly aligned.
+    const copiesOnly = (_id: string) => ({ baseMs: 60, native: false });
+    const blind = computeHolds({ a: 400, b: 400 }, 'a', copiesOnly);
+    expect(blind.values).toEqual({ a: 0, b: 0 });
+    expect(blind.lagging).toEqual([]);
+
+    // With the head known and the same readings, the plan says what the route
+    // will do: the copy sits one base pipeline behind it.
+    const headKnown = (id: string) => (id === 'a' ? { baseMs: 0, native: true } : copiesOnly(id));
+    const honest = computeHolds({ a: 400, b: 400 }, 'a', headKnown);
+    expect(honest.values).toEqual({ a: 0, b: 0 });
+    expect(honest.lagging).toEqual([{ id: 'b', diff: 0, late: 60 }]);
+    expect(honest.native).toEqual(['a']);
   });
 });
 

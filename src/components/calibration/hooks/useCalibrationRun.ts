@@ -18,7 +18,9 @@ import {
   isStaleRunMessage,
   markerDevice,
   median,
+  resolveHead,
   type DeviceRole,
+  type RouteRecord,
   type ScoredTap,
 } from '@/components/calibration/measure';
 import { mintRunToken } from '@/components/calibration/runToken';
@@ -54,23 +56,59 @@ export function useCalibrationRun({
 }) {
   const { t } = useTranslation();
   const routedPids = useRouterStore((s) => s.routedPids);
+  const rememberedRoutes = useRouterStore((s) => s.rememberedRoutes);
+  const routeRules = useRouterStore((s) => s.routeRules);
   const addLog = useRouterStore((s) => s.addLog);
+
+  /**
+   * The group's head — the output Windows plays natively, resolved from the
+   * routing records this store holds: a route running now, one the memory will
+   * restore, a rule's target list, in that order of authority (see
+   * `resolveHead`).
+   *
+   * This is not a detail. A copy carries the engine's base pipeline and the
+   * head carries none, so the compensation arithmetic must know which measured
+   * output is the head or the 60 ms cancels out of every difference: the plan
+   * reads all zeros, the preview certifies a sync, and the route plays the
+   * copies a full pipeline behind a head the arithmetic never subtracted. A
+   * device that heads *another* route is not this group's head — the role
+   * belongs to the group's own order, not to the device.
+   */
+  const head = resolveHead(
+    [
+      ...Object.values(routedPids).map((deviceIds) => ({
+        deviceIds,
+        source: 'live' as const,
+      })),
+      ...rememberedRoutes.map((entry) => ({
+        deviceIds: entry.deviceIds,
+        source: 'remembered' as const,
+        exeName: entry.exeName,
+      })),
+      ...routeRules
+        .filter((rule) => rule.enabled)
+        .map((rule) => ({
+          deviceIds: rule.device_ids,
+          source: 'rule' as const,
+        })),
+    ] satisfies RouteRecord[],
+    selectedIds,
+  );
 
   /**
    * The role each output plays in the route right now. A device Windows plays
    * natively has no branch of ours to delay, and that — not its model or its
-   * port — is what the compensation arithmetic has to know. A device that is
-   * the head of any live route counts as native: a value written for it cannot
-   * be applied there, which is the group this assistant is usually opened for.
-   * A device in no route is treated as a future copy, the seat every appliance
-   * takes when it is added to a route.
+   * port — is what the compensation arithmetic has to know. A device in no
+   * group head at all is treated as a future copy, the seat every appliance
+   * takes when it is added to a route (`SyncAssistant` says so on screen when
+   * that is the assumption in play).
    */
   const roleFor = useCallback(
-    (deviceId: string): DeviceRole => {
-      const native = Object.values(routedPids).some((ids) => ids[0] === deviceId);
-      return native ? { baseMs: 0, native: true } : { baseMs: LATENCY_TARGET_MS, native: false };
-    },
-    [routedPids],
+    (deviceId: string): DeviceRole =>
+      head.measured && head.id === deviceId
+        ? { baseMs: 0, native: true }
+        : { baseMs: LATENCY_TARGET_MS, native: false },
+    [head.id, head.measured],
   );
 
   const [step, setStep] = useState<Step>('select');
@@ -413,6 +451,7 @@ export function useCalibrationRun({
   return {
     step,
     setStep,
+    head,
     phaseIndex,
     phaseTotal,
     currentDevice,

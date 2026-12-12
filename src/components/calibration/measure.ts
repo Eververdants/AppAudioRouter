@@ -26,6 +26,97 @@ export interface DeviceRole {
 }
 
 /**
+ * One routing record that names a device list, head first.
+ *
+ * The role a measured output plays in the route the program will actually play
+ * through is **not** a property of the device: it is a property of *that*
+ * route's order — the first device is the one Windows plays natively, every
+ * later one is a copy carrying the engine's base pipeline. Three records can
+ * answer it, in falling order of authority: a route running right now (the
+ * truth), one the memory will restore when the program plays again (what it
+ * will be), and a rule's stored target list (what a new program of that family
+ * gets).
+ */
+export interface RouteRecord {
+  /** Targets in route order; the first is the primary endpoint. */
+  deviceIds: readonly string[];
+  /** Where the record came from — its rank when two of them disagree. */
+  source: 'live' | 'remembered' | 'rule';
+  /** The program the record belongs to, when it has one. */
+  exeName?: string;
+}
+
+/**
+ * What the group under calibration is, as far as the routes know it.
+ *
+ * `id` is the output Windows plays natively — its head. Without a record that
+ * names one, every measured output is assumed to be a future copy: that is the
+ * only assumption which keeps the copies aligned **to each other**, and it is
+ * exactly the assumption that cannot see the 60 ms a copy will carry against a
+ * head nobody measured. `measured` is the flag the surfaces read to say so.
+ */
+export interface GroupHead {
+  /** The route's first device, when a record names one. */
+  id: string | null;
+  source: RouteRecord['source'] | null;
+  /** The program the answering record belongs to. */
+  exeName?: string;
+  /** True only when that head is one of the measured outputs: the compensation
+   *  arithmetic can place a device on the grid only once it has been heard. */
+  measured: boolean;
+}
+
+/**
+ * The head of the group `selection` describes.
+ *
+ * Why this exists at all: the assistant's arithmetic carries one engine term —
+ * a copy plays one base pipeline (60 ms) later than a head — and that term only
+ * cancels out of a difference when *both* sides carry it. Treat every output as
+ * a copy and the term disappears into every difference: the plan reads all
+ * zeros, the preview sounds perfectly aligned, and the route then plays the
+ * copies a full base pipeline behind a head nobody told the arithmetic about.
+ * That is the one failure this function exists to prevent, so the head is
+ * resolved from the routing records rather than assumed away.
+ *
+ * A record must share at least two outputs with the selection to be about this
+ * group at all — one shared output is a different route that happens to use the
+ * same device. Among the records that qualify, a live route outranks a
+ * remembered one and both outrank a rule, and within a rank the record covering
+ * more of the selection wins: that is the group the user is listening to.
+ */
+export function resolveHead(
+  records: readonly RouteRecord[],
+  selection: readonly string[],
+): GroupHead {
+  const chosen = new Set(selection);
+  /** Authority of each source: a smaller number is a better answer. */
+  const rank: Record<RouteRecord['source'], number> = { live: 0, remembered: 1, rule: 2 };
+  let best: RouteRecord | null = null;
+  let bestRank = Number.POSITIVE_INFINITY;
+  let bestCover = 0;
+  for (const record of records) {
+    // A one-device route is not a group: there is nothing to align against it.
+    if (record.deviceIds.length < 2) continue;
+    const cover = record.deviceIds.filter((id) => chosen.has(id)).length;
+    if (cover < 2) continue;
+    const authority = rank[record.source];
+    const better = authority < bestRank || (authority === bestRank && cover > bestCover);
+    if (!better) continue;
+    best = record;
+    bestRank = authority;
+    bestCover = cover;
+  }
+  if (best === null) return { id: null, source: null, measured: false };
+  const id = best.deviceIds[0] ?? null;
+  return {
+    id,
+    source: best.source,
+    exeName: best.exeName,
+    measured: id !== null && chosen.has(id),
+  };
+}
+
+/**
  * The result screen's numbers, from the measured per-device medians.
  *
  * Every device's real arrival is the same measurement plus the route's own

@@ -80,7 +80,11 @@
     "save": "Save & finish",
     "saving": "Saving…",
     "listening_one": "Previewing · {{count}} output",
-    "listening_other": "Previewing · {{count}} outputs"
+    "listening_other": "Previewing · {{count}} outputs",
+    "headUnknown": "No route is known to own these outputs, so the compensation below only lines them up with each other. Whichever one becomes the main output (a route's first device) is played by Windows directly and gets no delay of ours — it will play 60 ms ahead of the rest. To have the compensation account for the main output, plug this group together on the stage first and calibrate from there.",
+    "headOutside": "“{{device}}” is the main output of this group but was not measured here: Windows plays it directly and nothing of ours can hold it back, so the compensation below only lines up the other outputs, and its own sync cannot be verified. Select it as well and calibrate again.",
+    "headFromMemory": "By the remembered route ({{exe}}) the main output is “{{device}}”: the other outputs play 60 ms of engine pipeline behind it, and the compensation below has that pipeline deducted already. Keep “{{device}}” first in this route after applying.",
+    "headFromRule": "By the route rule the main output is “{{device}}”: the other outputs play 60 ms of engine pipeline behind it, and the compensation below has that pipeline deducted already. Keep “{{device}}” first in this route after applying."
   },
   "primaryVolume": {
     "valueLabel": "Main output volume, in percent"
