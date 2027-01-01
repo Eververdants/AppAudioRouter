@@ -31,4 +31,10 @@ export function registerShellCommands(): void {
     return `C:\\\\Users\\\\you\\\\AppData\\\\Roaming\\\\com.eververdants.aar\\\\diagnostics\\\\diagnosis-${stamp}.txt`;
   });
   handlers.set('reveal_in_explorer', () => null);
+  // The release endpoint. This fake machine is always up to date and nothing
+  // ever installs itself — the app's launch pass and the about row both read
+  // this answer, and a refusing fake would put an update complaint in the log
+  // of every unrelated spec.
+  handlers.set('update_check', () => null);
+  handlers.set('update_install', () => null);
 }

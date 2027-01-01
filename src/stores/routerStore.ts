@@ -12,6 +12,7 @@ import { createSelectionSlice } from './router/slices/selection';
 import { createShellSlice } from './router/slices/shell';
 import { createStopSlice } from './router/slices/stop';
 import { createTuningSlice } from './router/slices/tuning';
+import { createUpdateSlice } from './router/slices/update';
 import type { RouterState } from './router/types';
 
 export { feedLiveness, type FeedLiveness, type RememberedFeedEntry } from './router/liveness';
@@ -40,6 +41,7 @@ export const useRouterStore = create<RouterState>((set, get) => ({
   ...createTuningSlice(set, get),
   ...createIconsSlice(set, get),
   ...createShellSlice(set, get),
+  ...createUpdateSlice(set, get),
   ...createEngineSlice(set, get),
   ...createJournalSlice(set, get),
 }));

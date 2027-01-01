@@ -20,6 +20,7 @@ import type {
   MirrorFailedEvent,
   SessionActivityEvent,
   TrayMenuEvent,
+  UpdateProgress,
 } from '@/lib/types';
 import { FADE, MAIN_THREAD_TRANSFORM, SPRING_GLIDE } from '@/lib/motion';
 import { isSilentLaunch, setTrayLabels } from '@/lib/invoke';
@@ -63,6 +64,7 @@ export default function App() {
   const loadRouteVolumes = useRouterStore((s) => s.loadRouteVolumes);
   const reconcileActiveDuplications = useRouterStore((s) => s.reconcileActiveDuplications);
   const loadStartupNotice = useRouterStore((s) => s.loadStartupNotice);
+  const checkForUpdates = useRouterStore((s) => s.checkForUpdates);
   const dismissStartupNotice = useRouterStore((s) => s.dismissStartupNotice);
   const startupNotice = useRouterStore((s) => s.startupNotice);
   // Which surface the window shows: the store owns it, because the tray menu
@@ -209,6 +211,11 @@ export default function App() {
       // The tray preference and the startup registry entry are only read by the
       // settings page, so they wait for the first paint like the rest.
       void loadShellSettings();
+      // And the one read that leaves this machine: the release endpoint. Silent
+      // — it writes a log line only when it finds something, and it installs
+      // nothing: an update closes the app and every route with it, so the press
+      // that starts one belongs to the user. See `router/slices/update.ts`.
+      void checkForUpdates({ silent: true });
     });
   }, [
     refreshDevices,
@@ -224,6 +231,7 @@ export default function App() {
     loadOsSupport,
     loadRouteVolumes,
     loadShellSettings,
+    checkForUpdates,
   ]);
 
   // Duplication engines report their end (user stop, process exit, error) through
@@ -250,6 +258,13 @@ export default function App() {
   // a latency reading exists for those devices.
   useBackendEvent<DuplicationReadyEvent>('duplication-ready', (payload) => {
     useRouterStore.getState().handleDuplicationReady(payload);
+  });
+
+  // How far the installer's download has got. It rides its own channel rather
+  // than the reply to `update_install`, because that reply never comes on the
+  // success path: the installer ends this process first.
+  useBackendEvent<UpdateProgress>('update-progress', (payload) => {
+    useRouterStore.getState().handleUpdateProgress(payload);
   });
 
   // A session flipping between playing and paused is not a list change, so it

@@ -42,6 +42,13 @@ export const initialState: RouterData = {
   autostart: false,
   startupNotice: null,
   startupNoticeLoaded: false,
+  // The update offer starts empty and unsaid: "up to date" is a claim about
+  // the endpoint, and it may only be written once one has answered.
+  availableUpdate: null,
+  updateChecked: false,
+  updateChecking: false,
+  updateInstalling: false,
+  updateProgress: null,
   logs: [],
   errorNotice: null,
   applying: false,

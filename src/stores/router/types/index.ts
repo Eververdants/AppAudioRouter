@@ -9,6 +9,7 @@ import type { RoutingActions, RoutingState } from './routing';
 import type { SelectionActions, SelectionState } from './selection';
 import type { ShellActions, ShellState } from './shell';
 import type { TuningActions, TuningState } from './tuning';
+import type { UpdateActions, UpdateState } from './update';
 
 /** The store's whole state: every domain's slice, composed here and nowhere
  *  else. The field and action signatures live with the domain that owns them —
@@ -28,6 +29,7 @@ export interface RouterState
     IconsState,
     ShellState,
     JournalState,
+    UpdateState,
     AudioActions,
     SelectionActions,
     RoutingActions,
@@ -37,7 +39,8 @@ export interface RouterState
     IconsActions,
     ShellActions,
     EngineActions,
-    JournalActions {}
+    JournalActions,
+    UpdateActions {}
 
 /** The state fields alone — what the initial state has to cover exactly. */
 export interface RouterData
@@ -50,7 +53,8 @@ export interface RouterData
     TuningState,
     IconsState,
     ShellState,
-    JournalState {}
+    JournalState,
+    UpdateState {}
 
 /** The `set` every slice factory is handed: zustand's own setter for this
  *  store, so a slice writes exactly the fields it is allowed to. */
@@ -79,3 +83,4 @@ export type {
 export type { SelectionActions, SelectionState } from './selection';
 export type { ShellActions, ShellState } from './shell';
 export type { TuningActions, TuningState } from './tuning';
+export type { UpdateActions, UpdateState } from './update';

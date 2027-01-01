@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { ROW_BUTTON_CLASS, Row } from '@/components/settings/Row';
 import { exportProfile, importProfile, latestProfile, openHelpPage } from '@/lib/invoke';
 import { useRouterStore } from '@/stores/routerStore';
@@ -22,6 +23,16 @@ export function AboutSection({
   const { t } = useTranslation();
   const raiseError = useRouterStore((s) => s.raiseError);
   const addLog = useRouterStore((s) => s.addLog);
+  // The update offer lives in the store, not here: the launch pass reads the
+  // endpoint before this page exists, and the section unmounts whenever the
+  // rail moves — a found version has to survive both.
+  const availableUpdate = useRouterStore((s) => s.availableUpdate);
+  const updateChecked = useRouterStore((s) => s.updateChecked);
+  const updateChecking = useRouterStore((s) => s.updateChecking);
+  const updateInstalling = useRouterStore((s) => s.updateInstalling);
+  const updateProgress = useRouterStore((s) => s.updateProgress);
+  const checkForUpdates = useRouterStore((s) => s.checkForUpdates);
+  const installUpdate = useRouterStore((s) => s.installUpdate);
 
   // The two presses and their one-line answers arrive from the page: this
   // section unmounts when the rail moves, and an import still being answered
@@ -52,8 +63,56 @@ export function AboutSection({
     [addLog, raiseError, t, setProfileBusy, setProfileNote],
   );
 
+  // One of the three answers the row can honestly give, in the order a reader
+  // needs them: what is happening now, what is on offer, what the last look
+  // said. Null before any look — "up to date" is a claim about the endpoint,
+  // not a default.
+  const percent =
+    updateProgress !== null && updateProgress.total !== null && updateProgress.total > 0
+      ? Math.min(100, Math.floor((updateProgress.downloaded * 100) / updateProgress.total))
+      : null;
+  const updateNote = updateInstalling
+    ? percent === null
+      ? t('settings.updateDownloadingNoSize')
+      : t('settings.updateDownloading', { percent })
+    : availableUpdate !== null
+      ? t('settings.updateAvailableNote', { version: availableUpdate.version })
+      : updateChecked
+        ? t('settings.updateCurrent', { version: __APP_VERSION__ })
+        : null;
+
   return (
     <>
+      <Row title={t('settings.update')}>
+        {availableUpdate !== null ? (
+          // The one action here that stops every route at once — the app closes
+          // and the installer relaunches it — so it asks once, the same shape
+          // the stop-all and reset controls use.
+          <span data-update-install>
+            <ConfirmButton
+              label={t('settings.updateInstall')}
+              confirmLabel={t('settings.updateInstallConfirm')}
+              onConfirm={() => void installUpdate()}
+              disabled={updateInstalling}
+            />
+          </span>
+        ) : (
+          <button
+            type="button"
+            data-update-check
+            disabled={updateChecking}
+            onClick={() => void checkForUpdates()}
+            className={ROW_BUTTON_CLASS}
+          >
+            {t(updateChecking ? 'settings.updateChecking' : 'settings.updateCheck')}
+          </button>
+        )}
+      </Row>
+      {updateNote !== null && (
+        <p className="-mt-2 max-w-[60ch] text-xs leading-relaxed text-text-muted" data-update-note>
+          {updateNote}
+        </p>
+      )}
       <Row title={t('settings.help')}>
         <button
           type="button"

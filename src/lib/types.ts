@@ -232,6 +232,21 @@ export interface StartupNotice {
   leftover_endpoints: boolean;
 }
 
+/** A version the release endpoint announces, as the updater reports it.
+ *  `notes` is that release's body, already written by the workflow. */
+export interface UpdateInfo {
+  version: string;
+  notes: string | null;
+}
+
+/** How far the installer's download has got. `total` is what the server
+ *  declared — GitHub always declares it, a bare file server may not — so a
+ *  percentage exists only when it says. */
+export interface UpdateProgress {
+  downloaded: number;
+  total: number | null;
+}
+
 /** One executable's remembered route, as the store keeps it. */
 export interface RememberedRouteEntry {
   /** Executable name, exactly as the backend stored it. */

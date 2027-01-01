@@ -18,6 +18,7 @@ import type {
   SourceVolume,
   StartupNotice,
   StopOutcome,
+  UpdateInfo,
 } from './types';
 
 export async function listDevices(): Promise<AudioDevice[]> {
@@ -340,6 +341,20 @@ export async function getStartupNotice(): Promise<StartupNotice | null> {
 /** Record that this version has run, so the notice is not shown again. */
 export async function ackStartupNotice(): Promise<void> {
   await invoke('ack_startup_notice');
+}
+
+/** Ask the release endpoint whether a newer version exists. `null` means the
+ *  endpoint answered and this build is the newest there is; a rejection means
+ *  the check itself failed, which is a different sentence. */
+export async function updateCheck(): Promise<UpdateInfo | null> {
+  return invoke<UpdateInfo | null>('update_check');
+}
+
+/** Download the announced update and hand it to the installer, which ends this
+ *  process and relaunches it with the arguments it had. On the success path
+ *  this promise never settles — the process is gone first. */
+export async function updateInstall(): Promise<void> {
+  await invoke('update_install');
 }
 
 /** The endpoints pair that carries one program's audio into another's input. */
