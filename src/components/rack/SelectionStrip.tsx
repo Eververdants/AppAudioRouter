@@ -25,7 +25,10 @@ export function SelectionStrip() {
 
   return (
     <div data-selection-strip className="groove-b flex h-10 flex-none items-center px-4">
-      <div className="mx-auto flex w-full max-w-[960px] items-center gap-2 text-xs text-text-secondary">
+      {/* pl-4, the same inset the stage's own rows take inside the shared
+          column: the strip names the batch the rows below act on, so its words
+          open on the group names' left edge rather than 16px beside them. */}
+      <div className="mx-auto flex w-full max-w-[960px] items-center gap-2 pl-4 text-xs text-text-secondary">
         <span className="min-w-0 truncate">
           {t('rack.selectedMany', { n: selectedPids.length })}
         </span>

@@ -159,14 +159,15 @@ export function RoutingSection({
         </div>
       </Block>
       <Row title={t('settings.resetEndpoints')}>
-        {/* Every per-app assignment on the machine, both data flows,
- in one press — and it reaches programs that are not on the
- board. The same action asks first in the process list's
- header for the same reason, so it asks here too. */}
+        {/* The reach of this press — every per-app assignment on the machine,
+            both data flows, hand-set ones included — is said once, in the
+            armed label ("Confirm for all apps"), which is the moment it
+            matters. A permanent paragraph under the button was four lines of
+            prose standing in a row that reads best as one line. */}
         <div className="flex flex-col items-end gap-2">
           <ConfirmButton
             label={t('settings.resetEndpointsAction')}
-            confirmLabel={t('settings.resetEndpointsConfirm')}
+            confirmLabel={t('settings.resetEndpointsConfirmAll')}
             // One wipe at a time: the walk releases every assignment on
             // the machine, and a second press while the first is still
             // answering would race it for the same processes — and pay
@@ -184,12 +185,8 @@ export function RoutingSection({
                 .finally(() => setResetBusy(false));
             }}
           />
-          {/* What the press actually reaches: every fixed assignment on the
-              machine, hand-set ones included, both data flows. The title alone
-              ("Reset per-app output") reads as this app's own bookkeeping. */}
-          <span className="max-w-[42ch] text-right text-xs leading-relaxed text-text-muted">
-            {t('settings.resetEndpointsDesc')}
-          </span>
+          {/* What the press actually reached: the count, and the programs it
+              could not free. A result, not an explanation. */}
           {resetOutcome !== null && (
             <span className="max-w-[34ch] text-right text-xs leading-relaxed text-text-muted">
               {t('startup.resetDone', { n: resetOutcome.released })}

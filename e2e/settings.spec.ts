@@ -152,12 +152,17 @@ test('a profile export can be handed straight back to import', async ({ page }) 
 
 test('the routing section carries the device share layer', async ({ page }) => {
   // The device layer is a settings-page number now, not just a fallback on the
-  // stage: the share a copy inherits has an editor, and the section says how
-  // many routes have overridden it.
-  await openApp(page);
+  // stage: the share a copy inherits has an editor, and a row says how many
+  // routes have overridden it — in its own title, and only when there are any.
+  // The count is staged as singular on purpose: "1 routes" was the sentence a
+  // plain `{{n}}` printed.
+  await openApp(page, { routeVolumes: [['music.exe', 'speakers', 70]] });
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.locator('[data-settings-rail]').getByRole('button', { name: 'Routing' }).click();
 
   await expect(page.getByText('Device share', { exact: true })).toBeVisible();
-  await expect(page.getByText('No routes override this device').first()).toBeVisible();
+  await expect(page.getByText('1 route overrides this device')).toBeVisible();
+  // "No route overrides this device" was printed on every other row, five
+  // times down the page. Absence is the answer; the sentence is gone.
+  await expect(page.getByText(/No routes? override this device/)).toHaveCount(0);
 });

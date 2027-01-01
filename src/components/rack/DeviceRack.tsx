@@ -110,7 +110,11 @@ export function DeviceRack() {
               column of unlabeled figures. Only routes have figures; a stage
               of previews alone is a set of readings and needs no legend. */}
           {hasRoutes && (
-            <StageRow className="groove-b sticky top-0 z-10 h-8 bg-bg-primary text-xs font-medium text-text-muted">
+            // 40px, the same height as the app list's own header: the two
+            // columns open on one baseline, and the first group below starts at
+            // the same height on both sides. A 32px header put the stage's
+            // words half a line above the rail's.
+            <StageRow className="groove-b sticky top-0 z-10 h-10 bg-bg-primary text-xs font-medium text-text-muted">
               <span className="pl-4">{t('rack.colRole')}</span>
               <span className="pl-3">{t('rack.colProgram')}</span>
               <span className="text-center">{t('rack.colDelay')}</span>

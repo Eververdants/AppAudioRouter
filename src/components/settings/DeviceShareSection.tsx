@@ -11,11 +11,11 @@ import { useRouterStore } from '@/stores/routerStore';
  * copy of that device plays at and how many routes override it for themselves.
  *
  * The value written here is the device's own — every route that inherits it
- * follows, and a route that carries its own override keeps it. The count beside
- * the number is what makes that distinction readable on this page: the stage
- * says which layer a single row came from, and this says how many rows will not
- * move when the device does. The count is a reading, not a control; a route's
- * override is cleared on the stage, over the number that carries it.
+ * follows, and a route that carries its own override keeps it. The count rides
+ * the row's title, and only when there is one: the stage says which layer a
+ * single row came from, and this says how many rows will not move when the
+ * device does. Printed on every row, "no route overrides this device" was the
+ * same sentence five times down the page — the absence says it once.
  */
 export function DeviceShareSection({ devices }: { devices: AudioDevice[] }) {
   const { t } = useTranslation();
@@ -46,25 +46,30 @@ export function DeviceShareSection({ devices }: { devices: AudioDevice[] }) {
         const share = deviceVolumes[device.id] ?? 100;
         const count = overrides[device.id] ?? 0;
         return (
-          <Row key={device.id} title={device.name}>
-            <div className="flex flex-col items-end gap-2">
-              <ScrubReadout
-                value={share}
-                min={0}
-                max={100}
-                step={5}
-                format={(value) => String(value)}
-                unit="%"
-                label={t('deviceVolume.valueLabel', { device: device.name })}
-                neutral={share === 100}
-                onCommit={(next) => void setDeviceVolume(device.id, next)}
-              />
-              <span className="text-xs text-text-muted">
-                {count > 0
-                  ? t('settings.deviceShareOverrides', { n: count })
-                  : t('settings.deviceShareNone')}
+          <Row
+            key={device.id}
+            title={
+              <span className="flex min-w-0 items-baseline gap-2">
+                <span className="min-w-0 truncate">{device.name}</span>
+                {count > 0 && (
+                  <span className="flex-none text-xs text-text-muted">
+                    {t('settings.deviceShareOverrides', { n: count, count })}
+                  </span>
+                )}
               </span>
-            </div>
+            }
+          >
+            <ScrubReadout
+              value={share}
+              min={0}
+              max={100}
+              step={5}
+              format={(value) => String(value)}
+              unit="%"
+              label={t('deviceVolume.valueLabel', { device: device.name })}
+              neutral={share === 100}
+              onCommit={(next) => void setDeviceVolume(device.id, next)}
+            />
           </Row>
         );
       })}
