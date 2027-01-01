@@ -8,8 +8,9 @@
 
 ### 托盘（`tray.rs`）
 
-- 托盘图标**常驻**：左键开关窗口（`show_menu_on_left_click(false)`），右键菜单五项：显示/隐藏、打开设置、开机自动启动（勾选态跟注册表）、停止全部路由、退出。后三项只发一条 `tray-menu` 事件（`open-settings` / `toggle-autostart` / `stop-all`）给**前端**执行——状态在 store 里，Rust 只报"点了哪个"（「打开设置」额外把窗口叫出来再转发）。`Quit` 走 `app.exit(0)`，是唯一会拆掉复制引擎的出口。
+- 托盘图标**常驻**：左键开关窗口（`show_menu_on_left_click(false)`），右键菜单五项：显示/隐藏、打开设置、开机自动启动（勾选态跟注册表）、停止全部路由、退出。后三项只发一条 `tray-menu` 事件（`open-settings` / `toggle-autostart` / `stop-all`）给**前端**执行——状态在 store 里，Rust 只报"点了哪个"（「打开设置」额外把窗口叫出来再转发）。`Quit` 走 `app.exit(0)`，是托盘这个菜单里唯一会拆掉复制引擎的出口（**更新安装是另一条退出**，它连事件循环都不经过，见本节末尾）。
 - ⚠️ 交还端点分配与主输出音量的地方**同时接 `RunEvent::ExitRequested` 与 `RunEvent::Exit`**（`main.rs` 的 `on_run_event` → `release_pinned_routes`），这不是重复：**注销与关机根本不经过 `ExitRequested`**（事件循环当场被销毁），一个开机自启、被签退杀掉的应用若只等前者，会把每个被路由的程序永久钉在它替用户选的那台设备上。两处用的登记是**取走**（`take_all`）而不是读，所以后到的那个事件看到空账本直接返回，不会二次触碰音频服务。退出都会经过这两处之一。
+  ⚠️ **更新安装是第三条出口，而且两条 RunEvent 都不来**（2026-12-14）：updater 在 Windows 上启动安装器之后直接 `process::exit(0)`，事件循环被跳过，`on_run_event` 一次都不跑——两个 `RunEvent` 也就都等不到。所以 `update.rs` 在 `install()` 之前**同步**调同一组函数（`end_any_calibration` / `flush_window_state` / `release_pinned_routes`，都因此是 `pub(crate)`）。缺这一步，更新会把每个被路由的程序永久钉死在这一版选的设备上。细节与"为什么不能用 `download_and_install`"见 [update.md](./update.md)。
 - 菜单标签是**原生控件**，读不到 i18next → 由前端在挂载和语言切换时调 `set_tray_labels`，一次给全六样：`show` / `openSettings` / `autostart` / `autostartChecked` / `stopAll` / `quit`（勾选态也在这里下发，与 store 从注册表读回的 `autostart` 同源，菜单与设置页因此不会各说一套）。不要指望 Rust 侧自己翻译，也不要用 `set_menu()` 换整个菜单（换完托盘的事件路由就不再认那些条目）。
 - `close_to_tray` 存在 `app_data_dir/app-settings.json`，**默认 false**：发版不该悄悄改掉老用户按 X 的语义。为 true 时 `main.rs` 的 `WindowEvent::CloseRequested` 里 `api.prevent_close()` + `hide()`。
 - 这个判断在 **Rust**，所以设置必须在后端。**只有 Rust 需要知道的设置才进 `app-settings.json`**——主题/语言/步进仍然走 localStorage，别顺手搬过去。

@@ -9,7 +9,7 @@
 
 Windows 平台「每应用音频路由」工具。Tauri v2 + React + TypeScript + TailwindCSS + Motion。
 
-核心能力：枚举有音频会话的进程、枚举渲染设备、**即插即用**地把一个或多个（勾选框/Ctrl+点击多选）程序路由到一台或多台设备（多设备时第一台为主设备，其余通过进程回环复制，支持同步启动、按设备延迟补偿以对齐蓝牙、按设备音量以平衡响度；每一步都立即落地、撤销卡兜底），**把一个程序的输出送进另一个程序的输入（2.3.0 起）**，自动记忆路由与送入规则、两张列表随 Core Audio 变化实时更新、托盘常驻与开机自启、单实例（再次启动只唤出已有窗口）。
+核心能力：枚举有音频会话的进程、枚举渲染设备、**即插即用**地把一个或多个（勾选框/Ctrl+点击多选）程序路由到一台或多台设备（多设备时第一台为主设备，其余通过进程回环复制，支持同步启动、按设备延迟补偿以对齐蓝牙、按设备音量以平衡响度；每一步都立即落地、撤销卡兜底），**把一个程序的输出送进另一个程序的输入（2.3.0 起）**，自动记忆路由与送入规则、两张列表随 Core Audio 变化实时更新、托盘常驻与开机自启、单实例（再次启动只唤出已有窗口）、**应用内检查并安装更新（2.5.0 起；安装器关掉进程之前先把手上的端点与音量交还，见 [update.md](docs/agents/update.md)）**。
 
 **硬性约束：无任何第三方 exe 依赖。** 所有音频操作由 Rust 直接调用 Windows Core Audio API。「送入程序」因此**不自带虚拟声卡**：它经回环驱动提供的一对端点（播放侧 + 录音侧）转接，端点对在设置页里由用户指定；未配置时送入规则照记，但保持静默并在舞台上说明原因。
 
@@ -39,6 +39,7 @@ Windows 平台「每应用音频路由」工具。Tauri v2 + React + TypeScript 
 | [theme.md](docs/agents/theme.md)           | 改颜色、圆角、材质类（`.well` / `.plate` / `.led` / `.engrave` 等）、`Ring`、任何视觉与动效；**设计宪章六条硬规则在其顶部**；结构化令牌表在根目录 [DESIGN.md](DESIGN.md) |
 | [processing.md](docs/agents/processing.md) | 给处理链加任何东西（stage / chain / 作用域 / 延迟 / 电平的词都定义在这里），或写 2.5.0 起的处理器   |
 | [acceptance.md](docs/agents/acceptance.md) | 发版前、或大改动后自查                                                                              |
+| [update.md](docs/agents/update.md)         | 改自动更新 / 发版流程、`update.rs`、签名密钥、三处版本号、NSIS 与 MSI 的取舍                          |
 
 ---
 
@@ -50,11 +51,15 @@ AppAudioRouter/
 │   ├── tauri.conf.json       # Tauri 配置 + capabilities（能力文件只有 main.json 一份）
 │   └── src/
 │       ├── main.rs             # 入口：注册命令 + 关闭拦截（托盘常驻）+ 显示看门狗 + 退出前交还端点分配与主输出音量
+│       │                       #   （这三个交还函数在更新安装前被 update.rs 再调一次——那条退出不经过事件循环）
 │       ├── commands.rs         # Tauri 命令（invoke handler）的模块根 + commands/ 子模块：
 │       │                       #   discovery / routes / release / feeds / tuning / taps / calibration /
 │       │                       #   memory / identity / outcomes / shell / diagnostics（信号路径快照 +
 │       │                       #   报告落盘）/ profile（配置打包）（main.rs 的 generate_handler! 按这个路径写）
 │       ├── tray.rs             # 托盘图标 + 菜单（菜单标签由前端下发以跟随语言）
+│       ├── update.rs           # 自动更新：update_check / update_install + update-progress 事件；
+│       │                       #   安装前同步交还端点、音量、窗口几何（安装器用 process::exit(0) 结束本进程，
+│       │                       #   RunEvent 一次都不来），见 docs/agents/update.md
 │       ├── autostart.rs        # 开机自启：HKCU\...\Run，启动带 --hidden
 │       ├── install.rs          # 启动提示判定（建窗口之前）+ install-state.json
 │       ├── single_instance.rs  # 单实例：命名互斥 + 命名事件（第二次启动唤出已有窗口）
