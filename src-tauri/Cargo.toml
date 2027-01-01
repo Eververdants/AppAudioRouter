@@ -1,6 +1,6 @@
 [package]
 name = "app-audio-router"
-version = "2.4.0"
+version = "2.5.0-beta.1"
 description = "Per-app audio routing tool for Windows"
 authors = ["Eververdants"]
 license = "MIT"
@@ -19,6 +19,14 @@ tauri-build = { version = "2.6", features = [] }
 # `devtools` is deliberately absent: debug builds enable the inspector through
 # `debug_assertions`, while release builds must ship with it disabled.
 tauri = { version = "2.11", features = ["tray-icon"] }
+# The updater is the one official plugin this app takes, and it is taken for
+# what cannot be hand-written: verifying a signed update package, and handing
+# the installer to Windows with the restart arguments that bring a logon-start
+# app back silently. Everything else about updating — when to check, what to
+# say, what must be handed back before the installer closes this process — is
+# ours (`src/update.rs`). It is driven from Rust only: no JS plugin, therefore
+# no capability entry and no second package to keep in step.
+tauri-plugin-updater = "2"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 log = "0.4"

@@ -20,6 +20,14 @@ src-tauri/target/
 src-tauri/gen/schemas/
 src-tauri/target/
 
+# Update signing keys. The private half (`*.key`) never leaves this machine —
+# lose it and no installed copy can ever be updated again — so it stays local
+# to the checkout that builds releases. The `.pub` half is committed: it is the
+# same string `tauri.conf.json` carries in `plugins.updater.pubkey`, and having
+# it beside the private key is what lets a rotation prove which pair signed a
+# release. See docs/agents/update.md.
+src-tauri/.update-keys/*.key
+
 # TS build info
 .tsbuild/
 tsconfig.tsbuildinfo

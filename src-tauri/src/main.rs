@@ -10,6 +10,7 @@ mod logging;
 mod platform;
 mod single_instance;
 mod tray;
+mod update;
 
 use std::time::Duration;
 
@@ -51,6 +52,14 @@ fn main() {
     );
 
     match tauri::Builder::default()
+        // The updater plugin only for what cannot be hand-written (a signed
+        // package's verification, and the installer hand-off that carries this
+        // app's launch arguments back into the next version). Its config lives
+        // under `plugins.updater` in `tauri.conf.json`; the commands that drive
+        // it — and the cleanup an update owes before the installer closes this
+        // process — are in `update.rs`. It is never called from the webview,
+        // so it adds no capability entry.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
             // Before anything else: two instances would race on the config files
             // and the audio devices, and every later step assumes it owns both.
@@ -317,6 +326,8 @@ fn main() {
             commands::shell::open_carrier_download,
             commands::shell::open_help_page,
             commands::shell::reveal_in_explorer,
+            update::update_check,
+            update::update_install,
         ])
         .build(context)
     {
@@ -377,7 +388,10 @@ fn on_run_event(app: &AppHandle, event: tauri::RunEvent) {
 /// so calling it from the event loop — or from a window event the loop is inside —
 /// cannot deadlock against the player thread, which only ever reads the flag. The
 /// pump then ends itself within one backstop interval.
-fn end_any_calibration(app: &AppHandle) {
+///
+/// Also the first step of the update path (`update.rs`), which is the one exit
+/// that never reaches `on_run_event`.
+pub(crate) fn end_any_calibration(app: &AppHandle) {
     // The audition's table goes first: the sound is stopped by the same epoch
     // below, and a set nobody can hear must not take a value from a late press.
     audio::calibration::audition::forget(app);
@@ -392,7 +406,7 @@ fn end_any_calibration(app: &AppHandle) {
 /// never reaches `CloseRequested` (the event loop is destroyed straight away),
 /// and the window may already be gone by the time this runs. The store holds
 /// the last observed geometry in memory — no window is needed to write it.
-fn flush_window_state(app: &AppHandle) {
+pub(crate) fn flush_window_state(app: &AppHandle) {
     if let Some(store) = app.try_state::<config::WindowStateConfig>() {
         store.flush_now();
     }
@@ -411,7 +425,7 @@ fn flush_window_state(app: &AppHandle) {
 /// The volumes go first: the endpoint release is the slower of the two, and a
 /// program that keeps the device this app chose matters more than a program that
 /// keeps the volume it chose.
-fn release_pinned_routes(app: &AppHandle) {
+pub(crate) fn release_pinned_routes(app: &AppHandle) {
     let Some(pins) = app.try_state::<audio::routing::PinnedRoutes>() else {
         return;
     };
