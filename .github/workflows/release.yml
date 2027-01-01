@@ -65,10 +65,40 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # An update is only offered to a version a person can name, and three
+      # files carry the number: the bundle (what the updater compares), the Cargo
+      # crate (what the binary reports) and package.json (what the window shows).
+      # They drift silently — nothing reads all three — and a tag that disagrees
+      # with them publishes an installer that either re-offers itself forever or
+      # never arrives. See docs/agents/update.md.
+      - name: The three versions match the tag
+        shell: bash
+        run: |
+          node -e '
+          const fs = require("node:fs");
+          const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
+          const conf = JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json", "utf8")).version;
+          const cargo = fs.readFileSync("src-tauri/Cargo.toml", "utf8").match(/^version = "(.+)"/m)[1];
+          const tag = process.env.GITHUB_REF_NAME.replace(/^v/, "");
+          const found = { "package.json": pkg, "tauri.conf.json": conf, "Cargo.toml": cargo };
+          const off = Object.entries(found).filter(([, v]) => v !== tag);
+          if (off.length > 0) {
+            for (const [file, version] of off) console.error(file + " is " + version + ", the tag says " + tag);
+            process.exit(1);
+          }
+          console.log("version " + tag + " in all three files");
+          '
+
       - name: Build Tauri app
         uses: tauri-apps/tauri-action@v0.6
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The update package is signed with the private half of the key pair
+          # committed beside it (`.update-keys/*.key` is gitignored, so this
+          # secret is the only copy CI can see). Without it `createUpdaterArtifacts`
+          # makes the build fail rather than ship an unsigned installer.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: 'App Audio Router ${{ github.ref_name }}'
@@ -76,6 +106,12 @@ jobs:
           # same description and links as the README instead of a placeholder.
           releaseBody: |
             Per-app audio routing for Windows 11 — send one program to several output devices at once, each with its own delay compensation and its own volume, or into another program's input. On Windows 10 (1809, build 17763+), single-device routing is the supported surface: multi-device output and feeds need Windows 11 build 20348+, and the app checks both floors at the entry points and says so. Routing calls Core Audio directly from one native binary: no helper process, and no driver bundled or installed by the app. Feeds run through a loopback endpoint pair you install and name once in Settings.
+
+            ### 2.5.0 beta 1 — updates arrive in the app
+
+            Settings → About now has one row: **check, then install**. The installer downloads inside the app, the window says how far it has got, and the app closes and reopens by itself when it is done. It is a press and not a background download on purpose — installing stops every route for as long as the installer runs, so the moment is the user's.
+
+            This build is a **test of that path**, so keep the `.msi` or the `-setup.exe` you install with: the update entry is one package (NSIS), and a copy installed from the MSI is updated by reinstalling the same format from the assets below rather than through the row. Everything else — routes, memories, delays, shares — lives in the app's data directory and survives either way.
 
             ### What's in this release
 
@@ -99,5 +135,19 @@ jobs:
 
             Built from the tag by GitHub Actions — a dependency audit runs first, then the installers are compiled on `windows-latest`.
           releaseDraft: true
+          # A beta tag still publishes as a full release: `releases/latest` — the
+          # one URL the installed copies ask — excludes prereleases and drafts,
+          # so a beta marked as either is invisible to the updater it exists to
+          # test. Publish the draft before expecting any 2.4.0 copy to see it.
           prerelease: false
+          # `latest.json` is what every installed copy asks
+          # (`releases/latest/download/latest.json` in `tauri.conf.json`). It is
+          # generated here, from the signed artifacts, and it holds ONE Windows
+          # entry — so this flag decides which installer an update actually
+          # runs. NSIS: no elevation, and the update lands where the app already
+          # is. An MSI installed copy that updates through the NSIS package ends
+          # up with two installs on the machine, which is why the beta notes say
+          # to update with the same format you installed with.
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true
           args: ${{ matrix.args }}
